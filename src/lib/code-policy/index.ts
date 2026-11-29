@@ -33,3 +33,13 @@ function termPattern(term: string): RegExp {
 function escapeRegex(term: string): string {
   return term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
+
+// The Blacklist / Whitelist box's text → its terms: comma-separated (typed or
+// pasted), trimmed, and stripped of surrounding Markdown backticks — `range`
+// would otherwise be a term containing backticks that no code ever matches.
+export function parsePolicyTerms(text: string): string[] {
+  return text
+    .split(",")
+    .map((part) => part.trim().replace(/^`+|`+$/g, "").trim())
+    .filter((term) => term !== "")
+}

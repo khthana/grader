@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { checkCodePolicy } from "./index"
+import { checkCodePolicy, parsePolicyTerms } from "./index"
 
 describe("checkCodePolicy", () => {
   it("blacklisted term in code → ok=false, violations lists the term", () => {
@@ -72,5 +72,23 @@ describe("checkCodePolicy", () => {
     it("whitelist `+=` is satisfied when present", () => {
       expect(checkCodePolicy("total += n", [], ["+="]).ok).toBe(true)
     })
+  })
+})
+
+// What the instructor types into the Blacklist / Whitelist box → the terms.
+describe("parsePolicyTerms", () => {
+  it.each([
+    ["range", ["range"]],
+    ["  range  ", ["range"]],
+    ["range, join", ["range", "join"]],
+    ["range,join,", ["range", "join"]],
+    ["`range`, `join`", ["range", "join"]],
+    ["`.join`", [".join"]],
+    ["sum(", ["sum("]],
+    ["``", []],
+    [" , ,", []],
+    ["", []],
+  ])("%j → %j", (text, terms) => {
+    expect(parsePolicyTerms(text)).toEqual(terms)
   })
 })

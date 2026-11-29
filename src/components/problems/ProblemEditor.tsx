@@ -24,6 +24,7 @@ import {
   type ProblemType,
 } from "@/lib/problems/problem-type"
 import { DEFAULT_TEST_CASE_SCORE, problemMaxScore, testCaseScore } from "@/lib/problems/score"
+import { parsePolicyTerms } from "@/lib/code-policy"
 
 interface TestCaseForm {
   id?: number
@@ -734,7 +735,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                   onDraftChange={setBlacklistDraft}
                   onAdd={(tag) => setBlacklist((prev) => prev.includes(tag) ? prev : [...prev, tag])}
                   onRemove={(tag) => setBlacklist((prev) => prev.filter((t) => t !== tag))}
-                  placeholder="พิมพ์แล้วกด Enter (หนึ่งคำต่อหนึ่งรายการ)"
+                  placeholder="พิมพ์แล้วกด Enter หรือคั่นด้วย ,"
                   tagClassName="bg-red-50 text-red-700 border-red-200"
                 />
               </div>
@@ -748,7 +749,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                   onDraftChange={setWhitelistDraft}
                   onAdd={(tag) => setWhitelist((prev) => prev.includes(tag) ? prev : [...prev, tag])}
                   onRemove={(tag) => setWhitelist((prev) => prev.filter((t) => t !== tag))}
-                  placeholder="พิมพ์แล้วกด Enter (หนึ่งคำต่อหนึ่งรายการ)"
+                  placeholder="พิมพ์แล้วกด Enter หรือคั่นด้วย ,"
                   tagClassName="bg-green-50 text-green-700 border-green-200"
                 />
               </div>
@@ -796,8 +797,16 @@ function TagInput({
   tagClassName?: string
 }) {
   function commit() {
-    const tag = draft.trim()
-    if (tag) { onAdd(tag); onDraftChange("") }
+    parsePolicyTerms(draft).forEach(onAdd)
+    onDraftChange("")
+  }
+  // A comma — typed or in pasted text — ends a term; the text after the last
+  // comma stays in the box.
+  function change(value: string) {
+    const cut = value.lastIndexOf(",")
+    if (cut === -1) return onDraftChange(value)
+    parsePolicyTerms(value.slice(0, cut)).forEach(onAdd)
+    onDraftChange(value.slice(cut + 1).trimStart())
   }
   return (
     <div className="rounded-lg border border-gray-200 bg-slate-50 p-2 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/30 transition">
@@ -821,10 +830,10 @@ function TagInput({
       <input
         type="text"
         value={draft}
-        onChange={(e) => onDraftChange(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === ",") { e.preventDefault(); commit() }
+          if (e.key === "Enter") { e.preventDefault(); commit() }
           if (e.key === "Backspace" && !draft && tags.length > 0) onRemove(tags[tags.length - 1])
         }}
         placeholder={placeholder}
@@ -837,8 +846,8 @@ function TagInput({
 // The tags plus whatever is still typed in the box, so leaving a term
 // un-Entered doesn't silently drop it on save.
 function withDraftTag(tags: string[], draft: string): string[] {
-  const tag = draft.trim()
-  return tag && !tags.includes(tag) ? [...tags, tag] : tags
+  const added = parsePolicyTerms(draft).filter((t) => !tags.includes(t))
+  return added.length ? [...tags, ...new Set(added)] : tags
 }
 
 function toDatetimeLocal(iso: string): string {
