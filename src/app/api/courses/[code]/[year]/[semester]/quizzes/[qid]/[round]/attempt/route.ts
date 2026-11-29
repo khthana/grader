@@ -12,7 +12,7 @@ type Params = { code: string; year: string; semester: string; qid: string; round
  * The Student's attempt at this round, with the questions (no key). Opening an
  * open round starts the attempt; a round that isn't open never starts one.
  */
-export const GET = courseRoute<Params>({}, async (_req, auth, { qid, round }) => {
+export const GET = courseRoute<Params>({ feature: "quizzes" }, async (_req, auth, { qid, round }) => {
   const db = getDb()
   const r = await resolveStudentRound(db, auth, qid, round, new Date())
   if (r instanceof NextResponse) return r
@@ -24,7 +24,7 @@ export const GET = courseRoute<Params>({}, async (_req, auth, { qid, round }) =>
 })
 
 /** Save answers as the Student goes: `{ answers: { questionId: letter | "dont-know" | null } }`. */
-export const PUT = courseRoute<Params>({}, async (req, auth, { qid, round }) => {
+export const PUT = courseRoute<Params>({ feature: "quizzes" }, async (req, auth, { qid, round }) => {
   const db = getDb()
   const r = await resolveStudentRound(db, auth, qid, round, new Date())
   if (r instanceof NextResponse) return r

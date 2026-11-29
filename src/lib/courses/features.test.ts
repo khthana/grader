@@ -8,8 +8,10 @@ import {
   setFeature,
   isFeatureAvailable,
   featureChangeDetail,
+  courseMenu,
   type CourseFeatures,
 } from "./features"
+import { getSidebarMenu, type Role } from "@/lib/roles"
 
 const f = (syllabus: boolean, materials: boolean, quizzes: boolean, programming: boolean): CourseFeatures => ({
   syllabus,
@@ -99,5 +101,57 @@ describe("featureChangeDetail (activity log)", () => {
 
   it("no change → null", () => {
     expect(featureChangeDetail(ALL_FEATURES_ON, ALL_FEATURES_ON)).toBeNull()
+  })
+})
+
+describe("courseMenu — the active role's menu minus the course's switched-off Features (#124)", () => {
+  const labels = (items: { label: string }[]) => items.map((i) => i.label)
+  const cases: { role: Role; disabled: string[]; expected: string[] }[] = [
+    {
+      role: "Student",
+      disabled: [],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"],
+    },
+    { role: "Student", disabled: ["quizzes"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "สมุดคะแนน"] },
+    // Only the gated sections leave the menu — the others join with their gates (#125–#126).
+    {
+      role: "Student",
+      disabled: ["syllabus", "materials", "quizzes", "programming"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "สมุดคะแนน"],
+    },
+    {
+      role: "TA",
+      disabled: ["quizzes"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "โจทย์ปัญหา", "สมุดคะแนน"],
+    },
+    {
+      role: "Instructor",
+      disabled: ["quizzes"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+    },
+    // The Roster and the menus not tied to a course stay whatever is off.
+    {
+      role: "Admin",
+      disabled: ["syllabus", "materials", "quizzes", "programming"],
+      expected: [
+        "จัดการผู้ใช้",
+        "บันทึกกิจกรรม",
+        "รายวิชา",
+        "ประมวลรายวิชา",
+        "เอกสารการสอน",
+        "รายชื่อนักศึกษา",
+        "โจทย์ปัญหา",
+        "ตรวจงาน",
+        "สมุดคะแนน",
+      ],
+    },
+  ]
+
+  it.each(cases)("$role with $disabled off", ({ role, disabled, expected }) => {
+    expect(labels(courseMenu(role, featuresFromDisabled(disabled)))).toEqual(expected)
+  })
+
+  it("with no active course, the role's whole menu", () => {
+    expect(courseMenu("Student", null)).toEqual(getSidebarMenu("Student"))
   })
 })

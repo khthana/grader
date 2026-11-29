@@ -7,7 +7,7 @@ import { loadQuizReport } from "@/lib/quizzes/report"
 type Params = { code: string; year: string; semester: string; qid: string }
 
 /** The Quiz Report (staff; TA reads). `?group=` narrows it to one Group ('' = ไม่ระบุกลุ่ม). */
-export const GET = courseRoute<Params>({ staff: true }, async (req, auth, { qid }) => {
+export const GET = courseRoute<Params>({ staff: true, feature: "quizzes" }, async (req, auth, { qid }) => {
   const db = getDb()
   const quiz = await findQuizForCourse(db, auth.course, qid)
   if (!quiz) return quizNotFound()

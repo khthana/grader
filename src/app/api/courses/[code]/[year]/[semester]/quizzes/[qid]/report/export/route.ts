@@ -8,7 +8,7 @@ import { loadQuizReport, quizReportSheets } from "@/lib/quizzes/report"
 type Params = { code: string; year: string; semester: string; qid: string }
 
 /** The Quiz Report as an .xlsx — sheets รายคน and รายข้อ; `?group=` as the report. */
-export const GET = courseRoute<Params>({ staff: true }, async (req, auth, { qid }) => {
+export const GET = courseRoute<Params>({ staff: true, feature: "quizzes" }, async (req, auth, { qid }) => {
   const db = getDb()
   const quiz = await findQuizForCourse(db, auth.course, qid)
   if (!quiz) return quizNotFound()

@@ -6,6 +6,7 @@ import { parseCourseSlug } from "./slug"
 import { resolveAccessToCourse } from "./course-access"
 import type { UserWithRoles } from "@/lib/users/repository"
 import type { CourseRecord } from "./types"
+import { isFeatureOn, type CourseFeature } from "./features"
 
 // `staff` / `manager` are rights in *this* course (#74) — from staffing it,
 // not from a global role — so handlers branch on these, never on user.roles.
@@ -22,14 +23,24 @@ const forbidden = (): CourseAuth => ({
   response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
 })
 
+export interface CourseRouteOptions {
+  staff?: boolean
+  mutate?: boolean
+  manage?: boolean
+  // The Course Feature the route belongs to: switched off → 404 for everyone,
+  // Admin included (#124).
+  feature?: CourseFeature
+}
+
 // Resolve + authorize a course-scoped request:
-//   401 unauthenticated · 404 bad slug or unknown course · 403 not entitled
+//   401 unauthenticated · 404 bad slug or unknown course · 404 the route's
+//   Course Feature is off · 403 not entitled
 //   403 (staff) for a non-staff member · 403 (mutate/manage) for a member who
 //   doesn't manage this course (TA read-only, Student, or staff elsewhere).
 export async function authorizeCourse(
   request: NextRequest,
   slug: { code: string; year: string; semester: string },
-  options: { staff?: boolean; mutate?: boolean; manage?: boolean } = {}
+  options: CourseRouteOptions = {}
 ): Promise<CourseAuth> {
   const user = await getUserFromRequest(request)
   if (!user) {
@@ -42,6 +53,7 @@ export async function authorizeCourse(
   const db = getDb()
   const course = await getCourseByKey(db, key)
   if (!course) return notFound()
+  if (options.feature && !isFeatureOn(course, options.feature)) return notFound()
 
   const access = await resolveAccessToCourse(db, user, course)
   if (!access) return forbidden()

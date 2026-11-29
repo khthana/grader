@@ -13,7 +13,7 @@ import { listQuizzesForStudent } from "@/lib/quizzes/quiz-access"
  * Staff: every Quiz, with `locked` (any Student attempt). Students: only the
  * Quizzes opened for their Group, each round with their own attempt summary.
  */
-export const GET = courseRoute({}, async (_req, auth) => {
+export const GET = courseRoute({ feature: "quizzes" }, async (_req, auth) => {
   const db = getDb()
   if (!auth.staff) {
     return NextResponse.json({ quizzes: await listQuizzesForStudent(db, auth.course, auth.user.id, new Date()) })
@@ -23,7 +23,7 @@ export const GET = courseRoute({}, async (_req, auth) => {
 })
 
 /** Create a Quiz from the instructor's import JSON: `{ data, weekId?, dontKnowEnabled? }`. */
-export const POST = courseRoute({ manage: true }, async (req, auth) => {
+export const POST = courseRoute({ manage: true, feature: "quizzes" }, async (req, auth) => {
   const body = await readJsonObject(req)
   if (!body) return NextResponse.json({ error: "Invalid body" }, { status: 400 })
 

@@ -7,7 +7,7 @@ import { loadStudentResult } from "@/lib/quizzes/report"
 type Params = { code: string; year: string; semester: string; qid: string; userId: string }
 
 /** One roster Student's Pre vs Post answers with the key (staff; TA reads). */
-export const GET = courseRoute<Params>({ staff: true }, async (_req, auth, { qid, userId }) => {
+export const GET = courseRoute<Params>({ staff: true, feature: "quizzes" }, async (_req, auth, { qid, userId }) => {
   const db = getDb()
   const quiz = await findQuizForCourse(db, auth.course, qid)
   const id = parseId(userId)

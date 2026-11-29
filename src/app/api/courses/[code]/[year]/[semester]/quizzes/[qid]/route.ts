@@ -30,7 +30,7 @@ type Params = { code: string; year: string; semester: string; qid: string }
  * without the key and each round's state + their own attempt — 404 (like an
  * unknown id) until a round has opened for their Group.
  */
-export const GET = courseRoute<Params>({}, async (_req, auth, { qid }) => {
+export const GET = courseRoute<Params>({ feature: "quizzes" }, async (_req, auth, { qid }) => {
   const db = getDb()
   if (!auth.staff) {
     const access = await resolveStudentQuiz(db, auth.course, auth.user.id, qid, new Date())
@@ -54,7 +54,7 @@ async function withLock(db: Queryable, quiz: QuizDetail) {
  * keeps its value) and/or re-import the questions from `data` (questions only;
  * the file's title doesn't overwrite the Quiz's).
  */
-export const PUT = courseRoute<Params>({ manage: true }, async (req, auth, { qid }) => {
+export const PUT = courseRoute<Params>({ manage: true, feature: "quizzes" }, async (req, auth, { qid }) => {
   const db = getDb()
   const existing = await findQuizForCourse(db, auth.course, qid)
   if (!existing) return notFound()
@@ -97,7 +97,7 @@ export const PUT = courseRoute<Params>({ manage: true }, async (req, auth, { qid
   return NextResponse.json({ quiz: await withLock(db, (await getQuizForCourse(db, auth.course, existing.id))!) })
 })
 
-export const DELETE = courseRoute<Params>({ manage: true }, async (_req, auth, { qid }) => {
+export const DELETE = courseRoute<Params>({ manage: true, feature: "quizzes" }, async (_req, auth, { qid }) => {
   const db = getDb()
   const existing = await findQuizForCourse(db, auth.course, qid)
   if (!existing) return notFound()

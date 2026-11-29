@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest"
 import { resolveLegacyRedirect } from "./legacy-redirect"
+import { ALL_FEATURES_ON, featuresFromDisabled } from "./features"
 
 const course = { code: "C01", year: 2567, semester: 1 }
-const student = { staff: false, manager: false }
-const ta = { staff: true, manager: false }
-const instructor = { staff: true, manager: true }
+const on = { features: ALL_FEATURES_ON }
+const student = { staff: false, manager: false, course: on }
+const ta = { staff: true, manager: false, course: on }
+const instructor = { staff: true, manager: true, course: on }
 
 describe("resolveLegacyRedirect (#81)", () => {
   it("asks to pick a course when there is no active course", () => {
@@ -44,5 +46,17 @@ describe("resolveLegacyRedirect (#81)", () => {
 
   it("404s when the user has no access to the active course at all", () => {
     expect(resolveLegacyRedirect(course, null, { section: "gradebook", requires: "staff" }).kind).toBe("not-found")
+  })
+
+  it("404s a section whose Course Feature is off in the active course — for every role (#124)", () => {
+    const quizzesOff = { course: { features: featuresFromDisabled(["quizzes"]) } }
+    for (const access of [student, ta, instructor]) {
+      const res = resolveLegacyRedirect(course, { ...access, ...quizzesOff }, { section: "quizzes", requires: "linked" })
+      expect(res.kind).toBe("not-found")
+    }
+    // Other sections of that course are unaffected.
+    expect(
+      resolveLegacyRedirect(course, { ...instructor, ...quizzesOff }, { section: "gradebook", requires: "staff" }).kind
+    ).toBe("redirect")
   })
 })

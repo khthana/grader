@@ -3,6 +3,8 @@
 // rule are written (ADR 0010 style); the course dialog, the course API and the
 // course gate all read it. The Roster is not a Course Feature.
 
+import { getSidebarMenu, type MenuItem, type Role } from "@/lib/roles"
+
 export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming"] as const
 export type CourseFeature = (typeof COURSE_FEATURES)[number]
 export type CourseFeatures = Record<CourseFeature, boolean>
@@ -96,4 +98,31 @@ export function featureChangeDetail(before: CourseFeatures, after: CourseFeature
     (f) => `${after[f] ? "เปิด" : "ปิด"} ${COURSE_FEATURE_LABELS[f]}`
   )
   return parts.length ? parts.join(", ") : null
+}
+
+// Which Feature each course section belongs to (a section = the path segment
+// after the course, e.g. `quizzes`). The Roster (`students`) and the menus not
+// tied to a course belong to none, so they stay whatever is switched off. A
+// section joins this map in the same change that gates its pages and routes
+// (Quizzes #124; Syllabus + Materials #125, programming sections #126), so a
+// menu item never disappears while its page still answers.
+const SECTION_FEATURE = {
+  quizzes: "quizzes",
+} satisfies Record<string, CourseFeature>
+
+function sectionFeature(section: string): CourseFeature | undefined {
+  return (SECTION_FEATURE as Record<string, CourseFeature>)[section]
+}
+
+export function isSectionOn(features: CourseFeatures, section: string): boolean {
+  const feature = sectionFeature(section)
+  return feature === undefined || features[feature]
+}
+
+// The sidebar: the active role's menu minus the active course's switched-off
+// Features. No active course → the role's whole menu.
+export function courseMenu(role: Role, features: CourseFeatures | null): MenuItem[] {
+  const menu = getSidebarMenu(role)
+  if (!features) return menu
+  return menu.filter((item) => !item.courseScoped || isSectionOn(features, item.href.replace(/^\//, "")))
 }

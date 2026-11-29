@@ -19,7 +19,7 @@ async function gridResponse(db: Queryable, course: CourseKey, quizId: number, no
 }
 
 /** The Round Window grid — one row per Group, Pre/Post with state by the server clock. */
-export const GET = courseRoute<Params>({ staff: true }, async (_req, auth, { qid }) => {
+export const GET = courseRoute<Params>({ staff: true, feature: "quizzes" }, async (_req, auth, { qid }) => {
   const db = getDb()
   const quiz = await findQuizForCourse(db, auth.course, qid)
   if (!quiz) return quizNotFound()
@@ -30,7 +30,7 @@ export const GET = courseRoute<Params>({ staff: true }, async (_req, auth, { qid
  * Set Round Windows: `{ windows: [{ round, groupKey, opensAt?, closesAt? }] }`,
  * each instant an ISO string, `"now"` or null (omitted keeps it). All or nothing.
  */
-export const PUT = courseRoute<Params>({ manage: true }, async (req, auth, { qid }) => {
+export const PUT = courseRoute<Params>({ manage: true, feature: "quizzes" }, async (req, auth, { qid }) => {
   const db = getDb()
   const now = new Date()
   const quiz = await findQuizForCourse(db, auth.course, qid)

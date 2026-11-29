@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
-import { getSidebarMenu, type Role, type MenuItem } from "@/lib/roles"
+import type { Role, MenuItem } from "@/lib/roles"
+import { courseMenu, type CourseFeatures } from "@/lib/courses/features"
 import { Navbar } from "./Navbar"
 import { Sidebar } from "./Sidebar"
 import { Breadcrumbs } from "./Breadcrumbs"
@@ -15,6 +16,7 @@ export interface CourseOption {
   year: number
   semester: number
   nameTh: string
+  features: CourseFeatures
 }
 
 interface AppShellProps {
@@ -40,8 +42,6 @@ export function AppShell({
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false)
   const pathname = usePathname()
-  const rawMenu = getSidebarMenu(activeRole)
-
   // For course-scoped menu items, detect the active course from the URL first,
   // then fall back to the cookie-indicated slug so the sidebar links always
   // point to the right course path.
@@ -52,6 +52,9 @@ export function AppShell({
     ? courses.find((c) => `${c.code}/${c.year}/${c.semester}` === activeCourseSlug)
     : undefined
   const activeCourse = urlCourse ?? cookieCourse ?? courses[0] ?? null
+
+  // The menu leaves out the active course's switched-off Features (#124).
+  const rawMenu = courseMenu(activeRole, activeCourse?.features ?? null)
 
   const courseBasePath = activeCourse
     ? `/courses/${activeCourse.code}/${activeCourse.year}/${activeCourse.semester}`

@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { authorizeCourse, type CourseAuth } from "./authorize"
+import { authorizeCourse, type CourseAuth, type CourseRouteOptions } from "./authorize"
 
 export function courseRoute<P extends { code: string; year: string; semester: string }>(
-  options: { staff?: boolean; mutate?: boolean; manage?: boolean },
+  options: CourseRouteOptions,
   handler: (
     req: NextRequest,
     auth: CourseAuth & { ok: true },

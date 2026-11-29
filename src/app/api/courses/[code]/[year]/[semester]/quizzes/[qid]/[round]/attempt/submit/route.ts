@@ -8,7 +8,7 @@ import { attemptResponse, resolveStudentRound, writableAttempt } from "@/lib/qui
 type Params = { code: string; year: string; semester: string; qid: string; round: string }
 
 /** Submit the attempt — once, and only when every question is answered (ไม่ทราบ counts). */
-export const POST = courseRoute<Params>({}, async (_req, auth, { qid, round }) => {
+export const POST = courseRoute<Params>({ feature: "quizzes" }, async (_req, auth, { qid, round }) => {
   const db = getDb()
   const r = await resolveStudentRound(db, auth, qid, round, new Date())
   if (r instanceof NextResponse) return r
