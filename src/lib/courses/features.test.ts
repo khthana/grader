@@ -113,11 +113,13 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
       expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"],
     },
     { role: "Student", disabled: ["quizzes"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "สมุดคะแนน"] },
-    // Only the gated sections leave the menu — the others join with their gates (#125–#126).
+    { role: "Student", disabled: ["syllabus", "materials"], expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"] },
+    { role: "Student", disabled: ["materials"], expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"] },
+    // Programming Assignments joins with its gates (#126) — its items stay until then.
     {
       role: "Student",
       disabled: ["syllabus", "materials", "quizzes", "programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "สมุดคะแนน"],
+      expected: ["งานที่ได้มอบหมาย", "สมุดคะแนน"],
     },
     {
       role: "TA",
@@ -137,8 +139,6 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
         "จัดการผู้ใช้",
         "บันทึกกิจกรรม",
         "รายวิชา",
-        "ประมวลรายวิชา",
-        "เอกสารการสอน",
         "รายชื่อนักศึกษา",
         "โจทย์ปัญหา",
         "ตรวจงาน",

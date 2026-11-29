@@ -8,14 +8,14 @@ import { getSyllabus, saveSyllabus } from "@/lib/syllabus/repository"
 import { listSyllabusStaff } from "@/lib/syllabus/staff"
 
 /** The Syllabus with its staff — anyone linked to the course (staff and Students). */
-export const GET = courseRoute({}, async (_req, auth) => {
+export const GET = courseRoute({ feature: "syllabus" }, async (_req, auth) => {
   const db = getDb()
   const [syllabus, staff] = await Promise.all([getSyllabus(db, auth.course), listSyllabusStaff(db, auth.course)])
   return NextResponse.json({ syllabus, staff })
 })
 
 /** Replace the whole Syllabus (Instructor/Admin of this course). */
-export const PUT = courseRoute({ manage: true }, async (req: NextRequest, auth) => {
+export const PUT = courseRoute({ manage: true, feature: "syllabus" }, async (req: NextRequest, auth) => {
   const body: unknown = await req.json().catch(() => null)
   const result = buildSyllabusDraft(body)
   if (!result.ok) return NextResponse.json({ errors: result.errors }, { status: 400 })

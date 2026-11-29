@@ -104,9 +104,11 @@ export function featureChangeDetail(before: CourseFeatures, after: CourseFeature
 // after the course, e.g. `quizzes`). The Roster (`students`) and the menus not
 // tied to a course belong to none, so they stay whatever is switched off. A
 // section joins this map in the same change that gates its pages and routes
-// (Quizzes #124; Syllabus + Materials #125, programming sections #126), so a
+// (Quizzes #124, Syllabus + Materials #125; programming sections #126), so a
 // menu item never disappears while its page still answers.
 const SECTION_FEATURE = {
+  syllabus: "syllabus",
+  materials: "materials",
   quizzes: "quizzes",
 } satisfies Record<string, CourseFeature>
 

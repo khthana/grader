@@ -22,7 +22,7 @@ const parseAttachmentId = (aid: string) => (/^\d+$/.test(aid) ? Number(aid) : nu
  * Material. Missing, another course's, an invisible Material's, or bytes gone
  * from disk: the same 404.
  */
-export const GET = courseRoute<Params>({}, async (_req, auth, params) => {
+export const GET = courseRoute<Params>({ feature: "materials" }, async (_req, auth, params) => {
   const id = parseAttachmentId(params.aid)
   if (id === null) return attachmentNotFound()
   const attachment = await loadAttachment(getDb(), auth.course, id, auth)
@@ -33,7 +33,7 @@ export const GET = courseRoute<Params>({}, async (_req, auth, params) => {
 })
 
 /** Delete one Attachment (#115) — Instructor/Admin of this course; the UI confirms first. */
-export const DELETE = courseRoute<Params>({ manage: true }, async (_req, auth, params) => {
+export const DELETE = courseRoute<Params>({ manage: true, feature: "materials" }, async (_req, auth, params) => {
   const id = parseAttachmentId(params.aid)
   if (id === null) return attachmentNotFound()
   const db = getDb()

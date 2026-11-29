@@ -59,4 +59,11 @@ describe("resolveLegacyRedirect (#81)", () => {
       resolveLegacyRedirect(course, { ...instructor, ...quizzesOff }, { section: "gradebook", requires: "staff" }).kind
     ).toBe("redirect")
   })
+
+  it("404s legacy /syllabus and /materials when their Course Feature is off (#125)", () => {
+    const off = (disabled: string[]) => ({ ...student, course: { features: featuresFromDisabled(disabled) } })
+    expect(resolveLegacyRedirect(course, off(["syllabus", "materials"]), { section: "syllabus", requires: "linked" }).kind).toBe("not-found")
+    expect(resolveLegacyRedirect(course, off(["materials"]), { section: "materials", requires: "linked" }).kind).toBe("not-found")
+    expect(resolveLegacyRedirect(course, off(["materials"]), { section: "syllabus", requires: "linked" }).kind).toBe("redirect")
+  })
 })

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, courseSlugString } from "@/lib/courses/slug"
 import { getCourseAccess } from "@/lib/courses/server"
+import { isFeatureOn } from "@/lib/courses/features"
 import { getDb } from "@/lib/db"
 import { getSyllabus } from "@/lib/syllabus/repository"
 import { listSyllabusStaff } from "@/lib/syllabus/staff"
@@ -17,7 +18,8 @@ export default async function CourseSyllabusPage({ params }: PageProps) {
   if (!slug) notFound()
 
   const access = await getCourseAccess(slug)
-  if (!access) notFound()
+  // The Syllabus switched off → absent for everyone (#125).
+  if (!access || !isFeatureOn(access.course, "syllabus")) notFound()
 
   const db = getDb()
   const [syllabus, staff] = await Promise.all([getSyllabus(db, slug), listSyllabusStaff(db, slug)])

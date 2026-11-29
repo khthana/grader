@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getCourseAccess } from "@/lib/courses/server"
+import { isFeatureOn } from "@/lib/courses/features"
 import { getDb } from "@/lib/db"
 import { loadMaterial } from "@/lib/materials/access"
 import { parseMaterialAddress } from "@/lib/materials/params"
@@ -19,7 +20,8 @@ export default async function CourseMaterialPage({ params }: PageProps) {
   if (!slug || !address) notFound()
 
   const access = await getCourseAccess(slug)
-  if (!access) notFound()
+  // Teaching Materials switched off → absent for everyone (#125).
+  if (!access || !isFeatureOn(access.course, "materials")) notFound()
 
   const { exists, material, heading, attachments } = await loadMaterial(getDb(), slug, address, access)
   if (exists ? !material : !access.manager) notFound()

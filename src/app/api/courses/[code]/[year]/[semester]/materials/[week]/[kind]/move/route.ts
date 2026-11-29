@@ -10,7 +10,7 @@ import { moveMaterial } from "@/lib/materials/repository"
 type Params = { code: string; year: string; semester: string; week: string; kind: string }
 
 /** Move one Teaching Material to another week (#111) — Instructor/Admin of this course. */
-export const POST = courseRoute<Params>({ manage: true }, async (req: NextRequest, auth, params) => {
+export const POST = courseRoute<Params>({ manage: true, feature: "materials" }, async (req: NextRequest, auth, params) => {
   const address = parseMaterialAddress(params.week, params.kind)
   if (!address) return materialNotFound()
   const result = buildMoveDraft(await req.json().catch(() => null))

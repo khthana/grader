@@ -10,7 +10,7 @@ import { setMaterialPublished } from "@/lib/materials/repository"
 type Params = { code: string; year: string; semester: string; week: string; kind: string }
 
 /** Publish or unpublish one Teaching Material (#110) — Instructor/Admin of this course. */
-export const PUT = courseRoute<Params>({ manage: true }, async (req: NextRequest, auth, params) => {
+export const PUT = courseRoute<Params>({ manage: true, feature: "materials" }, async (req: NextRequest, auth, params) => {
   const address = parseMaterialAddress(params.week, params.kind)
   if (!address) return materialNotFound()
   const result = buildPublishDraft(await req.json().catch(() => null))

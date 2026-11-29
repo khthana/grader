@@ -41,7 +41,7 @@ const refuse = (status: number, reason: string, error: string) => NextResponse.j
  * ask) unless `replace=true`: then that Attachment points at the new bytes —
  * same id and name, so references to it keep working (#115).
  */
-export const POST = courseRoute<Params>({ manage: true }, async (req: NextRequest, auth, params) => {
+export const POST = courseRoute<Params>({ manage: true, feature: "materials" }, async (req: NextRequest, auth, params) => {
   const log = (detail: string) =>
     safeLog(getDb(), {
       actorId: auth.user.id,

@@ -12,7 +12,7 @@ import { sweepAttachmentsQuietly } from "@/lib/materials/attachments/sweep"
 type Params = { code: string; year: string; semester: string; week: string; kind: string }
 
 /** One Teaching Material with its live heading (null = Unplanned) and Attachments — anyone linked (#109, #114). */
-export const GET = courseRoute<Params>({}, async (_req, auth, params) => {
+export const GET = courseRoute<Params>({ feature: "materials" }, async (_req, auth, params) => {
   const address = parseMaterialAddress(params.week, params.kind)
   if (!address) return materialNotFound()
   const { material, heading, attachments } = await loadMaterial(getDb(), auth.course, address, auth)
@@ -21,7 +21,7 @@ export const GET = courseRoute<Params>({}, async (_req, auth, params) => {
 })
 
 /** Write the body — the first save creates it, unpublished (Instructor/Admin of this course). */
-export const PUT = courseRoute<Params>({ manage: true }, async (req: NextRequest, auth, params) => {
+export const PUT = courseRoute<Params>({ manage: true, feature: "materials" }, async (req: NextRequest, auth, params) => {
   const address = parseMaterialAddress(params.week, params.kind)
   if (!address) return materialNotFound()
   const result = buildMaterialDraft(await req.json().catch(() => null))
@@ -40,7 +40,7 @@ export const PUT = courseRoute<Params>({ manage: true }, async (req: NextRequest
 })
 
 /** Delete the Material (#111) — Instructor/Admin of this course; the UI confirms first. */
-export const DELETE = courseRoute<Params>({ manage: true }, async (_req, auth, params) => {
+export const DELETE = courseRoute<Params>({ manage: true, feature: "materials" }, async (_req, auth, params) => {
   const address = parseMaterialAddress(params.week, params.kind)
   if (!address) return materialNotFound()
   const db = getDb()
