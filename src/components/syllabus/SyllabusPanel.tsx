@@ -224,7 +224,7 @@ export function SyllabusPanel({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-5 print:rounded-none print:border-0 print:border-b print:px-0 print:py-4">
-      <h2 className="mb-3 font-medium text-primary">{title}</h2>
+      <h2 className="mb-3 text-xl font-semibold text-primary">{title}</h2>
       {children}
     </section>
   )
