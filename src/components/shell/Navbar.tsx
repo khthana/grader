@@ -4,7 +4,8 @@ import { useRouter, usePathname } from "next/navigation"
 import { useState } from "react"
 import { FaChevronDown, FaSignOutAlt, FaUser, FaBook, FaPlus, FaCog } from "react-icons/fa"
 import { HiArrowsRightLeft } from "react-icons/hi2"
-import { getLandingRoute, type Role } from "@/lib/roles"
+import type { Role } from "@/lib/roles"
+import { isSectionOn } from "@/lib/courses/features"
 import { canManageCourses } from "@/lib/courses/access"
 import { isCourseScopedPath } from "@/lib/courses/scope"
 import type { CourseOption } from "./AppShell"
@@ -88,7 +89,8 @@ function CourseSwitcher({
       pathname.match(/^\/courses\/[^/]+\/\d+\/\d+\/([^/]+)/)?.[1] ?? "problems"
     confirmLeave(() => {
       setActiveCourseCookie(courseSlug(c))
-      router.push(`${coursePath(c)}/${section}`)
+      // A section switched off in that course would 404 — land there instead (#127).
+      router.push(isSectionOn(c.features, section) ? `${coursePath(c)}/${section}` : "/dashboard")
     })
   }
 
@@ -158,7 +160,9 @@ export function Navbar({
     if (role === activeRole) return
     confirmLeave(() => {
       setActiveRoleCookie(role)
-      router.push(getLandingRoute(role))
+      // /dashboard knows the role's landing — for a Student, the active
+      // course's first switched-on page (#127).
+      router.push("/dashboard")
       router.refresh()
     })
   }

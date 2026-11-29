@@ -3,7 +3,7 @@
 // rule are written (ADR 0010 style); the course dialog, the course API and the
 // course gate all read it. The Roster is not a Course Feature.
 
-import { getSidebarMenu, type MenuItem, type Role } from "@/lib/roles"
+import { getLandingRoute, getSidebarMenu, type MenuItem, type Role } from "@/lib/roles"
 
 export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming"] as const
 export type CourseFeature = (typeof COURSE_FEATURES)[number]
@@ -139,4 +139,14 @@ export function courseMenu(role: Role, features: CourseFeatures | null): MenuIte
   const menu = getSidebarMenu(role)
   if (!features) return menu
   return menu.filter((item) => !item.courseScoped || isSectionOn(features, item.href.replace(/^\//, "")))
+}
+
+// Where /dashboard sends the active role (#127). A Student with an active
+// course lands on the first switched-on item of their menu, in sidebar order
+// (Syllabus → Teaching Materials → Assignments → Quizzes → Scorebook); null =
+// every Feature is off, so there is nowhere to land. Everyone else — and a
+// Student with no active course — keeps the role's landing.
+export function landingFor(role: Role, features: CourseFeatures | null): string | null {
+  if (role !== "Student" || !features) return getLandingRoute(role)
+  return courseMenu(role, features)[0]?.href ?? null
 }

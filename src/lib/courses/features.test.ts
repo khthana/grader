@@ -9,6 +9,7 @@ import {
   isFeatureAvailable,
   featureChangeDetail,
   courseMenu,
+  landingFor,
   type CourseFeatures,
 } from "./features"
 import { getSidebarMenu, type Role } from "@/lib/roles"
@@ -152,5 +153,24 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
 
   it("with no active course, the role's whole menu", () => {
     expect(courseMenu("Student", null)).toEqual(getSidebarMenu("Student"))
+  })
+})
+
+describe("landingFor — where /dashboard sends the active role (#127)", () => {
+  const cases: { role: Role; disabled: string[] | null; expected: string | null }[] = [
+    { role: "Student", disabled: [], expected: "/syllabus" },
+    { role: "Student", disabled: ["syllabus", "materials"], expected: "/assignments" },
+    { role: "Student", disabled: ["materials"], expected: "/syllabus" },
+    { role: "Student", disabled: ["syllabus", "materials", "programming"], expected: "/quizzes" },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: null },
+    // No active course → the role's usual landing, which asks to pick a course.
+    { role: "Student", disabled: null, expected: "/assignments" },
+    { role: "Instructor", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: "/students" },
+    { role: "TA", disabled: [], expected: "/students" },
+    { role: "Admin", disabled: ["programming"], expected: "/users" },
+  ]
+
+  it.each(cases)("$role with $disabled off → $expected", ({ role, disabled, expected }) => {
+    expect(landingFor(role, disabled === null ? null : featuresFromDisabled(disabled))).toBe(expected)
   })
 })
