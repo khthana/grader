@@ -253,8 +253,9 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
       functionName: functionName.trim(),
       starterCode,
       unitTestCode,
-      blacklist,
-      whitelist,
+      // A term still in the box (typed, Enter not pressed) is saved too.
+      blacklist: withDraftTag(blacklist, blacklistDraft),
+      whitelist: withDraftTag(whitelist, whitelistDraft),
       testCases:
         problemType === "unit"
           ? []
@@ -733,7 +734,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                   onDraftChange={setBlacklistDraft}
                   onAdd={(tag) => setBlacklist((prev) => prev.includes(tag) ? prev : [...prev, tag])}
                   onRemove={(tag) => setBlacklist((prev) => prev.filter((t) => t !== tag))}
-                  placeholder="พิมพ์แล้วกด Enter"
+                  placeholder="พิมพ์แล้วกด Enter (หนึ่งคำต่อหนึ่งรายการ)"
                   tagClassName="bg-red-50 text-red-700 border-red-200"
                 />
               </div>
@@ -747,7 +748,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                   onDraftChange={setWhitelistDraft}
                   onAdd={(tag) => setWhitelist((prev) => prev.includes(tag) ? prev : [...prev, tag])}
                   onRemove={(tag) => setWhitelist((prev) => prev.filter((t) => t !== tag))}
-                  placeholder="พิมพ์แล้วกด Enter"
+                  placeholder="พิมพ์แล้วกด Enter (หนึ่งคำต่อหนึ่งรายการ)"
                   tagClassName="bg-green-50 text-green-700 border-green-200"
                 />
               </div>
@@ -821,6 +822,7 @@ function TagInput({
         type="text"
         value={draft}
         onChange={(e) => onDraftChange(e.target.value)}
+        onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === ",") { e.preventDefault(); commit() }
           if (e.key === "Backspace" && !draft && tags.length > 0) onRemove(tags[tags.length - 1])
@@ -830,6 +832,13 @@ function TagInput({
       />
     </div>
   )
+}
+
+// The tags plus whatever is still typed in the box, so leaving a term
+// un-Entered doesn't silently drop it on save.
+function withDraftTag(tags: string[], draft: string): string[] {
+  const tag = draft.trim()
+  return tag && !tags.includes(tag) ? [...tags, tag] : tags
 }
 
 function toDatetimeLocal(iso: string): string {
