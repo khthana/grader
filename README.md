@@ -188,8 +188,8 @@ docker compose exec -T db pg_dump -U grader --clean --if-exists grader > local/g
 docker compose exec -T db psql -U grader -d grader -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
 docker compose exec -T db psql -U grader -d grader < local/grader-backup.sql
 ```
-หมายเหตุ: service `migrate` seed Admin + วิชา `01076021` ทุกครั้งที่ `up` ฉะนั้นการ restore
-ข้อมูลจริงคือการโหลดทับ seed (seed เป็น idempotent ไม่ลบ row ที่ restore เข้ามา)
+หมายเหตุ: service `migrate` apply schema ทุกครั้งที่ `up` แต่ seed Admin + วิชา `01076021` เฉพาะตอนฐานข้อมูลยังไม่มีผู้ใช้เลย
+(ฐานข้อมูลที่ใช้งานอยู่จะไม่ถูก seed ซ้ำ — ลบวิชาตัวอย่างหรือ Admin แล้วจะไม่กลับมา)
 
 **Host Postgres** (`DATABASE_URL` ตรง ๆ):
 ```bash

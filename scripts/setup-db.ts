@@ -1,4 +1,7 @@
-// Applies schema.sql and seeds an initial Admin. Idempotent.
+// Applies schema.sql, and on a fresh database (no users yet) seeds an initial
+// Admin and a sample course. Idempotent: the schema is re-applied on every run
+// (the Compose `migrate` service runs it on each `up`), but a database already
+// in use is never re-seeded — a deleted sample course or Admin stays deleted.
 // Usage: DATABASE_URL=... npm run db:setup
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -35,6 +38,12 @@ async function main() {
     )
     await pool.query(schema)
     console.log("✔ schema applied")
+
+    const { rowCount } = await pool.query("SELECT 1 FROM users LIMIT 1")
+    if (rowCount) {
+      console.log("• database already has users — skipping the seed")
+      return
+    }
 
     let admin = await findUserByEmail(pool, ADMIN_EMAIL)
     if (admin) {
