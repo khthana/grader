@@ -95,7 +95,9 @@ export function RowTable({
 
 const iconButton = "rounded p-1.5 transition disabled:opacity-30 disabled:hover:bg-transparent"
 
-/** A row's ↑ / ↓ / delete buttons. */
+/** A row's ↑ / ↓ / delete buttons. A move the row can't make is hidden, not
+ *  greyed out (a Teaching Plan row moves only within its week, so most rows
+ *  can't move at all); it keeps its space so the delete buttons line up. */
 export function RowControls({
   canUp,
   canDown,
@@ -113,10 +115,10 @@ export function RowControls({
 }) {
   return (
     <div className="flex items-center">
-      <button type="button" onClick={onUp} disabled={!canUp} title={`เลื่อนขึ้น${moveHint}`} className={`${iconButton} text-slate-500 hover:bg-slate-100`}>
+      <button type="button" onClick={onUp} disabled={!canUp} title={`เลื่อนขึ้น${moveHint}`} className={`${iconButton} ${canUp ? "" : "invisible"} text-slate-500 hover:bg-slate-100`}>
         <FaArrowUp className="h-3 w-3" />
       </button>
-      <button type="button" onClick={onDown} disabled={!canDown} title={`เลื่อนลง${moveHint}`} className={`${iconButton} text-slate-500 hover:bg-slate-100`}>
+      <button type="button" onClick={onDown} disabled={!canDown} title={`เลื่อนลง${moveHint}`} className={`${iconButton} ${canDown ? "" : "invisible"} text-slate-500 hover:bg-slate-100`}>
         <FaArrowDown className="h-3 w-3" />
       </button>
       <button type="button" onClick={onRemove} title="ลบแถว" className={`${iconButton} text-red-500 hover:bg-red-50`}>
