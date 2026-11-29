@@ -1,0 +1,103 @@
+import { describe, it, expect } from "vitest"
+import {
+  ALL_FEATURES_ON,
+  featuresFromDisabled,
+  disabledFeaturesOf,
+  featureRuleError,
+  parseCourseFeatures,
+  setFeature,
+  isFeatureAvailable,
+  featureChangeDetail,
+  type CourseFeatures,
+} from "./features"
+
+const f = (syllabus: boolean, materials: boolean, quizzes: boolean, programming: boolean): CourseFeatures => ({
+  syllabus,
+  materials,
+  quizzes,
+  programming,
+})
+
+// Teaching Materials requires Syllabus — the only dependency between Course Features.
+describe("featureRuleError (all 16 combinations)", () => {
+  const combos: [boolean, boolean, boolean, boolean][] = []
+  for (let i = 0; i < 16; i++) combos.push([!!(i & 8), !!(i & 4), !!(i & 2), !!(i & 1)])
+
+  it.each(combos)("syllabus=%s materials=%s quizzes=%s programming=%s", (s, m, q, p) => {
+    const broken = m && !s
+    expect(featureRuleError(f(s, m, q, p)) !== undefined).toBe(broken)
+  })
+})
+
+describe("stored form (switched-off list)", () => {
+  it("an empty list means every Feature is on", () => {
+    expect(featuresFromDisabled([])).toEqual(f(true, true, true, true))
+    expect(featuresFromDisabled(null)).toEqual(ALL_FEATURES_ON)
+  })
+
+  it("lists only the switched-off Features, ignoring unknown names", () => {
+    expect(featuresFromDisabled(["quizzes", "chat"])).toEqual(f(true, true, false, true))
+    expect(disabledFeaturesOf(f(false, false, true, true))).toEqual(["syllabus", "materials"])
+    expect(disabledFeaturesOf(ALL_FEATURES_ON)).toEqual([])
+  })
+})
+
+describe("parseCourseFeatures", () => {
+  const base = f(true, true, false, true)
+
+  it("absent → the base setting", () => {
+    expect(parseCourseFeatures(undefined, base)).toEqual({ ok: true, features: base })
+  })
+
+  it("merges the sent booleans over the base", () => {
+    expect(parseCourseFeatures({ quizzes: true, programming: false }, base)).toEqual({
+      ok: true,
+      features: f(true, true, true, false),
+    })
+  })
+
+  it("rejects a wrong-typed value", () => {
+    for (const bad of [null, "all", 3, [], { quizzes: "yes" }]) {
+      expect(parseCourseFeatures(bad, base).ok).toBe(false)
+    }
+  })
+
+  it("rejects Teaching Materials without Syllabus", () => {
+    expect(parseCourseFeatures({ syllabus: false }, base).ok).toBe(false)
+    expect(parseCourseFeatures({ syllabus: false, materials: false }, base)).toEqual({
+      ok: true,
+      features: f(false, false, false, true),
+    })
+  })
+})
+
+describe("setFeature (the dialog's checkbox)", () => {
+  it("switching Syllabus off switches Teaching Materials off too", () => {
+    expect(setFeature(ALL_FEATURES_ON, "syllabus", false)).toEqual(f(false, false, true, true))
+  })
+
+  it("switching Syllabus back on leaves Teaching Materials off", () => {
+    expect(setFeature(f(false, false, true, true), "syllabus", true)).toEqual(f(true, false, true, true))
+  })
+
+  it("Teaching Materials can't be switched on without Syllabus", () => {
+    expect(isFeatureAvailable(f(false, false, true, true), "materials")).toBe(false)
+    expect(setFeature(f(false, false, true, true), "materials", true)).toEqual(f(false, false, true, true))
+    expect(isFeatureAvailable(f(true, false, true, true), "materials")).toBe(true)
+  })
+
+  it("other Features toggle on their own", () => {
+    expect(setFeature(ALL_FEATURES_ON, "quizzes", false)).toEqual(f(true, true, false, true))
+  })
+})
+
+describe("featureChangeDetail (activity log)", () => {
+  it("names what was switched, in Feature order", () => {
+    expect(featureChangeDetail(ALL_FEATURES_ON, f(true, false, false, true))).toBe("ปิด เอกสารการสอน, ปิด แบบทดสอบ")
+    expect(featureChangeDetail(f(true, true, false, true), ALL_FEATURES_ON)).toBe("เปิด แบบทดสอบ")
+  })
+
+  it("no change → null", () => {
+    expect(featureChangeDetail(ALL_FEATURES_ON, ALL_FEATURES_ON)).toBeNull()
+  })
+})

@@ -12,6 +12,7 @@ import { canManageCourses } from "@/lib/courses/access"
 import { validateCourseInput } from "@/lib/courses/validation"
 import { resolveActiveRole, type Role } from "@/lib/roles"
 import { safeLog } from "@/lib/logs"
+import { ALL_FEATURES_ON, parseCourseFeatures } from "@/lib/courses/features"
 
 // The signed-in user's entitled courses. Entitlement follows the *active* role
 // (navbar switcher), so an Admin acting as Instructor sees only the courses
@@ -49,6 +50,7 @@ export async function POST(request: NextRequest) {
     nameEn?: string
     program?: string
     language?: string
+    features?: unknown
   }
   const input = {
     code: (body.code ?? "").trim(),
@@ -61,7 +63,9 @@ export async function POST(request: NextRequest) {
   }
 
   const { valid, errors } = validateCourseInput(input)
-  if (!valid) return NextResponse.json({ errors }, { status: 400 })
+  const features = parseCourseFeatures(body.features, ALL_FEATURES_ON)
+  if (!features.ok) errors.features = features.error
+  if (!valid || !features.ok) return NextResponse.json({ errors }, { status: 400 })
 
   const db = getDb()
   const key = { code: input.code, year: input.year, semester: input.semester }
@@ -80,6 +84,7 @@ export async function POST(request: NextRequest) {
     nameEn: input.nameEn,
     program: input.program ?? null,
     language: input.language,
+    features: features.features,
   })
   await assignInstructor(db, course, user.id)
   await seedWeeks(db, course)

@@ -1,0 +1,99 @@
+// Course Features (#122) — the parts of a Course offering that can be switched
+// on or off as a whole. The one place the list, the labels and the dependency
+// rule are written (ADR 0010 style); the course dialog, the course API and the
+// course gate all read it. The Roster is not a Course Feature.
+
+export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming"] as const
+export type CourseFeature = (typeof COURSE_FEATURES)[number]
+export type CourseFeatures = Record<CourseFeature, boolean>
+
+export const COURSE_FEATURE_LABELS: Record<CourseFeature, string> = {
+  syllabus: "ประมวลรายวิชา",
+  materials: "เอกสารการสอน",
+  quizzes: "แบบทดสอบ",
+  programming: "โจทย์เขียนโปรแกรม",
+}
+
+export const ALL_FEATURES_ON: CourseFeatures = {
+  syllabus: true,
+  materials: true,
+  quizzes: true,
+  programming: true,
+}
+
+export function isCourseFeature(value: unknown): value is CourseFeature {
+  return typeof value === "string" && (COURSE_FEATURES as readonly string[]).includes(value)
+}
+
+export function isFeatureOn(course: { features: CourseFeatures }, feature: CourseFeature): boolean {
+  return course.features[feature]
+}
+
+// Stored as the switched-off list, so an empty list (every existing course, and
+// any Feature added later) means on. Unknown names are ignored.
+export function featuresFromDisabled(disabled: readonly string[] | null | undefined): CourseFeatures {
+  const features = { ...ALL_FEATURES_ON }
+  for (const name of disabled ?? []) if (isCourseFeature(name)) features[name] = false
+  return features
+}
+
+export function disabledFeaturesOf(features: CourseFeatures): CourseFeature[] {
+  return COURSE_FEATURES.filter((f) => !features[f])
+}
+
+// The one dependency between Features: Teaching Materials are arranged by the
+// Syllabus's Teaching Plan, so they can be on only while the Syllabus is.
+const REQUIRES: Partial<Record<CourseFeature, CourseFeature>> = { materials: "syllabus" }
+
+export function isFeatureAvailable(features: CourseFeatures, feature: CourseFeature): boolean {
+  const required = REQUIRES[feature]
+  return required === undefined || features[required]
+}
+
+export function featureRuleError(features: CourseFeatures): string | undefined {
+  const broken = COURSE_FEATURES.find((f) => features[f] && !isFeatureAvailable(features, f))
+  return broken
+    ? `${COURSE_FEATURE_LABELS[broken]}ต้องเปิด${COURSE_FEATURE_LABELS[REQUIRES[broken]!]}ด้วย`
+    : undefined
+}
+
+const BAD_SHAPE = "รูปแบบการตั้งค่าไม่ถูกต้อง"
+
+export type ParsedFeatures = { ok: true; features: CourseFeatures } | { ok: false; error: string }
+
+// A request's `features` merged over `base` (all on for a new course, the stored
+// setting on edit): absent → base; each sent key must be a boolean; the merged
+// setting must satisfy the dependency rule.
+export function parseCourseFeatures(value: unknown, base: CourseFeatures): ParsedFeatures {
+  if (value === undefined) return { ok: true, features: base }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { ok: false, error: BAD_SHAPE }
+  }
+  const sent = value as Record<string, unknown>
+  const features = { ...base }
+  for (const feature of COURSE_FEATURES) {
+    if (sent[feature] === undefined) continue
+    if (typeof sent[feature] !== "boolean") return { ok: false, error: BAD_SHAPE }
+    features[feature] = sent[feature]
+  }
+  const ruleError = featureRuleError(features)
+  return ruleError ? { ok: false, error: ruleError } : { ok: true, features }
+}
+
+// The dialog's checkbox: switching a Feature off takes the Features that
+// require it with it (Syllabus → Teaching Materials); a Feature can't come on
+// while what it requires is off.
+export function setFeature(features: CourseFeatures, feature: CourseFeature, on: boolean): CourseFeatures {
+  if (on && !isFeatureAvailable(features, feature)) return features
+  const next = { ...features, [feature]: on }
+  if (!on) for (const f of COURSE_FEATURES) if (REQUIRES[f] === feature) next[f] = false
+  return next
+}
+
+// The activity-log detail of a change, e.g. "ปิด แบบทดสอบ, เปิด เอกสารการสอน".
+export function featureChangeDetail(before: CourseFeatures, after: CourseFeatures): string | null {
+  const parts = COURSE_FEATURES.filter((f) => before[f] !== after[f]).map(
+    (f) => `${after[f] ? "เปิด" : "ปิด"} ${COURSE_FEATURE_LABELS[f]}`
+  )
+  return parts.length ? parts.join(", ") : null
+}

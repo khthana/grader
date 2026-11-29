@@ -7,6 +7,14 @@ import { isCourseLanguageLocked } from "@/lib/courses/access"
 import { courseSlugString } from "@/lib/courses/slug"
 import { DEFAULT_LANGUAGE, LANGUAGE_OPTIONS } from "@/lib/languages"
 import { useToast } from "@/components/shell/ToastProvider"
+import {
+  ALL_FEATURES_ON,
+  COURSE_FEATURES,
+  COURSE_FEATURE_LABELS,
+  isFeatureAvailable,
+  setFeature,
+  type CourseFeatures,
+} from "@/lib/courses/features"
 
 export interface CourseValue {
   code: string
@@ -16,6 +24,7 @@ export interface CourseValue {
   nameEn: string
   program: string | null
   language: string
+  features: CourseFeatures
 }
 
 type FormState = { code: string; year: string; semester: string; nameTh: string; nameEn: string; program: string; language: string }
@@ -38,6 +47,7 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
     program: course?.program ?? "",
     language: course?.language ?? DEFAULT_LANGUAGE,
   })
+  const [features, setFeatures] = useState<CourseFeatures>(course ? course.features : ALL_FEATURES_ON)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   // Edit mode: the language is frozen once the course has problems. Until the
@@ -94,7 +104,7 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ ...input, features }),
       })
       if (res.ok) {
         notify("success", isEdit ? "บันทึกรายวิชาแล้ว" : "เพิ่มรายวิชาแล้ว")
@@ -114,7 +124,7 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 font-thai">
-      <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-semibold text-primary">
             {isEdit ? "แก้ไขรายวิชา" : "เพิ่มรายวิชา"}
@@ -124,74 +134,105 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4">
-          <Field label="รหัสวิชา *" error={errors.code}>
-            <Input
-              value={form.code}
-              onChange={(v) => set("code", v)}
-              error={!!errors.code}
-              disabled={isEdit}
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="ปีการศึกษา (พ.ศ.) *" error={errors.year}>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <section className="grid grid-cols-1 content-start gap-4">
+            <h3 className="text-sm font-semibold text-slate-700">ข้อมูลรายวิชา</h3>
+            <Field label="รหัสวิชา *" error={errors.code}>
               <Input
-                value={form.year}
-                onChange={(v) => set("year", v)}
-                error={!!errors.year}
+                value={form.code}
+                onChange={(v) => set("code", v)}
+                error={!!errors.code}
                 disabled={isEdit}
               />
             </Field>
-            <Field label="ภาคการศึกษา *" error={errors.semester}>
-              <select
-                value={form.semester}
-                onChange={(e) => set("semester", e.target.value)}
-                disabled={isEdit}
-                className={`mt-1 w-full rounded-xl border bg-slate-50 px-4 py-2.5 text-sm transition focus:border-transparent focus:outline-none focus:ring-2 ${
-                  errors.semester ? "border-red-300 focus:ring-red-400" : "border-slate-200 focus:ring-blue-500"
-                } disabled:cursor-not-allowed disabled:opacity-60`}
-              >
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-              </select>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="ปีการศึกษา (พ.ศ.) *" error={errors.year}>
+                <Input
+                  value={form.year}
+                  onChange={(v) => set("year", v)}
+                  error={!!errors.year}
+                  disabled={isEdit}
+                />
+              </Field>
+              <Field label="ภาคการศึกษา *" error={errors.semester}>
+                <select
+                  value={form.semester}
+                  onChange={(e) => set("semester", e.target.value)}
+                  disabled={isEdit}
+                  className={`mt-1 w-full rounded-xl border bg-slate-50 px-4 py-2.5 text-sm transition focus:border-transparent focus:outline-none focus:ring-2 ${
+                    errors.semester ? "border-red-300 focus:ring-red-400" : "border-slate-200 focus:ring-blue-500"
+                  } disabled:cursor-not-allowed disabled:opacity-60`}
+                >
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+              </Field>
+            </div>
+            <Field label="ชื่อวิชา (ภาษาไทย) *" error={errors.nameTh}>
+              <Input value={form.nameTh} onChange={(v) => set("nameTh", v)} error={!!errors.nameTh} />
             </Field>
-          </div>
-          <Field label="ชื่อวิชา (ภาษาไทย) *" error={errors.nameTh}>
-            <Input value={form.nameTh} onChange={(v) => set("nameTh", v)} error={!!errors.nameTh} />
-          </Field>
-          <Field label="ชื่อวิชา (ภาษาอังกฤษ) *" error={errors.nameEn}>
-            <Input value={form.nameEn} onChange={(v) => set("nameEn", v)} error={!!errors.nameEn} />
-          </Field>
-          <Field label="หลักสูตร (ค่าเริ่มต้นของนักศึกษาในวิชา)">
-            <Input value={form.program} onChange={(v) => set("program", v)} />
-          </Field>
-          <Field
-            label="ภาษาโปรแกรม *"
-            error={errors.language}
-            hint={
-              languageLocked
-                ? `เปลี่ยนไม่ได้ — รายวิชานี้มีโจทย์แล้ว ${problemCount} ข้อ`
-                : isEdit
-                  ? "เปลี่ยนได้เฉพาะเมื่อรายวิชายังไม่มีโจทย์"
-                  : undefined
-            }
-          >
-            <select
-              value={form.language}
-              onChange={(e) => set("language", e.target.value)}
-              disabled={languageLocked}
-              className={`mt-1 w-full rounded-xl border bg-slate-50 px-4 py-2.5 text-sm transition focus:border-transparent focus:outline-none focus:ring-2 ${
-                errors.language ? "border-red-300 focus:ring-red-400" : "border-slate-200 focus:ring-blue-500"
-              } disabled:cursor-not-allowed disabled:opacity-60`}
-            >
-              {LANGUAGE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+            <Field label="ชื่อวิชา (ภาษาอังกฤษ) *" error={errors.nameEn}>
+              <Input value={form.nameEn} onChange={(v) => set("nameEn", v)} error={!!errors.nameEn} />
+            </Field>
+            <Field label="หลักสูตร (ค่าเริ่มต้นของนักศึกษาในวิชา)">
+              <Input value={form.program} onChange={(v) => set("program", v)} />
+            </Field>
+          </section>
+
+          <section className="grid grid-cols-1 content-start gap-3 md:border-l md:border-slate-200 md:pl-6">
+            <h3 className="text-sm font-semibold text-slate-700">ความสามารถของรายวิชา</h3>
+            {COURSE_FEATURES.map((feature) => {
+              const available = isFeatureAvailable(features, feature)
+              return (
+                <div key={feature}>
+                  <label className={`flex items-center gap-2 text-sm ${available ? "text-slate-700" : "text-slate-400"}`}>
+                    <input
+                      type="checkbox"
+                      checked={features[feature]}
+                      disabled={!available}
+                      onChange={(e) => setFeatures((f) => setFeature(f, feature, e.target.checked))}
+                      className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-blue-500 disabled:cursor-not-allowed"
+                    />
+                    {COURSE_FEATURE_LABELS[feature]}
+                  </label>
+                  {!available && <p className="ml-6 mt-0.5 text-xs text-slate-400">ต้องเปิดประมวลรายวิชาก่อน</p>}
+                  {/* The language only affects Problems — shown under Programming Assignments (#123). */}
+                  {feature === "programming" && features.programming && (
+                    <div className="ml-6 mt-2">
+                      <Field
+                        label="ภาษาโปรแกรม *"
+                        error={errors.language}
+                        hint={
+                          languageLocked
+                            ? `เปลี่ยนไม่ได้ — รายวิชานี้มีโจทย์แล้ว ${problemCount} ข้อ`
+                            : isEdit
+                              ? "เปลี่ยนได้เฉพาะเมื่อรายวิชายังไม่มีโจทย์"
+                              : undefined
+                        }
+                      >
+                        <select
+                          value={form.language}
+                          onChange={(e) => set("language", e.target.value)}
+                          disabled={languageLocked}
+                          className={`mt-1 w-full rounded-xl border bg-slate-50 px-4 py-2.5 text-sm transition focus:border-transparent focus:outline-none focus:ring-2 ${
+                            errors.language ? "border-red-300 focus:ring-red-400" : "border-slate-200 focus:ring-blue-500"
+                          } disabled:cursor-not-allowed disabled:opacity-60`}
+                        >
+                          {LANGUAGE_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+            {errors.features && <p className="text-xs text-red-500">{errors.features}</p>}
+          </section>
         </div>
 
         <div className="mt-6 flex justify-end gap-3">

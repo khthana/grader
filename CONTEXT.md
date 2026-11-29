@@ -40,6 +40,16 @@ changed freely **only while the course has no Problems** (the *language lock*); 
 Problems exist the course language is fixed. C is **I/O-mode only** — **Unit Test
 Mode** and AI generation are Python-only.
 
+### Course Feature (ความสามารถของรายวิชา)
+A part of a **Course** offering that can be switched on or off as a whole: **Syllabus**,
+**Teaching Materials**, **Quizzes**, or **Programming Assignments** (Problems together
+with their review, Gradebook, Assignments and Scorebook). The **Roster** is not a Course
+Feature — every offering has one. A Feature switched off is absent for **everyone**, staff
+included; its content is kept and returns unchanged when the Feature is switched back on.
+**Teaching Materials** requires **Syllabus** (Materials are arranged by its Teaching Plan) —
+it can be on only while Syllabus is on.
+_Avoid_: module, service, page (a Feature may span several pages)
+
 ### Enrollment
 The link between a **Student** and a **Course** — i.e. membership in a course's
 roster. Carries all course-local attributes: **Group**, **Program**, and **Year**.
@@ -136,7 +146,8 @@ The fixed kinds of **Teaching Material**: สไลด์ (Slides), เอกส
 Copying a whole **Course** offering to another academic term — same course `code`, a new
 `(year, semester)`. Triggered by Admin/Instructor from the รายวิชา list. The operation
 **creates** the target offering (it must not already exist) and copies everything that
-defines the course content: the **Course Language**, **Course staff** (plus the acting
+defines the course content: the **Course Language**, which **Course Features** are on
+(the content of a switched-off Feature is copied too), **Course staff** (plus the acting
 user), every **Week** (`week_no` + `topic`), every **Problem** (all fields including the
 **Reference Solution**), every **Test Case**, and every **Quiz** (questions, answer key,
 Don't Know setting, Week by `week_no`), and the **Syllabus** (general information,

@@ -1,0 +1,93 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { NextRequest } from "next/server"
+import { GET, PUT } from "./route"
+import { POST as DUPLICATE } from "./duplicate/route"
+import { getCourseByKey } from "@/lib/courses/repository"
+import { createUser, assignRole } from "@/lib/users/repository"
+import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
+import type { CourseFixture } from "@/lib/test-support/db"
+
+// #123 — the Course Feature setting is stored and edited through the course API.
+describe("Course Features — course GET/PUT and duplication", () => {
+  let f: CourseFixture
+  const allOn = { syllabus: true, materials: true, quizzes: true, programming: true }
+
+  function req(method: string, body?: unknown, email?: string, path = ""): NextRequest {
+    const r = new NextRequest(
+      `http://localhost/api/courses/${f.course.code}/${f.course.year}/${f.course.semester}${path}`,
+      { method, body: body === undefined ? undefined : JSON.stringify(body) }
+    )
+    r.cookies.set("session", sessionFor(email ?? f.ins.email))
+    return r
+  }
+
+  const ctx = () => ({
+    params: Promise.resolve({ code: f.course.code, year: String(f.course.year), semester: String(f.course.semester) }),
+  })
+
+  const put = (body: unknown, email?: string) => PUT(req("PUT", { nameTh: "ก", nameEn: "A", ...(body as object) }, email), ctx())
+
+  beforeEach(async () => {
+    f = await courseFixture()
+    setTestDb(f.db)
+  })
+
+  afterEach(() => setTestDb(null))
+
+  it("an existing course has every Feature on", async () => {
+    const res = await GET(req("GET"), ctx())
+    expect((await res.json()).features).toEqual(allOn)
+  })
+
+  it("PUT stores the Features and GET reads them back", async () => {
+    const res = await put({ features: { quizzes: false, programming: false } })
+    expect(res.status).toBe(200)
+    const read = await (await GET(req("GET"), ctx())).json()
+    expect(read.features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: false })
+  })
+
+  it("PUT without features keeps the stored setting", async () => {
+    await put({ features: { quizzes: false } })
+    await put({})
+    expect((await getCourseByKey(f.db, f.course))?.features.quizzes).toBe(false)
+  })
+
+  it("PUT rejects Teaching Materials without Syllabus and a wrong-typed value (setting unchanged)", async () => {
+    const bad = await put({ features: { syllabus: false } })
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).errors.features).toBeTruthy()
+    expect((await put({ features: { quizzes: 0 } })).status).toBe(400)
+    expect((await getCourseByKey(f.db, f.course))?.features).toEqual(allOn)
+  })
+
+  it("a TA cannot change the Features", async () => {
+    const res = await put({ features: { quizzes: false } }, f.ta.email)
+    expect(res.status).toBe(403)
+    expect((await getCourseByKey(f.db, f.course))?.features.quizzes).toBe(true)
+  })
+
+  it("an Admin not on the course's staff can change the Features", async () => {
+    const admin = await createUser(f.db, { email: "admin@kmitl.ac.th", name: "Admin" })
+    await assignRole(f.db, admin.id, "Admin")
+    const res = await put({ features: { programming: false } }, admin.email)
+    expect(res.status).toBe(200)
+    expect((await getCourseByKey(f.db, f.course))?.features.programming).toBe(false)
+  })
+
+  it("logs course.update with what was switched", async () => {
+    await put({ features: { syllabus: false, materials: false } })
+    await put({ features: { syllabus: true } })
+    const { rows } = await f.db.query<{ detail: string | null }>(
+      `SELECT detail FROM user_logs WHERE action = 'course.update' ORDER BY id`
+    )
+    expect(rows.map((r) => r.detail)).toEqual(["ปิด ประมวลรายวิชา, ปิด เอกสารการสอน", "เปิด ประมวลรายวิชา"])
+  })
+
+  it("Course Duplication copies the Feature setting", async () => {
+    await put({ features: { quizzes: false } })
+    const res = await DUPLICATE(req("POST", { year: 2568, semester: 1 }, undefined, "/duplicate"), ctx())
+    expect(res.status).toBe(201)
+    const copy = await getCourseByKey(f.db, { code: f.course.code, year: 2568, semester: 1 })
+    expect(copy?.features).toEqual({ ...allOn, quizzes: false })
+  })
+})

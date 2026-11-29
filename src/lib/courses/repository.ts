@@ -1,6 +1,7 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey, CourseRecord } from "./types"
 import { DEFAULT_LANGUAGE } from "@/lib/languages"
+import { disabledFeaturesOf, featuresFromDisabled, type CourseFeatures } from "./features"
 export type { Queryable, CourseKey, CourseRecord }
 
 export interface NewCourse {
@@ -11,6 +12,7 @@ export interface NewCourse {
   nameEn: string
   program?: string | null
   language?: string
+  features?: CourseFeatures
 }
 
 interface CourseRow {
@@ -21,6 +23,7 @@ interface CourseRow {
   name_en: string
   program: string | null
   language: string
+  disabled_features: string[] | null
   created_at: string
 }
 
@@ -33,22 +36,23 @@ function toRecord(row: CourseRow): CourseRecord {
     nameEn: row.name_en,
     program: row.program,
     language: row.language,
+    features: featuresFromDisabled(row.disabled_features),
     createdAt: row.created_at,
   }
 }
 
 const SELECT_COLS =
-  `code, year, semester, name_th, name_en, program, language, created_at`
+  `code, year, semester, name_th, name_en, program, language, disabled_features, created_at`
 
 export async function createCourse(
   db: Queryable,
   input: NewCourse
 ): Promise<CourseRecord> {
   const { rows } = await db.query<CourseRow>(
-    `INSERT INTO courses (code, year, semester, name_th, name_en, program, language)
-     VALUES ($1, $2::int, $3::int, $4, $5, $6, $7)
+    `INSERT INTO courses (code, year, semester, name_th, name_en, program, language, disabled_features)
+     VALUES ($1, $2::int, $3::int, $4, $5, $6, $7, $8)
      RETURNING ${SELECT_COLS}`,
-    [input.code, input.year, input.semester, input.nameTh, input.nameEn, input.program ?? null, input.language ?? DEFAULT_LANGUAGE]
+    [input.code, input.year, input.semester, input.nameTh, input.nameEn, input.program ?? null, input.language ?? DEFAULT_LANGUAGE, input.features ? disabledFeaturesOf(input.features) : []]
   )
   return toRecord(rows[0])
 }
@@ -68,15 +72,23 @@ export async function getCourseByKey(
 export async function updateCourse(
   db: Queryable,
   key: CourseKey,
-  input: Pick<NewCourse, "nameTh" | "nameEn" | "program" | "language">
+  input: Pick<NewCourse, "nameTh" | "nameEn" | "program" | "language" | "features">
 ): Promise<CourseRecord | null> {
-  // language is updated only when supplied — a names-only edit leaves it as is.
-  const setLanguage = input.language !== undefined
+  // language and features are updated only when supplied — a names-only edit
+  // leaves them as they are.
   const params: unknown[] = [key.code, key.year, key.semester, input.nameTh, input.nameEn, input.program ?? null]
-  if (setLanguage) params.push(input.language)
+  let extra = ""
+  if (input.language !== undefined) {
+    params.push(input.language)
+    extra += `, language = $${params.length}`
+  }
+  if (input.features !== undefined) {
+    params.push(disabledFeaturesOf(input.features))
+    extra += `, disabled_features = $${params.length}`
+  }
   const { rows } = await db.query<CourseRow>(
     `UPDATE courses
-     SET name_th = $4, name_en = $5, program = $6${setLanguage ? `, language = $7` : ""}, updated_at = now()
+     SET name_th = $4, name_en = $5, program = $6${extra}, updated_at = now()
      WHERE code = $1 AND year = $2::int AND semester = $3::int
      RETURNING ${SELECT_COLS}`,
     params
@@ -246,7 +258,7 @@ export async function listCoursesForUser(
   }
 
   const { rows } = await db.query<CourseRow>(
-    `SELECT DISTINCT c.code, c.year, c.semester, c.name_th, c.name_en, c.program, c.language, c.created_at
+    `SELECT DISTINCT c.code, c.year, c.semester, c.name_th, c.name_en, c.program, c.language, c.disabled_features, c.created_at
      FROM courses c
      JOIN (
        SELECT course_code, course_year, course_semester FROM course_instructors WHERE user_id = $1::int

@@ -54,6 +54,7 @@ export async function duplicateCourseOffering(
     semester: target.semester,
     nameTh: src.nameTh,
     nameEn: src.nameEn,
+    features: src.features,
     program: src.program ?? undefined,
     language: src.language,
   })

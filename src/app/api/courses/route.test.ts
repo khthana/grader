@@ -150,3 +150,35 @@ describe("POST /api/courses", () => {
     expect(res.status).toBe(400)
   })
 })
+
+// #123 — Course Features on create.
+describe("POST /api/courses — Course Features", () => {
+  let db: Queryable
+
+  beforeEach(async () => {
+    db = freshDb()
+    setTestDb(db)
+    await seedRole(db, "ins@kmitl.ac.th", "Instructor")
+  })
+
+  afterEach(() => setTestDb(null))
+
+  it("a new course has every Feature on when none are sent", async () => {
+    const res = await POST(postReq(newCourse, sessionFor("ins@kmitl.ac.th")))
+    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: true, programming: true })
+  })
+
+  it("stores the Features sent", async () => {
+    const res = await POST(postReq({ ...newCourse, features: { quizzes: false } }, sessionFor("ins@kmitl.ac.th")))
+    expect(res.status).toBe(201)
+    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: true })
+  })
+
+  it("rejects Teaching Materials without Syllabus, and a wrong-typed value, with 400", async () => {
+    const bad = await POST(postReq({ ...newCourse, features: { syllabus: false } }, sessionFor("ins@kmitl.ac.th")))
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).errors.features).toBeTruthy()
+    const wrong = await POST(postReq({ ...newCourse, features: "all" }, sessionFor("ins@kmitl.ac.th")))
+    expect(wrong.status).toBe(400)
+  })
+})

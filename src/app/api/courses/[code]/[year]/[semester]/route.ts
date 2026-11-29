@@ -5,6 +5,7 @@ import { updateCourse, deleteCourse, getCourseCascadeCounts } from "@/lib/course
 import { canChangeCourseLanguage } from "@/lib/courses/access"
 import { validateCourseLanguage } from "@/lib/courses/validation"
 import { safeLog } from "@/lib/logs"
+import { featureChangeDetail, parseCourseFeatures } from "@/lib/courses/features"
 import { sweepAttachmentsQuietly } from "@/lib/materials/attachments/sweep"
 
 export const GET = courseRoute({ manage: true }, async (_request, auth) => {
@@ -21,11 +22,18 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     nameEn?: string
     program?: string
     language?: string
+    features?: unknown
   }
   const nameTh = (body.nameTh ?? "").trim()
   const nameEn = (body.nameEn ?? "").trim()
   if (!nameTh || !nameEn) {
     return NextResponse.json({ errors: { nameTh: !nameTh ? "required" : undefined, nameEn: !nameEn ? "required" : undefined } }, { status: 400 })
+  }
+
+  // Course Features are optional — omitted keeps the stored setting (#123).
+  const features = parseCourseFeatures(body.features, course.features)
+  if (!features.ok) {
+    return NextResponse.json({ errors: { features: features.error } }, { status: 400 })
   }
 
   const db = getDb()
@@ -54,6 +62,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     nameEn,
     program: body.program?.trim() || null,
     language,
+    features: features.features,
   })
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -62,6 +71,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     actorEmail: user.email,
     action: "course.update",
     targetEmail: course.code,
+    detail: featureChangeDetail(course.features, features.features),
   })
   return NextResponse.json(updated)
 })
