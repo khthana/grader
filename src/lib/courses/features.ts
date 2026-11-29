@@ -31,6 +31,15 @@ export function isFeatureOn(course: { features: CourseFeatures }, feature: Cours
   return course.features[feature]
 }
 
+// A course access — or null — narrowed to one Feature: null when the Feature is
+// switched off, so a caller's existing "no access → absent" path covers it (#124).
+export function featureAccess<A extends { course: { features: CourseFeatures } }>(
+  access: A | null,
+  feature: CourseFeature
+): A | null {
+  return access && isFeatureOn(access.course, feature) ? access : null
+}
+
 // Stored as the switched-off list, so an empty list (every existing course, and
 // any Feature added later) means on. Unknown names are ignored.
 export function featuresFromDisabled(disabled: readonly string[] | null | undefined): CourseFeatures {
@@ -102,15 +111,18 @@ export function featureChangeDetail(before: CourseFeatures, after: CourseFeature
 
 // Which Feature each course section belongs to (a section = the path segment
 // after the course, e.g. `quizzes`). The Roster (`students`) and the menus not
-// tied to a course belong to none, so they stay whatever is switched off. A
-// section joins this map in the same change that gates its pages and routes
-// (Quizzes #124, Syllabus + Materials #125; programming sections #126), so a
-// menu item never disappears while its page still answers.
+// tied to a course belong to none, so they stay whatever is switched off.
 const SECTION_FEATURE = {
   syllabus: "syllabus",
   materials: "materials",
   quizzes: "quizzes",
+  problems: "programming",
+  review: "programming",
+  gradebook: "programming",
+  assignments: "programming",
+  scorebook: "programming",
 } satisfies Record<string, CourseFeature>
+export type CourseSection = keyof typeof SECTION_FEATURE
 
 function sectionFeature(section: string): CourseFeature | undefined {
   return (SECTION_FEATURE as Record<string, CourseFeature>)[section]

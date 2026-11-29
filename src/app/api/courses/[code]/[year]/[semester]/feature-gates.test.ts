@@ -10,12 +10,10 @@ import { POST as MOVE } from "./materials/[week]/[kind]/move/route"
 import { PUT as PUBLISH } from "./materials/[week]/[kind]/publish/route"
 import { POST as UPLOAD } from "./materials/[week]/[kind]/attachments/route"
 import { GET as DOWNLOAD, DELETE as REMOVE } from "./materials/attachments/[aid]/route"
-import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
+import { courseFixture, setTestDb, setDisabledFeatures, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
-import { updateCourse } from "@/lib/courses/repository"
 import { assignRole, createUser } from "@/lib/users/repository"
-import { featuresFromDisabled } from "@/lib/courses/features"
 import { saveSyllabus } from "@/lib/syllabus/repository"
 import { EMPTY_SYLLABUS } from "@/lib/syllabus/draft"
 import { saveMaterial, setMaterialPublished } from "@/lib/materials/repository"
@@ -49,12 +47,7 @@ describe("syllabus + materials API with their Course Feature off (#125)", () => 
     }) as Promise<never>,
   })
   async function switchOff(disabled: string[]) {
-    await updateCourse(f.db, f.course, {
-      nameTh: f.course.nameTh,
-      nameEn: f.course.nameEn,
-      program: f.course.program,
-      features: featuresFromDisabled(disabled),
-    })
+    await setDisabledFeatures(f.db, f.course, disabled)
   }
 
   beforeEach(async () => {

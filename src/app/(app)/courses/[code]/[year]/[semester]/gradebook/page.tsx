@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { GradebookTable } from "@/components/gradebook/GradebookTable"
 
 interface PageProps {
@@ -12,7 +12,7 @@ export default async function CourseGradebookPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  if (!(await getCourseAccess(slug))?.staff) notFound()
+  if (!(await getFeatureAccess(slug, "programming"))?.staff) notFound()
 
   const courseSlug = courseSlugString(slug)
 

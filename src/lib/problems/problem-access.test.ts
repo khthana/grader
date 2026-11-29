@@ -6,7 +6,7 @@ import { createProblem } from "./repository"
 import { createUser, assignRole, getUserWithRoles, type UserWithRoles } from "@/lib/users/repository"
 import { createEnrollment } from "@/lib/enrollments/repository"
 import { listWeeks, setWeekReleased } from "@/lib/weeks/repository"
-import { courseFixture, setTestDb, type CourseFixture } from "@/lib/test-support/db"
+import { courseFixture, setTestDb, setDisabledFeatures, type CourseFixture } from "@/lib/test-support/db"
 
 describe("canSeeWeek (#82)", () => {
   it("staff see every week; others only released ones", () => {
@@ -73,5 +73,35 @@ describe("resolveProblemVisibility (#82)", () => {
 
   it("an unknown id is not-found", async () => {
     expect(await resolveProblemVisibility(f.db, ins, 99999)).toEqual({ kind: "not-found" })
+  })
+})
+
+describe("resolveProblemVisibility with Programming Assignments off (#126)", () => {
+  it("is not-found for everyone — staff and Admin included — and visible again once switched back on", async () => {
+    const f = await courseFixture()
+    setTestDb(f.db)
+    try {
+      const weeks = await listWeeks(f.db, f.course)
+      await setWeekReleased(f.db, weeks[0].id, true)
+      const { id } = await createProblem(f.db, {
+        courseCode: "C01",
+        courseYear: 2567,
+        courseSemester: 1,
+        weekId: weeks[0].id,
+        title: "P",
+      })
+      const admin = await createUser(f.db, { email: "adm@kmitl.ac.th", name: "Admin" })
+      await assignRole(f.db, admin.id, "Admin")
+      const viewers = [(await getUserWithRoles(f.db, f.ins.id))!, (await getUserWithRoles(f.db, admin.id))!]
+      const setProgramming = (on: boolean) =>
+        setDisabledFeatures(f.db, f.course, on ? [] : ["programming"])
+
+      await setProgramming(false)
+      for (const viewer of viewers) expect((await resolveProblemVisibility(f.db, viewer, id)).kind).toBe("not-found")
+      await setProgramming(true)
+      for (const viewer of viewers) expect((await resolveProblemVisibility(f.db, viewer, id)).kind).toBe("visible")
+    } finally {
+      setTestDb(null)
+    }
   })
 })

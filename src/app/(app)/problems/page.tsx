@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation"
-import { getCourseContext } from "@/lib/courses/server"
-import { buildCoursePath } from "@/lib/courses/slug"
+import { notFound, redirect } from "next/navigation"
+import { getCourseAccess, getCourseContext } from "@/lib/courses/server"
+import { resolveLegacyRedirect } from "@/lib/courses/legacy-redirect"
 import { PageTitle } from "@/components/shell/ComingSoon"
 
 export default async function ProblemsPage() {
@@ -18,5 +18,8 @@ export default async function ProblemsPage() {
       </div>
     )
   }
-  redirect(`${buildCoursePath(activeCourse)}/problems`)
+  // 404 when not linked to the active course or its Programming Assignments are off (#126).
+  const next = resolveLegacyRedirect(activeCourse, await getCourseAccess(activeCourse), { section: "problems", requires: "linked" })
+  if (next.kind !== "redirect") notFound()
+  redirect(next.path)
 }

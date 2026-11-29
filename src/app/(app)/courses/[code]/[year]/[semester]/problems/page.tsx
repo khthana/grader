@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { ProblemsTable } from "@/components/problems/ProblemsTable"
 
 interface PageProps {
@@ -12,7 +12,7 @@ export default async function CourseProblemsPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  const access = await getCourseAccess(slug)
+  const access = await getFeatureAccess(slug, "programming")
   if (!access) notFound()
 
   const coursePath = buildCoursePath(slug)

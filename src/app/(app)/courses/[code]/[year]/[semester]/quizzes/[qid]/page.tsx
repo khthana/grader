@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
-import { isFeatureOn } from "@/lib/courses/features"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { listWeeks } from "@/lib/weeks/repository"
 import { getQuizForCourse } from "@/lib/quizzes/repository"
@@ -22,9 +21,8 @@ export default async function QuizPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  const access = await getCourseAccess(slug)
-  // Quizzes switched off → absent for everyone (#124).
-  if (!access || !isFeatureOn(access.course, "quizzes")) notFound()
+  const access = await getFeatureAccess(slug, "quizzes")
+  if (!access) notFound()
   const db = getDb()
   const coursePath = buildCoursePath(slug)
 

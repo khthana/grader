@@ -6,7 +6,7 @@ import { isProblemTypeAllowed } from "@/lib/problems/problem-type"
 // "รันเฉลย": run the Instructor's Reference Solution through the same
 // CodeRunner as grading, so the editor's verdict matches grading's (#85).
 export const POST = courseRoute<{ code: string; year: string; semester: string }>(
-  { manage: true },
+  { manage: true, feature: "programming" },
   async (request, auth) => {
     const body = await request.json().catch(() => null)
 

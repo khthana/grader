@@ -9,12 +9,10 @@ import { POST as SUBMIT } from "./[qid]/[round]/attempt/submit/route"
 import { GET as REPORT } from "./[qid]/report/route"
 import { GET as EXPORT } from "./[qid]/report/export/route"
 import { GET as STUDENT_ANSWERS } from "./[qid]/attempts/[userId]/route"
-import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
+import { courseFixture, setTestDb, setDisabledFeatures, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedQuiz, seedStudent, setWindow } from "@/lib/test-support/quiz"
-import { updateCourse } from "@/lib/courses/repository"
 import { assignRole, createUser, findUserByEmail } from "@/lib/users/repository"
-import { featuresFromDisabled } from "@/lib/courses/features"
 import type { QuizDetail } from "@/lib/quizzes/repository"
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
@@ -45,12 +43,7 @@ describe("quizzes API with the Quizzes Course Feature off (#124)", () => {
     }) as Promise<never>,
   })
   async function setQuizzes(on: boolean) {
-    await updateCourse(f.db, f.course, {
-      nameTh: f.course.nameTh,
-      nameEn: f.course.nameEn,
-      program: f.course.program,
-      features: featuresFromDisabled(on ? [] : ["quizzes"]),
-    })
+    await setDisabledFeatures(f.db, f.course, on ? [] : ["quizzes"])
   }
 
   beforeEach(async () => {

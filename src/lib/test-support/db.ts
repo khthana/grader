@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { newDb } from "pg-mem"
 import { createUser, assignRole } from "@/lib/users/repository"
-import { createCourse, assignInstructor } from "@/lib/courses/repository"
+import { createCourse, assignInstructor, updateCourse } from "@/lib/courses/repository"
+import { featuresFromDisabled } from "@/lib/courses/features"
 import { seedWeeks } from "@/lib/weeks/repository"
 import { createSessionToken } from "@/lib/auth"
 import { setTestDb } from "@/lib/db"
@@ -60,6 +61,16 @@ export async function courseFixture(): Promise<CourseFixture> {
   await assignInstructor(db, course, ta.id)
   await seedWeeks(db, course)
   return { db, ins, ta, course }
+}
+
+/** Switch exactly the given Course Features off (the rest on), as the course dialog would. */
+export async function setDisabledFeatures(db: Queryable, course: CourseRecord, disabled: string[]): Promise<void> {
+  await updateCourse(db, course, {
+    nameTh: course.nameTh,
+    nameEn: course.nameEn,
+    program: course.program,
+    features: featuresFromDisabled(disabled),
+  })
 }
 
 export { setTestDb }

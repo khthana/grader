@@ -6,7 +6,7 @@ import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/course
 import { getProblemByWeekAndNo } from "@/lib/problems/repository"
 import { problemMaxScore } from "@/lib/problems/score"
 import { getWeekByNo } from "@/lib/weeks/repository"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { SubmissionsTable } from "@/components/submissions/SubmissionsTable"
 
 interface PageProps {
@@ -18,7 +18,7 @@ export default async function ProblemSubmissionsPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  if (!(await getCourseAccess(slug))?.manager) notFound()
+  if (!(await getFeatureAccess(slug, "programming"))?.manager) notFound()
 
   const weekNo = Number.parseInt(week, 10)
   const problemNo = Number.parseInt(no, 10)

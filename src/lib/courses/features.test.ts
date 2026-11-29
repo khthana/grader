@@ -115,12 +115,8 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     { role: "Student", disabled: ["quizzes"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "สมุดคะแนน"] },
     { role: "Student", disabled: ["syllabus", "materials"], expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"] },
     { role: "Student", disabled: ["materials"], expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"] },
-    // Programming Assignments joins with its gates (#126) — its items stay until then.
-    {
-      role: "Student",
-      disabled: ["syllabus", "materials", "quizzes", "programming"],
-      expected: ["งานที่ได้มอบหมาย", "สมุดคะแนน"],
-    },
+    { role: "Student", disabled: ["programming"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: [] },
     {
       role: "TA",
       disabled: ["quizzes"],
@@ -131,6 +127,12 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
       disabled: ["quizzes"],
       expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
+    {
+      role: "Instructor",
+      disabled: ["programming"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"],
+    },
+    { role: "TA", disabled: ["programming"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"] },
     // The Roster and the menus not tied to a course stay whatever is off.
     {
       role: "Admin",
@@ -140,9 +142,6 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
         "บันทึกกิจกรรม",
         "รายวิชา",
         "รายชื่อนักศึกษา",
-        "โจทย์ปัญหา",
-        "ตรวจงาน",
-        "สมุดคะแนน",
       ],
     },
   ]

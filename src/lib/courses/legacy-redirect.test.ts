@@ -66,4 +66,12 @@ describe("resolveLegacyRedirect (#81)", () => {
     expect(resolveLegacyRedirect(course, off(["materials"]), { section: "materials", requires: "linked" }).kind).toBe("not-found")
     expect(resolveLegacyRedirect(course, off(["materials"]), { section: "syllabus", requires: "linked" }).kind).toBe("redirect")
   })
+
+  it("404s the five programming shortcuts when Programming Assignments is off (#126)", () => {
+    const off = { ...instructor, course: { features: featuresFromDisabled(["programming"]) } }
+    for (const section of ["problems", "review", "gradebook", "assignments", "scorebook"] as const) {
+      expect(resolveLegacyRedirect(course, off, { section, requires: "linked" }).kind, section).toBe("not-found")
+    }
+    expect(resolveLegacyRedirect(course, off, { section: "quizzes", requires: "linked" }).kind).toBe("redirect")
+  })
 })

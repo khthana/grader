@@ -7,7 +7,7 @@ import { getWeekForCourse } from "@/lib/weeks/repository"
 import { countSubmitted, countPending } from "@/lib/submissions/repository"
 import { safeLog } from "@/lib/logs"
 
-export const GET = courseRoute({}, async (request, auth) => {
+export const GET = courseRoute({ feature: "programming" }, async (request, auth) => {
   const url = new URL(request.url)
   const weekParam = url.searchParams.get("week")
   const weekId = weekParam ? Number.parseInt(weekParam, 10) : undefined
@@ -36,7 +36,7 @@ export const GET = courseRoute({}, async (request, auth) => {
   return NextResponse.json({ problems: enriched })
 })
 
-export const POST = courseRoute({ manage: true }, async (request, auth) => {
+export const POST = courseRoute({ manage: true, feature: "programming" }, async (request, auth) => {
   const body = (await request.json().catch(() => ({}))) as ProblemBody
   const result = buildProblemDraft(body, { language: auth.course.language })
   if (!result.ok) return NextResponse.json({ errors: result.errors }, { status: 400 })

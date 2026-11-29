@@ -1,5 +1,6 @@
 import type { Queryable } from "@/lib/db"
 import { resolveCourseAccess, type CourseAccess } from "@/lib/courses/course-access"
+import { featureAccess } from "@/lib/courses/features"
 import { getWeekForCourse, type WeekRecord } from "@/lib/weeks/repository"
 import { getProblemById, type ProblemDetail } from "./repository"
 
@@ -13,8 +14,9 @@ export function canSeeWeek(access: { staff: boolean }, week: { isReleased: boole
 
 export type ProblemVisibility =
   | { kind: "visible"; problem: ProblemDetail; week: WeekRecord; access: CourseAccess }
-  // Unknown id, a course the user isn't linked to, or (non-staff) an unreleased
-  // Week — one answer on purpose, so a caller can't reveal which (#80).
+  // Unknown id, a course the user isn't linked to, a course with Programming
+  // Assignments switched off (#126), or (non-staff) an unreleased Week — one
+  // answer on purpose, so a caller can't reveal which (#80).
   | { kind: "not-found" }
 
 // Whether `user` may see Problem `problemId`, resolving its course from the
@@ -28,7 +30,7 @@ export async function resolveProblemVisibility(
   if (!problem) return { kind: "not-found" }
 
   const key = { code: problem.courseCode, year: problem.courseYear, semester: problem.courseSemester }
-  const access = await resolveCourseAccess(db, user, key)
+  const access = featureAccess(await resolveCourseAccess(db, user, key), "programming")
   if (!access) return { kind: "not-found" }
 
   const week = await getWeekForCourse(db, key, problem.weekId)

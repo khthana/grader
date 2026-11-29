@@ -14,7 +14,7 @@ import { getWeekForCourse } from "@/lib/weeks/repository"
 import { safeLog } from "@/lib/logs"
 
 export const GET = courseRoute<{ code: string; year: string; semester: string; pid: string }>(
-  {},
+  { feature: "programming" },
   async (_request, auth, { pid }) => {
     const problemId = Number.parseInt(pid, 10)
     if (!Number.isFinite(problemId)) {
@@ -37,7 +37,7 @@ export const GET = courseRoute<{ code: string; year: string; semester: string; p
 )
 
 export const PUT = courseRoute<{ code: string; year: string; semester: string; pid: string }>(
-  { manage: true },
+  { manage: true, feature: "programming" },
   async (request, auth, { pid }) => {
     const problemId = Number.parseInt(pid, 10)
     if (!Number.isFinite(problemId)) {
@@ -73,7 +73,7 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; p
 )
 
 export const DELETE = courseRoute<{ code: string; year: string; semester: string; pid: string }>(
-  { manage: true },
+  { manage: true, feature: "programming" },
   async (_request, auth, { pid }) => {
     const problemId = Number.parseInt(pid, 10)
     if (!Number.isFinite(problemId)) {

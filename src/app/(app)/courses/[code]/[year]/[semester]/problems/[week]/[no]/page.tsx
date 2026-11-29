@@ -11,7 +11,7 @@ import { problemMaxScore } from "@/lib/problems/score"
 import { sampleTestCases } from "@/lib/problems/student-view"
 import { submissionWindow } from "@/lib/problems/submission-window"
 import { getWeekByNo } from "@/lib/weeks/repository"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { getLastSubmission } from "@/lib/submissions/repository"
 
 interface PageProps {
@@ -45,7 +45,7 @@ export default async function CourseProblemPage({ params }: PageProps) {
   // The layout already 404s a user with no link to this course (#73). Staff of
   // *this* course see hidden weeks; everyone else (incl. staff of other courses
   // enrolled here as students) gets the student view.
-  const access = await getCourseAccess(slug)
+  const access = await getFeatureAccess(slug, "programming")
   if (!access) notFound()
   const user = access.user
   const isPrivileged = access.staff

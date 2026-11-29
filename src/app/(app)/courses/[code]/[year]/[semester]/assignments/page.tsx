@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { AssignmentsList } from "@/components/assignments/AssignmentsList"
 
 interface PageProps {
@@ -17,7 +17,7 @@ export default async function CourseAssignmentsPage({ params, searchParams }: Pa
   if (!slug) notFound()
 
   // Self-check (don't rely on the layout alone — they render in parallel, #73).
-  const access = await getCourseAccess(slug)
+  const access = await getFeatureAccess(slug, "programming")
   if (!access) notFound()
   const { course } = access
 

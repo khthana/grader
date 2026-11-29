@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
-import { isFeatureOn } from "@/lib/courses/features"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { loadMaterialsOutline } from "@/lib/materials/access"
 import { MaterialsOutline } from "@/components/materials/MaterialsOutline"
@@ -17,9 +16,8 @@ export default async function CourseMaterialsPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  const access = await getCourseAccess(slug)
-  // Teaching Materials switched off → absent for everyone (#125).
-  if (!access || !isFeatureOn(access.course, "materials")) notFound()
+  const access = await getFeatureAccess(slug, "materials")
+  if (!access) notFound()
 
   const { outline, hasPlan } = await loadMaterialsOutline(getDb(), slug, access)
 

@@ -12,7 +12,7 @@ export const GET = courseRoute<{
   sid: string
 }>(
   // Returns another student's code — Admin/Instructor only (ADR 0005).
-  { manage: true },
+  { manage: true, feature: "programming" },
   async (_request, auth, { pid, sid }) => {
     const problemId = Number.parseInt(pid, 10)
     const submissionId = Number.parseInt(sid, 10)
@@ -42,7 +42,7 @@ export const PUT = courseRoute<{
   pid: string
   sid: string
 }>(
-  { manage: true },
+  { manage: true, feature: "programming" },
   async (request, auth, { pid, sid }) => {
     const problemId = Number.parseInt(pid, 10)
     const submissionId = Number.parseInt(sid, 10)

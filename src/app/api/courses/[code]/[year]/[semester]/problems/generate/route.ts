@@ -6,7 +6,7 @@ import { generateTestPlan, LlmNotConfiguredError } from "@/lib/llm"
 import { canGenerateTests, isProblemType, toProblemType, type ProblemType } from "@/lib/problems/problem-type"
 
 export const POST = courseRoute<{ code: string; year: string; semester: string }>(
-  { manage: true },
+  { manage: true, feature: "programming" },
   async (request, auth) => {
     const body = await request.json().catch(() => null)
     // A malformed type is rejected, not defaulted — defaulting to io would

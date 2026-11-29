@@ -2,7 +2,7 @@ import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getDb } from "@/lib/db"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { getUserById } from "@/lib/users/repository"
 import { ScoreList } from "@/components/scorebook/ScoreList"
 
@@ -19,7 +19,7 @@ export default async function CourseScorebookPage({ params, searchParams }: Page
   if (!slug) notFound()
 
   // Self-check (don't rely on the layout alone — they render in parallel, #73).
-  const access = await getCourseAccess(slug)
+  const access = await getFeatureAccess(slug, "programming")
   if (!access) notFound()
   const sessionUser = access.user
   const userDetail = await getUserById(getDb(), sessionUser.id)

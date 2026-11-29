@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
-import { isFeatureOn } from "@/lib/courses/features"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { resolveStudentQuiz } from "@/lib/quizzes/quiz-access"
 import { findQuizForCourse } from "@/lib/quizzes/route-helpers"
@@ -20,9 +19,8 @@ export default async function QuizRoundPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug || !isQuizRound(round)) notFound()
 
-  const access = await getCourseAccess(slug)
-  // Quizzes switched off → absent for everyone (#124).
-  if (!access || !isFeatureOn(access.course, "quizzes")) notFound()
+  const access = await getFeatureAccess(slug, "quizzes")
+  if (!access) notFound()
   const db = getDb()
 
   const quiz = access.staff

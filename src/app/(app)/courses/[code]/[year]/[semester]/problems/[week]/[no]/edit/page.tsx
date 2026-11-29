@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { getProblemByWeekAndNo, getReferenceSolutionForStaff } from "@/lib/problems/repository"
 import { getWeekByNo, listWeeks } from "@/lib/weeks/repository"
@@ -17,8 +17,9 @@ export default async function EditProblemPage({ params }: PageProps) {
 
   // Manager of *this* course (Admin, or an Instructor on its staff) — a global
   // Instructor role alone is not enough (#73).
-  const access = await getCourseAccess(slug)
-  if (!access?.manager) redirect(buildCoursePath(slug) + "/problems")
+  const access = await getFeatureAccess(slug, "programming")
+  if (!access) notFound()
+  if (!access.manager) redirect(buildCoursePath(slug) + "/problems")
   const { course, user } = access
 
   const weekNo = Number.parseInt(week, 10)

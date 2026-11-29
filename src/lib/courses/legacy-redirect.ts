@@ -1,7 +1,7 @@
 import { buildCoursePath } from "./slug"
 import type { CourseAccess } from "./course-access"
 import type { CourseKey } from "./types"
-import { isSectionOn } from "./features"
+import { isSectionOn, type CourseSection } from "./features"
 
 export type LegacyRedirect =
   | { kind: "pick-course" }
@@ -16,7 +16,7 @@ export type LegacyRedirect =
 export function resolveLegacyRedirect(
   activeCourse: CourseKey | null,
   access: (Pick<CourseAccess, "staff" | "manager"> & { course: Pick<CourseAccess["course"], "features"> }) | null,
-  opts: { section: "gradebook" | "review" | "quizzes" | "syllabus" | "materials"; requires: "linked" | "staff" | "manager" }
+  opts: { section: CourseSection; requires: "linked" | "staff" | "manager" }
 ): LegacyRedirect {
   if (!activeCourse) return { kind: "pick-course" }
   if (!access || (opts.requires !== "linked" && !access[opts.requires])) return { kind: "not-found" }

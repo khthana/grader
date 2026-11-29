@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
-import { getCourseAccess } from "@/lib/courses/server"
+import { getFeatureAccess } from "@/lib/courses/server"
 import { listWeeks } from "@/lib/weeks/repository"
 import { getDb } from "@/lib/db"
 import { ProblemEditor } from "@/components/problems/ProblemEditor"
@@ -15,8 +15,9 @@ export default async function NewProblemPage({ params, searchParams }: PageProps
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  const access = await getCourseAccess(slug)
-  if (!access?.manager) redirect(buildCoursePath(slug) + "/problems")
+  const access = await getFeatureAccess(slug, "programming")
+  if (!access) notFound()
+  if (!access.manager) redirect(buildCoursePath(slug) + "/problems")
   const { course } = access
 
   const { weekId: weekIdParam } = await searchParams
