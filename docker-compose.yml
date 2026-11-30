@@ -66,6 +66,21 @@ services:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Password123!}
       SEED_ADMIN_NAME:     ${SEED_ADMIN_NAME:-System Admin}
 
+  # ── Verifier: builds + runs Graded Quiz C++ programs (ADR 0015, #141) ───────
+  # The course toolchain (Ubuntu 24.04, g++ 13.3, Valgrind 3.22). On an internal
+  # network only (shared with the app, nothing else; never published). Each
+  # program runs under a seccomp filter with no Internet sockets, so it reaches
+  # neither the outside nor the app. Per run: 5 s, 64 KB of output; the container: 1 GB.
+  verifier:
+    build: ./verifier
+    image: grader-verifier
+    restart: unless-stopped
+    networks: [verifier-net]
+    mem_limit: 1g
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   # ── Next.js app ──────────────────────────────────────────────────────────────
   app:
     build:
@@ -81,6 +96,10 @@ services:
         condition: service_completed_successfully
       piston-init:
         condition: service_completed_successfully
+      # Started, not healthy: the app runs without it — imports are then `pending`.
+      verifier:
+        condition: service_started
+    networks: [default, verifier-net]
     environment:
       DATABASE_URL:         postgresql://grader:grader@db:5432/grader
       SESSION_SECRET:       ${SESSION_SECRET:?SESSION_SECRET is required — set it in .env}
@@ -90,9 +109,14 @@ services:
       PISTON_URL:           http://piston:2000/api/v2
       ANTHROPIC_API_KEY:    ${ANTHROPIC_API_KEY:-}
       ATTACHMENTS_DIR:      /data/attachments
+      VERIFIER_URL:         http://verifier:8080
     volumes:
       # Teaching Material Attachments (ADR 0013) — back up together with the DB.
       - grader-attachments:/data/attachments
+
+networks:
+  verifier-net:
+    internal: true
 
 volumes:
   grader-db-data:

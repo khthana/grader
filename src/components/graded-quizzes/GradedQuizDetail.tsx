@@ -11,9 +11,10 @@ import { GradedQuizLive } from "./GradedQuizLive"
 import { GradedQuizResults } from "./GradedQuizResults"
 import { GradedQuizWindows } from "./GradedQuizWindows"
 import { VerifyStatusBadge } from "./VerifyStatusBadge"
+import { GradedQuizVerifyReport } from "./GradedQuizVerifyReport"
 import { questionCount, timePerPerson, type GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
 
-/** Staff page body: the current Version's summary, Week label, Sitting Windows, live view, scores + Result Release, re-import, delete and the preview. */
+/** Staff page body: the current Version's summary, Week label, verify report, Sitting Windows, live view, scores + Result Release, re-import, delete and the preview. */
 export function GradedQuizDetail({
   gradedQuiz: q,
   courseSlug,
@@ -32,6 +33,7 @@ export function GradedQuizDetail({
   const [reimporting, setReimporting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [verifying, setVerifying] = useState(false)
   const url = `/api/courses/${courseSlug}/graded-quizzes/${q.id}`
   const questions = questionCount(q.content)
 
@@ -45,6 +47,15 @@ export function GradedQuizDetail({
     setBusy(false)
     if (res.ok) router.refresh()
     else notify("error", "บันทึกสัปดาห์ไม่สำเร็จ")
+  }
+
+  async function reverify() {
+    setVerifying(true)
+    const res = await fetch(`${url}/verify`, { method: "POST" })
+    setVerifying(false)
+    if (!res.ok) return notify("error", "verify ไม่สำเร็จ")
+    notify("success", "verify ใหม่แล้ว — ดูผลด้านล่าง")
+    router.refresh()
   }
 
   async function handleDelete() {
@@ -113,6 +124,13 @@ export function GradedQuizDetail({
           )}
         </label>
       </div>
+
+      <GradedQuizVerifyReport
+        status={q.verifyStatus}
+        report={q.verifyReport}
+        onReverify={canManage ? reverify : undefined}
+        busy={verifying}
+      />
 
       <GradedQuizWindows courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
 

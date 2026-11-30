@@ -10,6 +10,7 @@ import {
   listGradedQuizzes,
 } from "@/lib/graded-quizzes/repository"
 import { listGradedQuizzesForStudent } from "@/lib/graded-quizzes/student-access"
+import { verifyContent } from "@/lib/graded-quizzes/verify"
 import { badWeekResponse, gradedImportErrorResponse, parseWeekId } from "@/lib/graded-quizzes/route-helpers"
 import { checkQuizWeek, readJsonObject } from "@/lib/quizzes/route-helpers"
 
@@ -27,7 +28,11 @@ export const GET = courseRoute({ feature: "graded-quiz" }, async (_req, auth) =>
   return NextResponse.json({ gradedQuizzes: await listGradedQuizzes(db, auth.course) })
 })
 
-/** Import a format 2 file as a new Graded Quiz, Version 1: `{ data, weekId? }`. */
+/**
+ * Import a format 2 file as a new Graded Quiz, Version 1: `{ data, weekId? }`.
+ * Its programs are verified first (#141); the Version keeps the report and
+ * its status — saved even when it fails or the Verifier is down.
+ */
 export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async (req, auth) => {
   const body = await readJsonObject(req)
   if (!body) return NextResponse.json({ error: "Invalid body" }, { status: 400 })
@@ -48,8 +53,9 @@ export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async 
     )
   }
 
+  const verification = await verifyContent(parsed.quiz)
   const id = await withTransaction((tx) =>
-    createGradedQuiz(tx, auth.course, { weekId, content: parsed.quiz, createdBy: auth.user.id })
+    createGradedQuiz(tx, auth.course, { weekId, content: parsed.quiz, createdBy: auth.user.id, verification })
   )
   await safeLog(db, {
     actorId: auth.user.id,

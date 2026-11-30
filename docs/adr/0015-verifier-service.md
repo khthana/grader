@@ -49,3 +49,16 @@ Only **C++** is supported for now. In other Courses, Trace Questions and multipl
   container.
 - Adding C or Python later means adding that toolchain to the image. Python needs only
   steps 1, 2 and 6.
+
+## Notes (#141, 2026-11-30)
+
+- The course image can't be built from this repo, so the Verifier is built from the same
+  digest-pinned `ubuntu:24.04` with the same packages (`g++` 13.3, Valgrind 3.22). apt
+  packages can't be pinned by digest, so the "image digest" in a report is the base digest
+  plus the installed toolchain package versions; the Verifier docker test fails on a
+  g++ / Valgrind version drift.
+- "No network" is enforced per process: each compiler and program process gets a seccomp
+  filter that refuses Internet sockets, because the Compose network the Verifier shares
+  with the app would otherwise let a program reach the app.
+- A program the Verifier refuses (a flag outside its allow-list, a source too long) is
+  `failed`; only an unreachable Verifier is `pending`.

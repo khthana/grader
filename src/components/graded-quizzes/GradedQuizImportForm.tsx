@@ -4,8 +4,10 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { FaFileImport, FaEye } from "react-icons/fa"
 import { GradedQuizPreview } from "./GradedQuizPreview"
+import { GradedQuizVerifyReport } from "./GradedQuizVerifyReport"
 import { useToast } from "@/components/shell/ToastProvider"
 import type { GradedQuizContent, GradedQuizImportError } from "@/lib/graded-quizzes/import"
+import type { VerifyReport } from "@/lib/graded-quizzes/verify"
 
 export interface WeekOption {
   id: number
@@ -13,11 +15,11 @@ export interface WeekOption {
   topic: string
 }
 
-type Preview = { quiz: GradedQuizContent; notices: string[] }
+type Preview = { quiz: GradedQuizContent; notices: string[]; verification: VerifyReport }
 
 /**
- * Paste or upload a format 2 file, check it against the course, preview it,
- * then save. `create` makes a new Graded Quiz; `reimport` writes the next
+ * Paste or upload a format 2 file, check it against the course, verify its
+ * programs (#141), preview it, then save. `create` makes a new Graded Quiz; `reimport` writes the next
  * Version of an existing one.
  */
 export function GradedQuizImportForm({
@@ -177,7 +179,7 @@ export function GradedQuizImportForm({
             className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
           >
             <FaEye className="h-3.5 w-3.5" />
-            ตรวจและดูตัวอย่าง
+            {busy ? "กำลังตรวจและ verify…" : "ตรวจและดูตัวอย่าง"}
           </button>
           <button
             onClick={handleSave}
@@ -200,7 +202,6 @@ export function GradedQuizImportForm({
             <p className="mt-2 text-sm text-slate-600">
               {preview.quiz.sections.reduce((n, s) => n + s.questions.length, 0)} ข้อ · {preview.quiz.maxScore} คะแนน ·{" "}
               {preview.quiz.timeLimitMin} นาที
-              {preview.quiz.needsVerify && " · มีโปรแกรมที่ต้อง verify (รอ verify)"}
             </p>
             {preview.notices.map((n) => (
               <p key={n} className="mt-2 rounded-lg bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
@@ -208,6 +209,7 @@ export function GradedQuizImportForm({
               </p>
             ))}
           </div>
+          <GradedQuizVerifyReport status={preview.verification.status} report={preview.verification} />
           <GradedQuizPreview quiz={preview.quiz} />
         </div>
       )}

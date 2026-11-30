@@ -3,12 +3,13 @@ import { courseRoute } from "@/lib/courses/route"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
 import { gradedImportErrorResponse } from "@/lib/graded-quizzes/route-helpers"
 import { readJsonObject } from "@/lib/quizzes/route-helpers"
+import { verifyContent } from "@/lib/graded-quizzes/verify"
 
-/** Parse a format 2 file (`{ data }`) against the course without saving — the import page's check. */
+/** Parse a format 2 file (`{ data }`) against the course and verify its programs, without saving — the import page's check. */
 export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async (req, auth) => {
   const body = await readJsonObject(req)
   if (!body) return NextResponse.json({ error: "Invalid body" }, { status: 400 })
   const parsed = parseGradedQuizImport(body.data, auth.course)
   if (!parsed.ok) return gradedImportErrorResponse(parsed.errors)
-  return NextResponse.json({ quiz: parsed.quiz, notices: parsed.notices })
+  return NextResponse.json({ quiz: parsed.quiz, notices: parsed.notices, verification: await verifyContent(parsed.quiz) })
 })

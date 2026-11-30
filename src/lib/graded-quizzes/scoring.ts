@@ -42,8 +42,8 @@ export function normalizeOutput(text: string): string[] {
     .filter((l) => l !== "")
 }
 
-/** The longest common subsequence of two line lists, walked out as a diff in order. */
-function lineDiff(expected: string[], answer: string[]): TraceLine[] {
+/** The longest common subsequence of two line lists, walked out as a diff in order (also the Verifier report's diff). */
+export function lineDiff(expected: string[], answer: string[]): TraceLine[] {
   const n = expected.length
   const m = answer.length
   const len = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))

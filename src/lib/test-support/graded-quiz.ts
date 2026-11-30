@@ -7,6 +7,9 @@ import { createGradedQuiz, getGradedQuizForCourse } from "@/lib/graded-quizzes/r
 import { saveSittingWindows } from "@/lib/graded-quizzes/windows"
 import { startAttempt } from "@/lib/graded-quizzes/attempt-repository"
 import { fileOrderDraw } from "@/lib/graded-quizzes/randomize"
+import { programsToVerify, type VerifyReport } from "@/lib/graded-quizzes/verify"
+import type { QuizVerifier, VerifierReply, VerifierRun } from "@/lib/graded-quizzes/verifier"
+import type { GradedQuizContent } from "@/lib/graded-quizzes/import"
 import w03 from "@/lib/graded-quizzes/fixtures/w03-quiz.json"
 
 export const MINUTE = 60_000
@@ -16,7 +19,52 @@ export const ACCESS_CODE = "4821"
 export async function seedGradedQuiz(db: Queryable, key: CourseKey, createdBy: number): Promise<number> {
   const parsed = parseGradedQuizImport(w03, { language: "cpp" })
   if (!parsed.ok) throw new Error("W3 fixture does not parse")
-  return createGradedQuiz(db, key, { weekId: null, content: parsed.quiz, createdBy })
+  return createGradedQuiz(db, key, { weekId: null, content: parsed.quiz, createdBy, verification: PASSED })
+}
+
+/** A Version's report with every program passed (seeding skips the Verifier). */
+export const PASSED: VerifyReport = {
+  status: "passed",
+  message: null,
+  toolchain: { compiler: "g++ (Ubuntu 13.3.0) 13.3.0", valgrind: "valgrind-3.22.0", imageDigest: "test" },
+  programs: [],
+  verifiedAt: "2026-12-01T00:00:00.000Z",
+}
+
+/**
+ * A fake Verifier that answers like the real service for a file whose
+ * programs are all right: each program prints its expected output, a
+ * compile-error claim fails with its words. `ok: false` makes every program
+ * print something else.
+ */
+export function fakeVerifierFor(content: GradedQuizContent, opts: { ok?: boolean } = {}): QuizVerifier {
+  const programs = programsToVerify(content)
+  const toolchain = PASSED.toolchain!
+  const ran = (stdout: string): VerifierRun => ({ exitCode: 0, stdout, stderr: "", timedOut: false, truncated: false })
+  return {
+    async verify(req): Promise<VerifierReply> {
+      const e = programs.find((p) => p.source === req.source && p.expectation.check === req.check)?.expectation
+      if (e?.check === "compile-error") {
+        return { toolchain, compile: { ok: false, stderr: `error: ${e.errorContains}`, warnings: [] }, runs: null }
+      }
+      const out = opts.ok === false ? "wrong\n" : e?.check === "stdout" ? e.expected : ""
+      const build = { ok: true, stderr: "" }
+      return {
+        toolchain,
+        compile: { ...build, warnings: [] },
+        runs:
+          req.check === "stdout"
+            ? {
+                run1: ran(out),
+                run2: ran(out),
+                o2: { compile: build, run: ran(out) },
+                sanitize: { compile: build, run: ran(out) },
+                valgrind: ran(out),
+              }
+            : null,
+      }
+    },
+  }
 }
 
 export type SittingPhase = "not-open" | "open" | "closed"

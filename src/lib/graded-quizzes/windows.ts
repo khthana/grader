@@ -5,6 +5,8 @@
 import type { Queryable } from "@/lib/db"
 import { groupLabel, parseInstant } from "@/lib/quizzes/windows"
 import { newAccessCode, sittingState, type SittingState } from "./sitting"
+import type { VerifyStatus } from "./repository"
+import { canOpenSitting } from "./verify-status"
 
 export interface SittingWindow {
   groupKey: string
@@ -149,3 +151,23 @@ export function mergeSittingWindowChanges(
   }
   return { ok: true, windows: changed }
 }
+
+/**
+ * Whether `changed` opens a Sitting period — sets or moves an open instant or
+ * brings a closed window back, i.e. draws a new Access Code. Closing, clearing
+ * or only moving the close of a running window doesn't. What the Verifier gate
+ * (#141) stops on a Version not verified.
+ */
+export function opensSitting(stored: SittingWindow[], changed: SittingWindow[]): boolean {
+  return changed.some(
+    (w) => w.accessCode !== null && w.accessCode !== (stored.find((s) => s.groupKey === w.groupKey)?.accessCode ?? null)
+  )
+}
+
+/**
+ * The Verifier gate on a windows change (#141): refused when it opens a Sitting
+ * period (`opensSitting`) on a Version that may not open (`canOpenSitting`).
+ * Closing a window or changing the time per person is never refused.
+ */
+export const sittingOpenRefused = (verifyStatus: VerifyStatus, stored: SittingWindow[], changed: SittingWindow[]) =>
+  !canOpenSitting(verifyStatus) && opensSitting(stored, changed)

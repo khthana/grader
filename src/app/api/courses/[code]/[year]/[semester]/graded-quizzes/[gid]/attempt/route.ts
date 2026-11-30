@@ -9,6 +9,7 @@ import { resolveSittingFor, sittingForbidden, sittingResponse } from "@/lib/grad
 import { timePerPerson } from "@/lib/graded-quizzes/repository"
 import { accessCodeMatches, deadlineFor } from "@/lib/graded-quizzes/sitting"
 import { drawAttempt } from "@/lib/graded-quizzes/randomize"
+import { canOpenSitting } from "@/lib/graded-quizzes/verify-status"
 
 type Params = { code: string; year: string; semester: string; gid: string }
 
@@ -33,7 +34,8 @@ export const GET = courseRoute<Params>({ feature: "graded-quiz" }, async (_req, 
  * close), and its Variants and orders are drawn now, once (#138). A Student
  * who already started gets the same attempt back — same draw. Each
  * wrong code is counted; the fifth locks them out of this window until staff
- * unlock them (#137) — then even the right code cannot start.
+ * unlock them (#137) — then even the right code cannot start. A Version
+ * whose verify has since failed or gone pending can't be started (#141).
  */
 export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, auth, { gid }) => {
   const db = getDb()
@@ -44,6 +46,9 @@ export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, 
 
   if (sitting.state !== "open" || !sitting.window) return sittingForbidden("หน้าต่างสอบปิดแล้ว เริ่มทำไม่ได้")
   const { quiz, window } = sitting
+  if (!canOpenSitting(quiz.verifyStatus)) {
+    return sittingForbidden("ข้อสอบนี้ยังไม่พร้อมให้เริ่มทำ — ติดต่อผู้สอน", "not-verified")
+  }
   if (sitting.code.locked) return lockedOut()
   const body = await readJsonObject(req)
   if (!accessCodeMatches(window.accessCode, body?.code)) {

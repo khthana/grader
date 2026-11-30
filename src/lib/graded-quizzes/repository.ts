@@ -6,6 +6,7 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import type { GradedQuizContent } from "./import"
+import type { VerifyReport } from "./verify"
 
 export type VerifyStatus = "pending" | "passed" | "failed" | "not-needed"
 
@@ -36,6 +37,8 @@ export interface GradedQuizDetail extends GradedQuizRecord {
   versionId: number
   /** The current Version's parsed file — answers included: staff only. */
   content: GradedQuizContent
+  /** The current Version's verify report (#141); null for a Version written before the Verifier. */
+  verifyReport: VerifyReport | null
 }
 
 interface QuizRow {
@@ -136,31 +139,55 @@ export async function getGradedQuizForCourse(
     id,
   ])
   if (rows.length === 0) return null
-  const { rows: versions } = await db.query<VersionRow & { content: GradedQuizContent | string }>(
-    `SELECT id, graded_quiz_id, version_no, max_score, verify_status, content
+  const { rows: versions } = await db.query<
+    VersionRow & { content: GradedQuizContent | string; verify_report: VerifyReport | string | null }
+  >(
+    `SELECT id, graded_quiz_id, version_no, max_score, verify_status, content, verify_report
      FROM graded_quiz_versions WHERE graded_quiz_id = $1::int
      ORDER BY version_no DESC LIMIT 1`,
     [id]
   )
   if (versions.length === 0) return null
   const v = versions[0]
-  return { ...toRecord(rows[0], v), versionId: v.id, content: jsonColumn(v.content) }
+  return {
+    ...toRecord(rows[0], v),
+    versionId: v.id,
+    content: jsonColumn(v.content),
+    verifyReport: v.verify_report === null ? null : jsonColumn(v.verify_report),
+  }
 }
 
 export interface GradedQuizWrite {
   weekId: number | null
   content: GradedQuizContent
   createdBy: number
+  /** The file's verify report (`verify.ts#verifyContent`) — its status is the Version's. */
+  verification: VerifyReport
 }
 
-const initialVerifyStatus = (content: GradedQuizContent): VerifyStatus =>
-  content.needsVerify ? "pending" : "not-needed"
+const verificationColumns = (r: VerifyReport) => [
+  r.status,
+  JSON.stringify(r),
+  r.toolchain?.compiler ?? null,
+  r.toolchain?.imageDigest ?? null,
+]
 
 async function insertVersion(db: Queryable, quizId: number, versionNo: number, data: GradedQuizWrite) {
   await db.query(
-    `INSERT INTO graded_quiz_versions (graded_quiz_id, version_no, content, max_score, verify_status, created_by)
-     VALUES ($1::int, $2::int, $3::jsonb, $4, $5, $6::int)`,
-    [quizId, versionNo, JSON.stringify(data.content), data.content.maxScore, initialVerifyStatus(data.content), data.createdBy]
+    `INSERT INTO graded_quiz_versions
+       (graded_quiz_id, version_no, content, max_score, created_by, verify_status, verify_report, compiler_version, image_digest)
+     VALUES ($1::int, $2::int, $3::jsonb, $4, $5::int, $6, $7::jsonb, $8, $9)`,
+    [quizId, versionNo, JSON.stringify(data.content), data.content.maxScore, data.createdBy, ...verificationColumns(data.verification)]
+  )
+}
+
+/** "verify ใหม่": a Version's report replaced by a fresh one. */
+export async function setVersionVerification(db: Queryable, versionId: number, report: VerifyReport): Promise<void> {
+  await db.query(
+    `UPDATE graded_quiz_versions
+     SET verify_status = $2, verify_report = $3::jsonb, compiler_version = $4, image_digest = $5
+     WHERE id = $1::int`,
+    [versionId, ...verificationColumns(report)]
   )
 }
 

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:verifier": "vitest run --config vitest.verifier.config.ts",
     "db:setup": "tsx scripts/setup-db.ts"
   },
   "dependencies": {

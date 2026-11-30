@@ -1,12 +1,6 @@
 import { FaCheck, FaTimes } from "react-icons/fa"
 import type { ResultQuestion, StudentResult } from "@/lib/graded-quizzes/student-view"
-import type { TraceLine } from "@/lib/graded-quizzes/scoring"
-
-const LINE_STYLE: Record<TraceLine["status"], { mark: string; className: string }> = {
-  match: { mark: " ", className: "text-slate-700" },
-  missing: { mark: "−", className: "bg-amber-50 text-amber-800" },
-  extra: { mark: "+", className: "bg-red-50 text-red-700 line-through" },
-}
+import { TraceDiff } from "./TraceDiff"
 
 /**
  * One graded attempt (#140) — the total, then per question the score, the
@@ -129,26 +123,7 @@ function Answer({ q }: { q: ResultQuestion }) {
     )
   }
   if (q.type === "trace" && q.key.type === "trace") {
-    return (
-      <div>
-        <p className="mb-1 text-xs text-slate-500">
-          เทียบกับผลลัพธ์ที่ถูก ·{" "}
-          <span className="text-amber-800">− บรรทัดที่ขาด</span> ·{" "}
-          <span className="text-red-700">+ บรรทัดที่เกิน</span>
-        </p>
-        <pre className="overflow-x-auto rounded-lg border border-gray-200 p-2 font-mono text-xs">
-          {q.key.diff.length === 0 ? (
-            <span className="text-slate-400">(ไม่ได้ตอบ)</span>
-          ) : (
-            q.key.diff.map((l, i) => (
-              <div key={i} className={LINE_STYLE[l.status].className}>
-                {LINE_STYLE[l.status].mark} {l.text}
-              </div>
-            ))
-          )}
-        </pre>
-      </div>
-    )
+    return <TraceDiff diff={q.key.diff} legend="เทียบกับผลลัพธ์ที่ถูก" empty="(ไม่ได้ตอบ)" />
   }
   const text = typeof q.answer === "string" ? q.answer : ""
   return text ? (

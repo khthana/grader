@@ -18,6 +18,7 @@ import {
 } from "@/lib/graded-quizzes/route-helpers"
 import { resolveSittingFor, sittingResponse } from "@/lib/graded-quizzes/attempt-route"
 import { checkQuizWeek, readJsonObject } from "@/lib/quizzes/route-helpers"
+import { verifyContent } from "@/lib/graded-quizzes/verify"
 
 type Params = { code: string; year: string; semester: string; gid: string }
 
@@ -66,8 +67,9 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
         { path: "key", message: `key ต้องเป็น "${existing.key}" เหมือนเดิม (ไฟล์นี้คือ "${parsed.quiz.key}")` },
       ])
     }
+    const verification = await verifyContent(parsed.quiz)
     const versionNo = await withTransaction((tx) =>
-      addGradedQuizVersion(tx, existing.id, { weekId, content: parsed.quiz, createdBy: auth.user.id })
+      addGradedQuizVersion(tx, existing.id, { weekId, content: parsed.quiz, createdBy: auth.user.id, verification })
     )
     detail = `version ${versionNo}`
   } else {

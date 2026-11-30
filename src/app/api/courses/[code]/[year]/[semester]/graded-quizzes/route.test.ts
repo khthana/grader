@@ -12,6 +12,9 @@ import { listWeeks } from "@/lib/weeks/repository"
 import { createCourse } from "@/lib/courses/repository"
 import { listLogs } from "@/lib/logs"
 import w03 from "@/lib/graded-quizzes/fixtures/w03-quiz.json"
+import { setTestVerifier } from "@/lib/graded-quizzes/verifier"
+import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
+import { fakeVerifierFor } from "@/lib/test-support/graded-quiz"
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
 
@@ -50,6 +53,9 @@ describe("/api/courses/[code]/[year]/[semester]/graded-quizzes (#135)", () => {
   beforeEach(async () => {
     f = await courseFixture()
     setTestDb(f.db)
+    const parsed = parseGradedQuizImport(w03, { language: "cpp" })
+    if (!parsed.ok) throw new Error("W3 fixture does not parse")
+    setTestVerifier(fakeVerifierFor(parsed.quiz))
     await updateCourse(f.db, f.course, { nameTh: f.course.nameTh, nameEn: f.course.nameEn, language: "cpp" })
     const s = await createUser(f.db, { email: studentEmail, name: "S" })
     await assignRole(f.db, s.id, "Student")
@@ -60,10 +66,13 @@ describe("/api/courses/[code]/[year]/[semester]/graded-quizzes (#135)", () => {
       userId: s.id,
     })
   })
-  afterEach(() => setTestDb(null))
+  afterEach(() => {
+    setTestDb(null)
+    setTestVerifier(null)
+  })
 
   describe("import", () => {
-    it("imports the Week 3 Graded Quiz as Version 1, verify pending, and logs it", async () => {
+    it("imports the Week 3 Graded Quiz as Version 1, verified, and logs it", async () => {
       const res = await call(IMPORT as Handler, "POST", f.ins.email, { data: w03 })
       expect(res.status).toBe(201)
       expect(res.body.gradedQuiz).toMatchObject({
@@ -72,7 +81,7 @@ describe("/api/courses/[code]/[year]/[semester]/graded-quizzes (#135)", () => {
         weekId: null,
         versionNo: 1,
         maxScore: 6,
-        verifyStatus: "pending",
+        verifyStatus: "passed",
       })
       const { logs } = await listLogs(f.db, { page: 1, pageSize: 50 })
       expect(logs.map((l) => l.action)).toContain("graded-quiz.create")

@@ -13,6 +13,7 @@ import { findGradedQuizForCourse, gradedQuizNotFound } from "@/lib/graded-quizze
 import {
   listSittingWindows,
   mergeSittingWindowChanges,
+  sittingOpenRefused,
   saveSittingWindows,
   sittingWindowGrid,
   type SittingWindow,
@@ -55,6 +56,7 @@ function parseTimeLimit(v: unknown): TimeLimitChange {
  * — instants are ISO, "now" or null (omitted keeps it); setting or moving an
  * open instant draws a new Access Code; a window's close also ends its
  * Group's running attempts there. `timeLimitMin` null = the file's. All or nothing.
+ * Opening needs a verified Version (`sittingOpenRefused`, #141) — else 409.
  */
 export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" }, async (req, auth, { gid }) => {
   const db = getDb()
@@ -77,6 +79,12 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
     const groups = await quizGroups(db, auth.course, stored)
     const merged = mergeSittingWindowChanges(body.windows, { stored, groups, now })
     if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 })
+    if (sittingOpenRefused(quiz.verifyStatus, stored, merged.windows)) {
+      return NextResponse.json(
+        { error: "ข้อสอบ Version นี้ยัง verify ไม่ผ่าน — เปิดหน้าต่างสอบไม่ได้", verifyStatus: quiz.verifyStatus },
+        { status: 409 }
+      )
+    }
     windows = merged.windows
   }
 
