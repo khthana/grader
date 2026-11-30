@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react"
 import { FaTimes, FaSearch, FaPlus, FaUserMinus } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
+import { fullName } from "@/lib/users/name"
 
 interface Staff {
   id: number
+  title: string | null
   name: string
   email: string
   roles?: string[]
@@ -122,7 +124,7 @@ export function CourseStaffDialog({ courseSlug, courseLabel, onClose, onSaved }:
                     className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
                   >
                     <div>
-                      <div className="text-sm font-medium text-slate-800">{s.name}</div>
+                      <div className="text-sm font-medium text-slate-800">{fullName(s)}</div>
                       <div className="text-xs text-slate-400">{s.email}</div>
                     </div>
                     <button
@@ -153,7 +155,7 @@ export function CourseStaffDialog({ courseSlug, courseLabel, onClose, onSaved }:
                   className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-slate-50"
                 >
                   <div>
-                    <div className="text-sm text-slate-700">{c.name}</div>
+                    <div className="text-sm text-slate-700">{fullName(c)}</div>
                     <div className="text-xs text-slate-400">
                       {c.email}
                       {c.roles?.length ? ` · ${c.roles.join(", ")}` : ""}

@@ -9,6 +9,7 @@ import { MarkdownField } from "@/components/ui/MarkdownField"
 import { isSyllabusDirty, isSyllabusEmpty, type Syllabus } from "@/lib/syllabus/draft"
 import type { SyllabusStaff, SyllabusStaffMember } from "@/lib/syllabus/staff"
 import { withoutRowErrors, type RowList } from "@/lib/syllabus/rows"
+import { fullName } from "@/lib/users/name"
 import { AssessmentsEditor, AssessmentsView } from "./Assessments"
 import type { RowListErrors } from "./rows"
 import { TeachingPlanEditor, TeachingPlanView } from "./TeachingPlan"
@@ -244,7 +245,7 @@ function StaffList({ members }: { members: SyllabusStaffMember[] }) {
     <ul className="flex flex-col gap-1 text-sm">
       {members.map((m) => (
         <li key={m.id} className="text-slate-700">
-          {m.name}{" "}
+          {fullName(m)}{" "}
           <a href={`mailto:${m.email}`} className="text-secondary hover:underline">
             {m.email}
           </a>

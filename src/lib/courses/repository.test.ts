@@ -257,6 +257,18 @@ describe("setCourseInstructors", () => {
     expect(ids).toEqual([b.id, c.id].sort())
   })
 
+  // Full Name (#133): each staff member carries the Title apart from the name.
+  it("lists each staff member's Title apart from the name (null when they have none)", async () => {
+    const course = await createCourse(db, course1)
+    const titled = await createUser(db, { email: "t@kmitl.ac.th", name: "สมศรี รักเรียน", titleTh: "ผศ.ดร." })
+    const plain = await staff("p@kmitl.ac.th")
+    await setCourseInstructors(db, course, [titled.id, plain.id])
+
+    const byId = new Map((await listCourseInstructors(db, course)).map((s) => [s.id, s]))
+    expect(byId.get(titled.id)).toMatchObject({ title: "ผศ.ดร.", name: "สมศรี รักเรียน" })
+    expect(byId.get(plain.id)?.title).toBeNull()
+  })
+
   it("can clear the staff list entirely", async () => {
     const course = await createCourse(db, course1)
     const a = await staff("a@kmitl.ac.th")
@@ -299,5 +311,16 @@ describe("searchStaffCandidates", () => {
 
     const byName = await searchStaffCandidates(db, "bob")
     expect(byName.map((u) => u.email)).toEqual(["bob@kmitl.ac.th"])
+  })
+
+  it("carries each candidate's Title apart from the name (null when they have none)", async () => {
+    const titled = await createUser(db, { email: "t@kmitl.ac.th", name: "สมศรี รักเรียน", titleTh: "ผศ.ดร." })
+    await assignRole(db, titled.id, "Instructor")
+    const plain = await createUser(db, { email: "p@kmitl.ac.th", name: "Plain" })
+    await assignRole(db, plain.id, "TA")
+
+    const byId = new Map((await searchStaffCandidates(db, "")).map((u) => [u.id, u]))
+    expect(byId.get(titled.id)).toMatchObject({ title: "ผศ.ดร.", name: "สมศรี รักเรียน" })
+    expect(byId.get(plain.id)?.title).toBeNull()
   })
 })

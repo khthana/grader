@@ -156,12 +156,16 @@ export async function assignInstructor(
 
 export interface CourseStaff {
   id: number
+  /** The Title (คำนำหน้า), kept apart from `name` — see users/name.ts#fullName. */
+  title: string | null
   name: string
   email: string
 }
 
 export interface StaffCandidate {
   id: number
+  /** The Title (คำนำหน้า), kept apart from `name` — see users/name.ts#fullName. */
+  title: string | null
   name: string
   email: string
   roles: string[]
@@ -179,8 +183,8 @@ export async function searchStaffCandidates(
     filter = `AND (u.name ILIKE $1 OR u.email ILIKE $1)`
   }
 
-  const { rows } = await db.query<{ id: number; name: string; email: string }>(
-    `SELECT DISTINCT u.id, u.name, u.email
+  const { rows } = await db.query<{ id: number; title: string | null; name: string; email: string }>(
+    `SELECT DISTINCT u.id, u.title_th AS title, u.name, u.email
      FROM users u
      JOIN user_roles ur ON ur.user_id = u.id
      JOIN roles r ON r.id = ur.role_id
@@ -209,6 +213,7 @@ export async function searchStaffCandidates(
 
   return rows.map((r) => ({
     id: r.id,
+    title: r.title,
     name: r.name,
     email: r.email,
     roles: byUser.get(r.id) ?? [],
@@ -219,8 +224,8 @@ export async function listCourseInstructors(
   db: Queryable,
   key: CourseKey
 ): Promise<CourseStaff[]> {
-  const { rows } = await db.query<{ id: number; name: string; email: string }>(
-    `SELECT u.id, u.name, u.email
+  const { rows } = await db.query<CourseStaff>(
+    `SELECT u.id, u.title_th AS title, u.name, u.email
      FROM course_instructors ci
      JOIN users u ON u.id = ci.user_id
      WHERE ci.course_code = $1 AND ci.course_year = $2::int AND ci.course_semester = $3::int

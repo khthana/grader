@@ -59,6 +59,8 @@ export interface UserWithRoles {
 
 export interface UserListItem {
   id: number
+  /** The Title (คำนำหน้า), kept apart from `name` — see users/name.ts#fullName. */
+  title: string | null
   name: string
   email: string
   idCode: string | null
@@ -355,6 +357,7 @@ export async function countUsersWithRole(db: Queryable, roleName: string): Promi
 
 interface UserListRow {
   id: number
+  title: string | null
   name: string
   email: string
   id_code: string | null
@@ -405,7 +408,7 @@ export async function listUsers(
   const limitIdx = searchParams.length + 1
   const offsetIdx = searchParams.length + 2
   const { rows } = await db.query<UserListRow>(
-    `SELECT u.id, u.name, u.email, u.id_code, u.is_active
+    `SELECT u.id, u.title_th AS title, u.name, u.email, u.id_code, u.is_active
      FROM users u ${where}
      ORDER BY u.id
      LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
@@ -415,6 +418,7 @@ export async function listUsers(
   const roleMap = await rolesByUserId(db, rows.map((r) => r.id))
   const users: UserListItem[] = rows.map((r) => ({
     id: r.id,
+    title: r.title,
     name: r.name,
     email: r.email,
     idCode: r.id_code,

@@ -5,6 +5,8 @@ import { isRole, resolveActiveRole, type Role } from "@/lib/roles"
 
 export interface SyllabusStaffMember {
   id: number
+  /** The Title (คำนำหน้า), kept apart from `name` — see users/name.ts#fullName. */
+  title: string | null
   name: string
   email: string
 }

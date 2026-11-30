@@ -7,11 +7,13 @@ import { UserFormDialog } from "./UserFormDialog"
 import { RolesDialog } from "./RolesDialog"
 import { ImportDialog } from "./ImportDialog"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
+import { fullName } from "@/lib/users/name"
 
 type DialogState = { mode: "create" } | { mode: "edit"; id: number } | null
 
 interface UserRow {
   id: number
+  title: string | null
   name: string
   email: string
   idCode: string | null
@@ -195,7 +197,7 @@ export function UsersTable({
             ) : (
               data.users.map((u) => (
                 <tr key={u.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 text-slate-800">{u.name}</td>
+                  <td className="px-4 py-3 text-slate-800">{fullName(u)}</td>
                   <td className="px-4 py-3 text-slate-600">{u.email}</td>
                   <td className="px-4 py-3 text-slate-600">{u.idCode ?? "—"}</td>
                   <td className="px-4 py-3">
@@ -307,7 +309,7 @@ export function UsersTable({
       {rolesTarget && (
         <RolesDialog
           userId={rolesTarget.id}
-          userName={rolesTarget.name}
+          userName={fullName(rolesTarget)}
           currentRoles={rolesTarget.roles}
           onClose={() => setRolesTarget(null)}
           onSaved={reload}
@@ -317,7 +319,7 @@ export function UsersTable({
       {deleteTarget && (
         <ConfirmDialog
           title="ยืนยันการลบ"
-          message={`ต้องการลบผู้ใช้ "${deleteTarget.name}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+          message={`ต้องการลบผู้ใช้ "${fullName(deleteTarget)}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
           onConfirm={confirmDelete}
           onCancel={() => setDeleteTarget(null)}
           busy={deleting}

@@ -51,6 +51,16 @@ describe("listUsers", () => {
     expect(users[0].idCode).toBe("64010003")
   })
 
+  // Full Name (#133): each user carries the Title apart from the name.
+  it("carries each user's Title apart from the name (null when they have none)", async () => {
+    await createUser(db, { email: "t@kmitl.ac.th", name: "สมศรี รักเรียน", titleTh: "ผศ.ดร." })
+    await createUser(db, { email: "n@kmitl.ac.th", name: "No Title" })
+    const { users } = await listUsers(db, { search: "", page: 1, pageSize: 10 })
+    const byEmail = new Map(users.map((u) => [u.email, u]))
+    expect(byEmail.get("t@kmitl.ac.th")).toMatchObject({ title: "ผศ.ดร.", name: "สมศรี รักเรียน" })
+    expect(byEmail.get("n@kmitl.ac.th")?.title).toBeNull()
+  })
+
   it("paginates while keeping total at the full match count", async () => {
     for (let i = 1; i <= 5; i++) {
       await createUser(db, { email: `u${i}@kmitl.ac.th`, name: `User ${i}` })

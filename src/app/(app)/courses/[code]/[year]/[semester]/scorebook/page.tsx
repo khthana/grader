@@ -4,6 +4,7 @@ import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/course
 import { getDb } from "@/lib/db"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { getUserById } from "@/lib/users/repository"
+import { fullName } from "@/lib/users/name"
 import { ScoreList } from "@/components/scorebook/ScoreList"
 
 interface PageProps {
@@ -29,7 +30,10 @@ export default async function CourseScorebookPage({ params, searchParams }: Page
   const initialWeek = week ? parseInt(week, 10) : 1
 
   const displayName = userDetail
-    ? [userDetail.firstNameTh, userDetail.lastNameTh].filter(Boolean).join(" ") || userDetail.name
+    ? fullName({
+        title: userDetail.titleTh,
+        name: [userDetail.firstNameTh, userDetail.lastNameTh].filter(Boolean).join(" ") || userDetail.name,
+      })
     : sessionUser.name
   const subtitle = userDetail?.idCode ? `${userDetail.idCode} · ${displayName}` : displayName
 

@@ -54,8 +54,8 @@ describe("/api/courses/[code]/[year]/[semester]/syllabus", () => {
     const body = await res.json()
     expect(body.syllabus).toEqual({ credits: "", description: "", objectives: "", resources: "", plan: [], assessments: [] })
     expect(body.staff).toEqual({
-      instructors: [{ id: f.ins.id, name: f.ins.name, email: f.ins.email }],
-      tas: [{ id: f.ta.id, name: f.ta.name, email: f.ta.email }],
+      instructors: [{ id: f.ins.id, title: null, name: f.ins.name, email: f.ins.email }],
+      tas: [{ id: f.ta.id, title: null, name: f.ta.name, email: f.ta.email }],
     })
   })
 
@@ -79,6 +79,14 @@ describe("/api/courses/[code]/[year]/[semester]/syllabus", () => {
     await put(f.ins.email, content)
     await put(f.ins.email, { credits: "3" })
     expect((await (await get(student.email)).json()).syllabus).toEqual({ credits: "3", description: "", objectives: "", resources: "", plan: [], assessments: [] })
+  })
+
+  // Full Name (#133): the Syllabus names its staff with their Title.
+  it("carries each staff member's Title apart from the name", async () => {
+    await f.db.query("UPDATE users SET title_th = 'ผศ.ดร.' WHERE id = $1::int", [f.ins.id])
+    const { staff } = await (await get(f.ins.email)).json()
+    expect(staff.instructors[0]).toMatchObject({ id: f.ins.id, title: "ผศ.ดร.", name: f.ins.name })
+    expect(staff.tas[0].title).toBeNull()
   })
 
   it("an Admin who isn't on the staff may write it", async () => {
