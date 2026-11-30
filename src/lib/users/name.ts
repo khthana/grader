@@ -16,3 +16,13 @@ export function resolveNameFields(d: NameSource): { firstNameTh: string; lastNam
   if (parts.length === 0) return { firstNameTh: "", lastNameTh: "" }
   return { firstNameTh: parts[0], lastNameTh: parts.slice(1).join(" ") }
 }
+
+/**
+ * Full Name (CONTEXT.md): the person's Title (คำนำหน้า) written straight onto
+ * their name, no space — "นายสมชาย ใจดี". A blank Title is no Title. The one
+ * rule for naming a person on screen; spreadsheet exports keep the Title in
+ * its own column instead, and the navbar keeps Nickname-or-name.
+ */
+export function fullName(person: { title?: string | null; name: string }): string {
+  return `${(person.title ?? "").trim()}${person.name}`
+}

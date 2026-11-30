@@ -21,6 +21,17 @@ An optional display name a **User** sets for themselves on `/profile`. Stored in
 Clearing it reverts to `name`. Only the user can edit their own nickname; `name` is
 managed by Admin only.
 
+### Title (คำนำหน้า)
+A **User**'s Thai name prefix — นาย, นางสาว, ผศ.ดร., … Kept apart from the official
+`name` (first + last name), and optional: a User without one simply has none.
+
+### Full Name (ชื่อเต็ม)
+How a person is named wherever the system shows them to someone: the **Title** written
+straight onto the official name, no space — "นายสมชาย ใจดี", "ผศ.ดร.สมศรี รักเรียน".
+Every list, table and dialog that names a person uses it. Exceptions: the navbar keeps
+the **Nickname**-or-name; a spreadsheet export gives the Title its own column instead,
+so the file can be sorted or imported back.
+
 ### Student
 A **User** who carries the Student role. There is no separate roster-only student
 record — a roster entry *is* a User. A Student logs in to submit code.

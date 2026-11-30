@@ -11,6 +11,7 @@ import {
   FaPen,
   FaTrash,
 } from "react-icons/fa"
+import { fullName } from "@/lib/users/name"
 import * as XLSX from "xlsx"
 import { useToast } from "@/components/shell/ToastProvider"
 import { StudentFormDialog } from "./StudentFormDialog"
@@ -148,7 +149,7 @@ export function RosterTable({
 
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
   const filtering = debounced.trim() !== "" || group !== ""
-  const colCount = canMutate ? 8 : 7
+  const colCount = canMutate ? 7 : 6
 
   return (
     <div className="font-thai">
@@ -208,7 +209,6 @@ export function RosterTable({
             <tr>
               <th className="px-4 py-3 text-left font-medium">#</th>
               <th className="px-4 py-3 text-left font-medium">รหัสนักศึกษา</th>
-              <th className="px-4 py-3 text-left font-medium">คำนำหน้า</th>
               <th className="px-4 py-3 text-left font-medium">ชื่อ - นามสกุล</th>
               <th className="px-4 py-3 text-left font-medium">หลักสูตร</th>
               <th className="px-4 py-3 text-left font-medium">กลุ่ม</th>
@@ -234,8 +234,7 @@ export function RosterTable({
                 <tr key={e.userId} className="hover:bg-slate-50">
                   <td className="px-4 py-3 text-slate-400">{(page - 1) * PAGE_SIZE + i + 1}</td>
                   <td className="px-4 py-3 font-mono text-slate-600">{e.sid ?? "—"}</td>
-                  <td className="px-4 py-3 text-slate-600">{e.prefix ?? "—"}</td>
-                  <td className="px-4 py-3 font-medium text-slate-800">{e.name}</td>
+                  <td className="px-4 py-3 font-medium text-slate-800">{fullName({ title: e.prefix, name: e.name })}</td>
                   <td className="px-4 py-3 text-slate-400">{e.program ?? "—"}</td>
                   <td className="px-4 py-3">
                     {e.studyGroup ? (
@@ -324,7 +323,7 @@ export function RosterTable({
       {deleteTarget && (
         <ConfirmDialog
           title="นำออกจากรายวิชา"
-          message={`ต้องการลบ ${deleteTarget.name} (${deleteTarget.sid ?? "—"}) ออกจากรายวิชาใช่หรือไม่?`}
+          message={`ต้องการลบ ${fullName({ title: deleteTarget.prefix, name: deleteTarget.name })} (${deleteTarget.sid ?? "—"}) ออกจากรายวิชาใช่หรือไม่?`}
           onConfirm={confirmDelete}
           onCancel={() => setDeleteTarget(null)}
           busy={deleting}
