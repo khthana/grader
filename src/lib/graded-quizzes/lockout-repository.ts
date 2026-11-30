@@ -2,6 +2,7 @@
 // Student) and the `wrong_code` Attempt Event each one leaves. The rule for
 // what a count means is `lockout.ts#codeTries`.
 import type { Queryable } from "@/lib/db"
+import { recordAttemptEvent } from "./event-repository"
 import { codeTries, type CodeLockout, type CodeTries } from "./lockout"
 
 export interface StoredCodeLockout extends CodeLockout {
@@ -57,11 +58,14 @@ export async function recordWrongCode(
      VALUES ($1, $2, $3, $4, $5)`,
     [input.gradedQuizId, input.userId, input.accessCode, wrongCount, input.at]
   )
-  await db.query(
-    `INSERT INTO graded_attempt_events (graded_quiz_id, user_id, attempt_id, kind, at, detail)
-     VALUES ($1, $2, NULL, 'wrong_code', $3, $4)`,
-    [input.gradedQuizId, input.userId, input.at, JSON.stringify({ typed: input.typed, count: wrongCount })]
-  )
+  await recordAttemptEvent(db, {
+    gradedQuizId: input.gradedQuizId,
+    userId: input.userId,
+    attemptId: null,
+    kind: "wrong_code",
+    at: input.at,
+    detail: { typed: input.typed, count: wrongCount },
+  })
   return codeTries({ accessCode: input.accessCode, wrongCount }, input.accessCode)
 }
 

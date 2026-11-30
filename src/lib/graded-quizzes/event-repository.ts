@@ -1,0 +1,35 @@
+// Attempt Event storage (#137, #139). What the kinds mean and what a Student
+// may report is `events.ts`; this only writes and reads the rows.
+import type { Queryable } from "@/lib/db"
+import type { AttemptEventKind } from "./events"
+
+export async function recordAttemptEvent(
+  db: Queryable,
+  input: {
+    gradedQuizId: number
+    userId: number
+    /** null for an event before there is an attempt (a wrong Access Code). */
+    attemptId: number | null
+    kind: AttemptEventKind
+    at: Date
+    detail: object
+  }
+): Promise<void> {
+  await db.query(
+    `INSERT INTO graded_attempt_events (graded_quiz_id, user_id, attempt_id, kind, at, detail)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [input.gradedQuizId, input.userId, input.attemptId, input.kind, input.at, JSON.stringify(input.detail)]
+  )
+}
+
+/** Every event of a Graded Quiz as (Student, kind) — enough to count them. */
+export async function listEventKinds(
+  db: Queryable,
+  gradedQuizId: number
+): Promise<{ userId: number; kind: AttemptEventKind }[]> {
+  const { rows } = await db.query<{ user_id: number; kind: AttemptEventKind }>(
+    `SELECT user_id, kind FROM graded_attempt_events WHERE graded_quiz_id = $1::int`,
+    [gradedQuizId]
+  )
+  return rows.map((r) => ({ userId: r.user_id, kind: r.kind }))
+}

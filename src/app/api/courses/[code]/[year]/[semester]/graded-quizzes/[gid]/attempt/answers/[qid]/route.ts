@@ -5,7 +5,7 @@ import { readJsonObject } from "@/lib/quizzes/route-helpers"
 import { parseAnswer } from "@/lib/graded-quizzes/answers"
 import { saveAttemptAnswers } from "@/lib/graded-quizzes/attempt-repository"
 import { resolveSittingFor, sittingForbidden } from "@/lib/graded-quizzes/attempt-route"
-import { getVersionContent } from "@/lib/graded-quizzes/repository"
+import { findQuestion, getVersionContent } from "@/lib/graded-quizzes/repository"
 import { gradedQuizNotFound } from "@/lib/graded-quizzes/route-helpers"
 import { canSaveAnswer } from "@/lib/graded-quizzes/sitting"
 
@@ -25,8 +25,7 @@ export const PUT = courseRoute<Params>({ feature: "graded-quiz" }, async (req, a
   if (!attempt) return sittingForbidden("ยังไม่ได้เริ่มทำ")
   if (!canSaveAnswer(attempt, now)) return sittingForbidden("หมดเวลาหรือส่งแล้ว บันทึกคำตอบไม่ได้")
 
-  const content = await getVersionContent(db, attempt.versionId)
-  const question = content?.sections.flatMap((s) => s.questions).find((q) => q.id === qid)
+  const question = findQuestion(await getVersionContent(db, attempt.versionId), qid)
   if (!question) return gradedQuizNotFound()
 
   const body = await readJsonObject(req)

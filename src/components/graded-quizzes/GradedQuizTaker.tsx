@@ -1,9 +1,10 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react"
 import { FaClock } from "react-icons/fa"
 import { useUnsavedChangesGuard } from "@/components/shell/NavigationGuard"
 import { isAnswered, type GradedAnswer, type GradedAnswers } from "@/lib/graded-quizzes/answers"
+import type { StudentEventBody } from "@/lib/graded-quizzes/events"
 import type { StudentAttempt, StudentQuestion, StudentSittingPayload } from "@/lib/graded-quizzes/student-view"
 
 const DEBOUNCE_MS = 2_000
@@ -130,6 +131,27 @@ export function GradedQuizTaker({
     []
   )
 
+  /** Note an Attempt Event (#139) — best effort; `keepalive` lets it leave as the page hides. */
+  const report = useCallback(
+    (event: StudentEventBody) =>
+      void fetch(`${api}/events`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(event),
+        keepalive: true,
+      }).catch(() => {}),
+    [api]
+  )
+
+  // Leaving the page (another tab, another window, minimised) is noted with the server's time.
+  useEffect(() => {
+    const onChange = () => {
+      if (document.visibilityState === "hidden") report({ kind: "visibility" })
+    }
+    document.addEventListener("visibilitychange", onChange)
+    return () => document.removeEventListener("visibilitychange", onChange)
+  }, [report])
+
   function setAnswer(qid: string, value: GradedAnswer | null) {
     const next = { ...latest.current }
     if (value === null) delete next[qid]
@@ -220,6 +242,7 @@ export function GradedQuizTaker({
                 question={q}
                 answer={responses[q.id]}
                 onAnswer={(value) => setAnswer(q.id, value)}
+                onPasteBlocked={() => report({ kind: "paste_blocked", questionId: q.id })}
               />
             ))}
           </section>
@@ -234,13 +257,20 @@ function QuestionCard({
   question: q,
   answer,
   onAnswer,
+  onPasteBlocked,
 }: {
   no: number
   question: StudentQuestion
   answer: GradedAnswer | undefined
   onAnswer: (value: GradedAnswer | null) => void
+  onPasteBlocked: () => void
 }) {
   const text = typeof answer === "string" ? answer : ""
+  // A written answer takes no pasted or dropped text; each try is noted (#139).
+  const blockPaste = (e: SyntheticEvent) => {
+    e.preventDefault()
+    onPasteBlocked()
+  }
   return (
     <div id={`q-${q.id}`} className="scroll-mt-24 rounded-xl border border-gray-200 bg-white p-5">
       <div className="flex items-center gap-2">
@@ -249,13 +279,13 @@ function QuestionCard({
       </div>
       <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{q.prompt}</p>
       {q.code && (
-        <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">
+        <pre className="mt-3 select-none overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">
           {q.code}
         </pre>
       )}
       {q.type === "trace" && q.stdin && (
         <p className="mt-2 text-xs text-slate-500">
-          ข้อมูลเข้า: <code className="rounded bg-slate-100 px-1 font-mono">{q.stdin}</code>
+          ข้อมูลเข้า: <code className="select-none rounded bg-slate-100 px-1 font-mono">{q.stdin}</code>
         </p>
       )}
 
@@ -283,7 +313,9 @@ function QuestionCard({
             ))}
           </ul>
         )}
-        {q.type === "trace" && <TraceInput value={text} onChange={(v) => onAnswer(v === "" ? null : v)} />}
+        {q.type === "trace" && (
+          <TraceInput value={text} onChange={(v) => onAnswer(v === "" ? null : v)} onPasteAttempt={blockPaste} />
+        )}
         {q.type === "fill" && (
           <FillInput
             question={q}
@@ -296,6 +328,8 @@ function QuestionCard({
             <textarea
               value={text}
               onChange={(e) => onAnswer(e.target.value === "" ? null : e.target.value)}
+              onPaste={blockPaste}
+              onDrop={blockPaste}
               maxLength={q.maxChars ?? undefined}
               rows={5}
               className="w-full rounded-lg border border-gray-300 p-3 text-sm"
@@ -313,7 +347,15 @@ function QuestionCard({
 }
 
 /** A monospace box with line numbers; it grows with the answer so the numbers stay beside their lines. */
-function TraceInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function TraceInput({
+  value,
+  onChange,
+  onPasteAttempt,
+}: {
+  value: string
+  onChange: (v: string) => void
+  onPasteAttempt: (e: SyntheticEvent) => void
+}) {
   const lines = Math.max(8, value.split("\n").length)
   return (
     <>
@@ -326,6 +368,8 @@ function TraceInput({ value, onChange }: { value: string; onChange: (v: string) 
         <textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onPaste={onPasteAttempt}
+          onDrop={onPasteAttempt}
           rows={lines}
           spellCheck={false}
           wrap="off"
@@ -351,7 +395,7 @@ function FillInput({
   const parts: ReactNode[] = []
   let last = 0
   for (const m of q.template.matchAll(PLACEHOLDER)) {
-    parts.push(q.template.slice(last, m.index))
+    parts.push(<span key={`t${last}`} className="select-none">{q.template.slice(last, m.index)}</span>)
     const blank = q.blanks.find((b) => b.id === m[1].trim())
     if (blank) {
       const set = (v: string) => onChange({ ...value, [blank.id]: v })
@@ -383,6 +427,6 @@ function FillInput({
     }
     last = (m.index ?? 0) + m[0].length
   }
-  parts.push(q.template.slice(last))
+  parts.push(<span key={`t${last}`} className="select-none">{q.template.slice(last)}</span>)
   return <p className="whitespace-pre-line text-sm leading-9 text-slate-700">{parts}</p>
 }

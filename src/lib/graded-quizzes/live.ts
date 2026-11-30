@@ -1,12 +1,15 @@
 // The live view of a Graded Quiz's sittings for staff (#137): per Group its
 // window, its Access Code while it can still be used, and how many of its
 // Students have started / are working / have submitted — plus who is locked
-// out by wrong codes. `sittingLive` is the pure tally; `loadSittingLive` reads
-// what it needs. Polled by the staff page and the projector page.
+// out by wrong codes, and each Student's Attempt Events counted by kind.
+// `sittingLive` is the pure tally; `loadSittingLive` reads what it needs.
+// Polled by the staff page and the projector page.
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { groupKeyOf, groupLabel, quizGroups } from "@/lib/quizzes/windows"
 import { listQuizCountedAttempts } from "./attempt-repository"
+import { listEventKinds } from "./event-repository"
+import { tallyEvents, type AttemptEventKind, type EventCounts } from "./events"
 import { codeTries } from "./lockout"
 import { listCodeLockouts, type StoredCodeLockout } from "./lockout-repository"
 import { attemptStatus, sittingState, type AttemptTimes, type SittingState } from "./sitting"
@@ -34,24 +37,30 @@ export interface LiveGroup {
   submitted: number
 }
 
-export interface LiveLockout {
-  userId: number
-  idCode: string | null
-  title: string | null
-  name: string
-  groupKey: string
+/** A Student as staff see them listed: who, and their Group's label. */
+export interface LiveStudent extends LiveRosterEntry {
   groupLabel: string
+}
+
+export interface LiveLockout extends LiveStudent {
   wrongCount: number
+}
+
+export interface LiveEvents extends LiveStudent {
+  counts: EventCounts
 }
 
 export interface SittingLive {
   groups: LiveGroup[]
   /** Students locked out of their Group's window while it is open. */
   lockouts: LiveLockout[]
+  /** Students with any Attempt Event, each with a count per kind (#139). */
+  events: LiveEvents[]
   serverNow: string
 }
 
 const NO_WINDOW = { opensAt: null, closesAt: null }
+const liveStudent = (r: LiveRosterEntry): LiveStudent => ({ ...r, groupLabel: groupLabel(r.groupKey) })
 
 export function sittingLive(
   input: {
@@ -60,6 +69,7 @@ export function sittingLive(
     roster: LiveRosterEntry[]
     attempts: (AttemptTimes & { userId: number })[]
     lockouts: StoredCodeLockout[]
+    events: { userId: number; kind: AttemptEventKind }[]
   },
   now: Date
 ): SittingLive {
@@ -87,9 +97,14 @@ export function sittingLive(
   const lockouts = input.roster.flatMap((r): LiveLockout[] => {
     const stored = input.lockouts.find((l) => l.userId === r.userId) ?? null
     const tries = codeTries(stored, openCode.get(r.groupKey) ?? null)
-    return tries.locked ? [{ ...r, groupLabel: groupLabel(r.groupKey), wrongCount: tries.wrongCount }] : []
+    return tries.locked ? [{ ...liveStudent(r), wrongCount: tries.wrongCount }] : []
   })
-  return { groups, lockouts, serverNow: now.toISOString() }
+  const tally = tallyEvents(input.events)
+  const events = input.roster.flatMap((r): LiveEvents[] => {
+    const counts = tally.get(r.userId)
+    return counts ? [{ ...liveStudent(r), counts }] : []
+  })
+  return { groups, lockouts, events, serverNow: now.toISOString() }
 }
 
 async function listLiveRoster(db: Queryable, course: CourseKey): Promise<LiveRosterEntry[]> {
@@ -129,6 +144,7 @@ export async function loadSittingLive(
       roster: await listLiveRoster(db, course),
       attempts: await listQuizCountedAttempts(db, gradedQuizId),
       lockouts: await listCodeLockouts(db, gradedQuizId),
+      events: await listEventKinds(db, gradedQuizId),
     },
     now
   )

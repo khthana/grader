@@ -5,6 +5,7 @@ import Link from "next/link"
 import { FaDesktop, FaLockOpen } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import { RoundStateBadge } from "@/components/quizzes/RoundStateBadge"
+import { ATTEMPT_EVENT_KINDS, ATTEMPT_EVENT_LABELS } from "@/lib/graded-quizzes/events"
 import type { LiveLockout, SittingLive } from "@/lib/graded-quizzes/live"
 import { fullName } from "@/lib/users/name"
 
@@ -141,6 +142,42 @@ export function GradedQuizLive({
             </li>
           ))}
         </ul>
+      )}
+
+      <h3 className="mt-5 text-sm font-medium text-slate-600">เหตุการณ์ระหว่างสอบ</h3>
+      <p className="text-xs text-slate-400">ใช้ประกอบการพิจารณา ระบบไม่หักคะแนนเอง</p>
+      {live.events.length === 0 ? (
+        <p className="mt-1 text-sm text-slate-400">ไม่มี</p>
+      ) : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 text-left text-slate-500">
+                <th className="py-2 pr-3 font-medium">นักศึกษา</th>
+                {ATTEMPT_EVENT_KINDS.map((k) => (
+                  <th key={k} className="px-3 py-2 text-right font-medium">
+                    {ATTEMPT_EVENT_LABELS[k]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {live.events.map((e) => (
+                <tr key={e.userId} className="border-b border-gray-100 last:border-0">
+                  <td className="py-2 pr-3 text-slate-700">
+                    {e.idCode && <span className="mr-2 font-mono text-slate-500">{e.idCode}</span>}
+                    {fullName(e)} <span className="text-xs text-slate-400">· {e.groupLabel}</span>
+                  </td>
+                  {ATTEMPT_EVENT_KINDS.map((k) => (
+                    <td key={k} className={`px-3 py-2 text-right tabular-nums ${e.counts[k] ? "" : "text-slate-300"}`}>
+                      {e.counts[k]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

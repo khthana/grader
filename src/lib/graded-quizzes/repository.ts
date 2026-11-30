@@ -207,11 +207,15 @@ export async function deleteGradedQuiz(db: Queryable, id: number): Promise<void>
   await db.query(`DELETE FROM graded_quizzes WHERE id = $1::int`, [id])
 }
 
-/** The time per person: staff's setting, else the file's time limit. */
 /** How many questions a Version's file asks. */
 export const questionCount = (content: GradedQuizContent) =>
   content.sections.reduce((n, s) => n + s.questions.length, 0)
 
+/** One question of a Version's file by id, or null. */
+export const findQuestion = (content: GradedQuizContent | null, questionId: string) =>
+  content?.sections.flatMap((s) => s.questions).find((q) => q.id === questionId) ?? null
+
+/** The time per person: staff's setting, else the file's time limit. */
 export const timePerPerson = (q: Pick<GradedQuizRecord, "timeLimitMin" | "timeLimitOverrideMin">) =>
   q.timeLimitOverrideMin ?? q.timeLimitMin
 
