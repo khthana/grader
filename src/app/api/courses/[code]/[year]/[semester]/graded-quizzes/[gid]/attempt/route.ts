@@ -3,12 +3,20 @@ import { getDb, withTransaction } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { readJsonObject } from "@/lib/quizzes/route-helpers"
 import { startAttempt } from "@/lib/graded-quizzes/attempt-repository"
+import { MAX_WRONG_CODES } from "@/lib/graded-quizzes/lockout"
+import { recordWrongCode } from "@/lib/graded-quizzes/lockout-repository"
 import { resolveSittingFor, sittingForbidden, sittingResponse } from "@/lib/graded-quizzes/attempt-route"
 import { timePerPerson } from "@/lib/graded-quizzes/repository"
 import { accessCodeMatches, deadlineFor } from "@/lib/graded-quizzes/sitting"
 import { firstVariantMap } from "@/lib/graded-quizzes/student-view"
 
 type Params = { code: string; year: string; semester: string; gid: string }
+
+/** How much of a wrong code the Attempt Event keeps. */
+const TYPED_CODE_MAX = 20
+
+const lockedOut = () =>
+  sittingForbidden(`กรอกรหัสผิดครบ ${MAX_WRONG_CODES} ครั้ง — ติดต่อผู้สอนเพื่อปลดล็อก`, "locked", { triesLeft: 0 })
 
 /** Student: the sitting — their window's state, their status and their attempt (Student View). */
 export const GET = courseRoute<Params>({ feature: "graded-quiz" }, async (_req, auth, { gid }) => {
@@ -22,7 +30,9 @@ export const GET = courseRoute<Params>({ feature: "graded-quiz" }, async (_req, 
 /**
  * Student: `{ code }` — start the attempt while their window is open; the
  * clock starts now and the deadline is min(now + time per person, window
- * close). A Student who already started gets the same attempt back.
+ * close). A Student who already started gets the same attempt back. Each
+ * wrong code is counted; the fifth locks them out of this window until staff
+ * unlock them (#137) — then even the right code cannot start.
  */
 export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, auth, { gid }) => {
   const db = getDb()
@@ -32,12 +42,25 @@ export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, 
   if (sitting.attempt) return sittingResponse(db, sitting, now)
 
   if (sitting.state !== "open" || !sitting.window) return sittingForbidden("หน้าต่างสอบปิดแล้ว เริ่มทำไม่ได้")
+  const { quiz, window } = sitting
+  if (sitting.code.locked) return lockedOut()
   const body = await readJsonObject(req)
-  if (!accessCodeMatches(sitting.window.accessCode, body?.code)) {
-    return sittingForbidden("รหัสเข้าสอบไม่ถูกต้อง", "wrong-code")
+  if (!accessCodeMatches(window.accessCode, body?.code)) {
+    const tries = await withTransaction((tx) =>
+      recordWrongCode(tx, {
+        gradedQuizId: quiz.id,
+        userId: auth.user.id,
+        accessCode: window.accessCode ?? "",
+        typed: typeof body?.code === "string" ? body.code.slice(0, TYPED_CODE_MAX) : "",
+        at: now,
+      })
+    )
+    if (tries.locked) return lockedOut()
+    return sittingForbidden("รหัสเข้าสอบไม่ถูกต้อง", "wrong-code", {
+      triesLeft: tries.triesLeft,
+    })
   }
 
-  const { quiz, window } = sitting
   const { attempt, started } = await withTransaction((tx) =>
     startAttempt(tx, {
       gradedQuizId: quiz.id,

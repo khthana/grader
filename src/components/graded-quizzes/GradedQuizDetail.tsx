@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
 import { GradedQuizImportForm, type WeekOption } from "./GradedQuizImportForm"
 import { GradedQuizPreview } from "./GradedQuizPreview"
+import { GradedQuizLive } from "./GradedQuizLive"
 import { GradedQuizWindows } from "./GradedQuizWindows"
 import { VerifyStatusBadge } from "./VerifyStatusBadge"
 import { questionCount, timePerPerson, type GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
@@ -113,6 +114,8 @@ export function GradedQuizDetail({
       </div>
 
       <GradedQuizWindows courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
+
+      <GradedQuizLive courseSlug={courseSlug} coursePath={coursePath} gradedQuizId={q.id} canManage={canManage} />
 
       {reimporting && (
         <GradedQuizImportForm

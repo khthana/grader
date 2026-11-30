@@ -43,6 +43,17 @@ describe("mergeSittingWindowChanges — staff set a Group's Sitting Window (#136
     expect(r.ok && r.windows[0].accessCode).toMatch(/^c\d+$/)
   })
 
+  it("never draws the code the window just had — a reopened window's lockout count must start again", () => {
+    const draws = ["1111", "1111", "5050"]
+    const r = mergeSittingWindowChanges([{ groupKey: "1", opensAt: "now" }], {
+      stored,
+      groups,
+      now,
+      newCode: () => draws.shift()!,
+    })
+    expect(r.ok && r.windows[0].accessCode).toBe("5050")
+  })
+
   it("clearing the open instant clears the code", () => {
     const r = merge([{ groupKey: "1", opensAt: null, closesAt: null }])
     expect(r).toMatchObject({ ok: true, windows: [{ groupKey: "1", opensAt: null, accessCode: null }] })

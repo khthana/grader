@@ -9,6 +9,8 @@ import { findGradedQuizForCourse } from "./route-helpers"
 import { listGradedQuizzes, type GradedQuizDetail } from "./repository"
 import { listGroupSittingWindows, listSittingWindows, type SittingWindow } from "./windows"
 import { getCountedAttempt, listCountedAttempts, sealIfTimedOut, type GradedAttempt } from "./attempt-repository"
+import { codeTries, type CodeTries } from "./lockout"
+import { getCodeLockout } from "./lockout-repository"
 import { sittingState, studentSittingStatus, type SittingState, type StudentSittingStatus } from "./sitting"
 import { gradedQuizItemForStudent, type StudentGradedQuizItem } from "./student-view"
 
@@ -20,6 +22,8 @@ export interface StudentSitting {
   /** Their counted attempt — a timeout past the grace already written down. */
   attempt: GradedAttempt | null
   status: StudentSittingStatus
+  /** Their wrong Access Codes against the window's current code (#137). */
+  code: CodeTries
 }
 
 const NO_WINDOW = { opensAt: null, closesAt: null }
@@ -41,7 +45,9 @@ export async function resolveStudentSitting(
   const stored = await getCountedAttempt(db, quiz.id, userId)
   const attempt = stored && (await sealIfTimedOut(db, stored, now))
   const status = studentSittingStatus(state, attempt, now)
-  return status === null ? null : { quiz, groupKey, window, state, attempt, status }
+  if (status === null) return null
+  const code = codeTries(await getCodeLockout(db, quiz.id, userId), window?.accessCode ?? null)
+  return { quiz, groupKey, window, state, attempt, status, code }
 }
 
 /** The Graded Quizzes this Student sees, with their status at `now` — [] when not enrolled. */

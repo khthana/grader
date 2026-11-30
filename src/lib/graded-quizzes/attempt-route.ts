@@ -11,8 +11,8 @@ import { sittingForStudent } from "./student-view"
 
 type StudentAuth = { course: CourseRecord; user: { id: number }; staff: boolean }
 
-export const sittingForbidden = (error: string, reason?: string) =>
-  NextResponse.json(reason ? { error, reason } : { error }, { status: 403 })
+export const sittingForbidden = (error: string, reason?: string, extra: Record<string, unknown> = {}) =>
+  NextResponse.json({ error, ...(reason ? { reason } : {}), ...extra }, { status: 403 })
 
 /** The sitting as this Student may see it, or the error response (403 staff, 404 not visible). */
 export async function resolveSittingFor(

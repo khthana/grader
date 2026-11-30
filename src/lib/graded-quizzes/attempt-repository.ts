@@ -76,6 +76,15 @@ export async function listCountedAttempts(db: Queryable, quizIds: number[], user
   return byQuiz
 }
 
+/** Every counted attempt of one Graded Quiz (staff views). */
+export async function listQuizCountedAttempts(db: Queryable, gradedQuizId: number): Promise<GradedAttempt[]> {
+  const { rows } = await db.query<AttemptRow>(
+    `SELECT ${COLS} FROM graded_attempts WHERE graded_quiz_id = $1::int AND voided_at IS NULL`,
+    [gradedQuizId]
+  )
+  return rows.map(toAttempt)
+}
+
 export interface AttemptStart {
   gradedQuizId: number
   userId: number

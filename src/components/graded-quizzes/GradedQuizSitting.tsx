@@ -69,7 +69,8 @@ export function GradedQuizSitting({
     setStarting(false)
     if (res.ok) return accept(body)
     setCodeError(body.error ?? "เริ่มทำไม่สำเร็จ")
-    if (body.reason !== "wrong-code") void reload()
+    setCode("")
+    void reload()
   }
 
   if (error) return <Notice>{error}</Notice>
@@ -137,37 +138,46 @@ export function GradedQuizSitting({
           <li>คำตอบบันทึกอัตโนมัติ และส่งอัตโนมัติเมื่อหมดเวลา</li>
         </ul>
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void start()
-        }}
-        className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-6"
-      >
-        <label className="text-sm font-medium text-slate-700" htmlFor="access-code">
-          รหัสเข้าสอบ (ผู้สอนแสดงในห้อง)
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            id="access-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="0000"
-            className="w-32 rounded-lg border border-gray-300 px-3 py-2 text-center font-mono text-2xl tracking-[0.3em]"
-          />
-          <button
-            type="submit"
-            disabled={starting || code.length !== 4}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:bg-primary-hover disabled:opacity-50"
-          >
-            <FaPlay className="h-3 w-3" />
-            เริ่มทำ
-          </button>
+      {data.code.locked ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+          กรอกรหัสเข้าสอบผิดครบกำหนดแล้ว — ติดต่อผู้สอนในห้องเพื่อปลดล็อก
         </div>
-        {codeError && <p className="text-sm text-red-600">{codeError}</p>}
-      </form>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void start()
+          }}
+          className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-6"
+        >
+          <label className="text-sm font-medium text-slate-700" htmlFor="access-code">
+            รหัสเข้าสอบ (ผู้สอนแสดงในห้อง)
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              id="access-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="0000"
+              className="w-32 rounded-lg border border-gray-300 px-3 py-2 text-center font-mono text-2xl tracking-[0.3em]"
+            />
+            <button
+              type="submit"
+              disabled={starting || code.length !== 4}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:bg-primary-hover disabled:opacity-50"
+            >
+              <FaPlay className="h-3 w-3" />
+              เริ่มทำ
+            </button>
+          </div>
+          {codeError && <p className="text-sm text-red-600">{codeError}</p>}
+          {data.code.wrongCount > 0 && (
+            <p className="text-sm text-amber-700">กรอกผิดได้อีก {data.code.triesLeft} ครั้ง</p>
+          )}
+        </form>
+      )}
       {back}
     </div>
   )

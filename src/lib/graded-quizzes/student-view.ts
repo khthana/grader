@@ -5,6 +5,7 @@
 // later stays on the server (fails closed). Pure.
 import type { GradedAnswers } from "./answers"
 import type { GradedQuestion, GradedQuizContent } from "./import"
+import type { CodeTries } from "./lockout"
 import { questionCount, timePerPerson, type GradedQuizRecord } from "./repository"
 import {
   attemptStatus,
@@ -162,6 +163,8 @@ export interface StudentSittingPayload {
   window: { state: SittingState; opensAt: string | null; closesAt: string | null }
   status: StudentSittingStatus | null
   attempt: StudentAttempt | null
+  /** Their wrong Access Codes in this window and whether they are locked out (#137). */
+  code: CodeTries
   /** The server clock when the response was built — the countdown corrects the browser's by it. */
   serverNow: string
 }
@@ -212,6 +215,7 @@ export function sittingForStudent(
     window: WindowTimes
     state: SittingState
     attempt: StudentAttemptSource | null
+    code: CodeTries
   },
   attemptContent: GradedQuizContent | null,
   now: Date
@@ -230,6 +234,7 @@ export function sittingForStudent(
     window: { state, opensAt: window?.opensAt?.toISOString() ?? null, closesAt: window?.closesAt?.toISOString() ?? null },
     status: studentSittingStatus(state, attempt, now),
     attempt: attempt && attemptContent ? attemptForStudent(attemptContent, attempt, now) : null,
+    code: sitting.code,
     serverNow: now.toISOString(),
   }
 }

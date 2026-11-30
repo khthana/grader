@@ -105,7 +105,13 @@ export function mergeSittingWindowChanges(
   ctx: { stored: SittingWindow[]; groups: string[]; now: Date; newCode?: () => string }
 ): { ok: true; windows: SittingWindow[] } | { ok: false; error: string } {
   if (!Array.isArray(changes) || changes.length === 0) return { ok: false, error: "ไม่มีช่วงเวลาที่จะบันทึก" }
-  const draw = ctx.newCode ?? (() => newAccessCode())
+  const newCode = ctx.newCode ?? (() => newAccessCode())
+  /** A fresh code, never the one the window had — the lockout count is kept against it (#137). */
+  const draw = (previous: string | null) => {
+    let code = newCode()
+    while (code === previous) code = newCode()
+    return code
+  }
   const changed: SittingWindow[] = []
   for (const c of changes) {
     if (typeof c !== "object" || c === null) return { ok: false, error: "ข้อมูลช่วงเวลาไม่ถูกต้อง" }
@@ -134,7 +140,7 @@ export function mergeSittingWindowChanges(
       groupKey,
       opensAt: nextOpen,
       closesAt: nextClose,
-      accessCode: nextOpen === null ? null : opensMoved || reopened || !base.accessCode ? draw() : base.accessCode,
+      accessCode: nextOpen === null ? null : opensMoved || reopened || !base.accessCode ? draw(base.accessCode) : base.accessCode,
     }
     if (next.opensAt && next.closesAt && next.closesAt <= next.opensAt) {
       return { ok: false, error: `${groupLabel(groupKey)}: เวลาปิดต้องหลังเวลาเปิด` }
