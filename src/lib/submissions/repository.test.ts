@@ -147,6 +147,19 @@ describe("submission repository", () => {
     expect(list[0].effectiveScore).toBe(7)
   })
 
+  // Full Name (#131): each submission carries the student's Title apart from the name.
+  it("listSubmissionsForProblem carries the student's Title (null when they have none)", async () => {
+    const titled = await createUser(db, { email: "t@kmitl.ac.th", name: "สมชาย ใจดี", titleTh: "นาย" })
+    await createSubmission(db, makeSub())
+    await createSubmission(db, makeSub({ userId: titled.id }))
+
+    const list = await listSubmissionsForProblem(db, problemId)
+
+    const byUser = new Map(list.map((s) => [s.userId, s]))
+    expect(byUser.get(titled.id)).toMatchObject({ studentTitle: "นาย", studentName: "สมชาย ใจดี" })
+    expect(byUser.get(userId)?.studentTitle).toBeNull()
+  })
+
   it("getLastSubmission returns the most recent submission for a user+problem", async () => {
     await createSubmission(db, makeSub({ code: "first", pointsEarned: 3 }))
     const second = await createSubmission(db, makeSub({ code: "second", pointsEarned: 7 }))

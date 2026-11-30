@@ -2,20 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { FaCheck, FaClock } from "react-icons/fa"
-
-interface SubmissionItem {
-  id: number
-  userId: number
-  studentName: string
-  studentIdCode: string | null
-  submittedAt: string
-  isLate: boolean
-  pointsEarned: number | null
-  pointsMax: number | null
-  manualScore: number | null
-  effectiveScore: number | null
-  reviewedAt: string | null
-}
+import type { SubmissionListItem } from "@/lib/submissions/repository"
+import { fullName } from "@/lib/users/name"
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("th-TH", {
@@ -28,7 +16,7 @@ function formatDate(iso: string) {
 }
 
 interface OverrideDialogProps {
-  submission: SubmissionItem
+  submission: SubmissionListItem
   onClose: () => void
   onSave: (score: number | null) => void
 }
@@ -50,7 +38,7 @@ function OverrideDialog({ submission, onClose, onSave }: OverrideDialogProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 font-thai">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
         <h2 className="mb-4 text-base font-semibold text-slate-800">
-          ปรับคะแนน — {submission.studentName}
+          ปรับคะแนน — {fullName({ title: submission.studentTitle, name: submission.studentName })}
         </h2>
         <p className="mb-2 text-xs text-slate-500">
           คะแนนอัตโนมัติ: {submission.pointsEarned ?? "–"}/{submission.pointsMax ?? "–"}
@@ -92,9 +80,9 @@ interface SubmissionsTableProps {
 }
 
 export function SubmissionsTable({ courseSlug, problemId, pointsMax }: SubmissionsTableProps) {
-  const [submissions, setSubmissions] = useState<SubmissionItem[]>([])
+  const [submissions, setSubmissions] = useState<SubmissionListItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [overrideTarget, setOverrideTarget] = useState<SubmissionItem | null>(null)
+  const [overrideTarget, setOverrideTarget] = useState<SubmissionListItem | null>(null)
 
   // Manual refresh (after a score override) — shows the spinner via setLoading(true).
   async function load() {
@@ -164,7 +152,7 @@ export function SubmissionsTable({ courseSlug, problemId, pointsMax }: Submissio
                 <td className="px-5 py-3 font-mono text-xs text-slate-500">
                   {s.studentIdCode ?? "–"}
                 </td>
-                <td className="px-5 py-3 text-slate-700">{s.studentName}</td>
+                <td className="px-5 py-3 text-slate-700">{fullName({ title: s.studentTitle, name: s.studentName })}</td>
                 <td className="px-5 py-3 text-slate-500">{formatDate(s.submittedAt)}</td>
                 <td className="px-5 py-3 text-center">
                   {s.isLate ? (

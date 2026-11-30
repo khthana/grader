@@ -8,6 +8,7 @@ import { FaClock, FaCheck } from "react-icons/fa"
 import type { ProblemListItem } from "@/lib/problems/repository"
 import type { SubmissionListItem, SubmissionRecord } from "@/lib/submissions/repository"
 import type { TestResult } from "@/types"
+import { fullName } from "@/lib/users/name"
 
 const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false })
 
@@ -16,6 +17,8 @@ interface Props {
   courseSlug: string
 }
 
+// The avatar initial stays the name's first letter — a Title would give
+// nearly everyone "น" (#131).
 function initial(name: string) {
   return name.trim().charAt(0).toUpperCase()
 }
@@ -194,7 +197,7 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
                       {initial(s.studentName)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-700">{s.studentName}</p>
+                      <p className="truncate text-sm font-medium text-slate-700">{fullName({ title: s.studentTitle, name: s.studentName })}</p>
                       <p className="font-mono text-xs text-slate-400">{s.studentIdCode ?? "–"}</p>
                     </div>
                     <div className="shrink-0">
@@ -320,7 +323,7 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
                   {initial(selectedItem.studentName)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-slate-800">{selectedItem.studentName}</p>
+                  <p className="truncate font-semibold text-slate-800">{fullName({ title: selectedItem.studentTitle, name: selectedItem.studentName })}</p>
                   <p className="font-mono text-xs text-slate-400">{selectedItem.studentIdCode ?? "–"}</p>
                 </div>
                 {alreadyReviewed ? (

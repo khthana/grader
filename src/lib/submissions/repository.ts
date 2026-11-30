@@ -184,6 +184,8 @@ export async function reviewSubmission(
 export interface SubmissionListItem {
   id: number
   userId: number
+  /** The student's Title (คำนำหน้า), kept apart from the name — see users/name.ts#fullName. */
+  studentTitle: string | null
   studentName: string
   studentIdCode: string | null
   submittedAt: string
@@ -198,6 +200,7 @@ export interface SubmissionListItem {
 interface SubmissionListRow {
   id: number
   user_id: number
+  student_title: string | null
   student_name: string
   student_id_code: string | null
   submitted_at: string
@@ -214,6 +217,7 @@ export async function listSubmissionsForProblem(
 ): Promise<SubmissionListItem[]> {
   const { rows } = await db.query<SubmissionListRow>(
     `SELECT s.id, s.user_id,
+            u.title_th AS student_title,
             u.name AS student_name,
             u.id_code AS student_id_code,
             s.submitted_at, s.is_late,
@@ -230,6 +234,7 @@ export async function listSubmissionsForProblem(
     return {
       id: row.id,
       userId: row.user_id,
+      studentTitle: row.student_title,
       studentName: row.student_name,
       studentIdCode: row.student_id_code,
       submittedAt: row.submitted_at,
