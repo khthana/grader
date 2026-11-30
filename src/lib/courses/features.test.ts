@@ -112,13 +112,30 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Student",
       disabled: [],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
     },
-    { role: "Student", disabled: ["quizzes"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "สมุดคะแนน"] },
-    { role: "Student", disabled: ["syllabus", "materials"], expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"] },
-    { role: "Student", disabled: ["materials"], expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"] },
-    { role: "Student", disabled: ["programming"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: [] },
+    {
+      role: "Student",
+      disabled: ["quizzes"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบย่อย", "สมุดคะแนน"],
+    },
+    {
+      role: "Student",
+      disabled: ["syllabus", "materials"],
+      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+    },
+    {
+      role: "Student",
+      disabled: ["materials", "graded-quiz"],
+      expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"],
+    },
+    { role: "Student", disabled: ["programming"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "แบบทดสอบย่อย"] },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["แบบทดสอบย่อย"] },
+    {
+      role: "Student",
+      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"],
+      expected: [],
+    },
     {
       role: "TA",
       disabled: ["quizzes"],
@@ -178,7 +195,8 @@ describe("landingFor — where /dashboard sends the active role (#127)", () => {
     { role: "Student", disabled: ["syllabus", "materials"], expected: "/assignments" },
     { role: "Student", disabled: ["materials"], expected: "/syllabus" },
     { role: "Student", disabled: ["syllabus", "materials", "programming"], expected: "/quizzes" },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: null },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: "/graded-quizzes" },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: null },
     // No active course → the role's usual landing, which asks to pick a course.
     { role: "Student", disabled: null, expected: "/assignments" },
     { role: "Instructor", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: "/students" },

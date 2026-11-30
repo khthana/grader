@@ -17,7 +17,10 @@ export interface GradedQuizRecord {
   key: string
   title: string
   description: string
+  /** The file's time limit. */
   timeLimitMin: number
+  /** The time per person staff set (#136); null = the file's. Read through `timePerPerson`. */
+  timeLimitOverrideMin: number | null
   /** The current (latest) Version. */
   versionNo: number
   maxScore: number
@@ -27,6 +30,8 @@ export interface GradedQuizRecord {
 }
 
 export interface GradedQuizDetail extends GradedQuizRecord {
+  /** The current Version's row id — an attempt is started on it. */
+  versionId: number
   /** The current Version's parsed file — answers included: staff only. */
   content: GradedQuizContent
 }
@@ -39,11 +44,13 @@ interface QuizRow {
   title: string
   description: string
   time_limit_min: number
+  time_limit_override_min: number | null
   created_at: Date | string
   updated_at: Date | string
 }
 
 interface VersionRow {
+  id: number
   graded_quiz_id: number
   version_no: number
   max_score: number | string
@@ -51,13 +58,15 @@ interface VersionRow {
 }
 
 const QUIZ_SELECT = `
-  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.title, g.description, g.time_limit_min, g.created_at, g.updated_at
+  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.title, g.description, g.time_limit_min, g.time_limit_override_min, g.created_at, g.updated_at
   FROM graded_quizzes g
   LEFT JOIN weeks w ON w.id = g.week_id`
 
 const COURSE_WHERE = `g.course_code = $1 AND g.course_year = $2::int AND g.course_semester = $3::int`
 
 const iso = (v: Date | string) => new Date(v).toISOString()
+/** A JSONB column — pg parses it, pg-mem may hand back the text. */
+export const jsonColumn = <T,>(v: T | string): T => (typeof v === "string" ? (JSON.parse(v) as T) : v)
 
 function toRecord(row: QuizRow, version: VersionRow): GradedQuizRecord {
   return {
@@ -68,6 +77,7 @@ function toRecord(row: QuizRow, version: VersionRow): GradedQuizRecord {
     title: row.title,
     description: row.description,
     timeLimitMin: row.time_limit_min,
+    timeLimitOverrideMin: row.time_limit_override_min,
     versionNo: version.version_no,
     maxScore: Number(version.max_score),
     verifyStatus: version.verify_status,
@@ -81,7 +91,7 @@ async function latestVersions(db: Queryable, ids: number[]): Promise<Map<number,
   const latest = new Map<number, VersionRow>()
   if (ids.length === 0) return latest
   const { rows } = await db.query<VersionRow>(
-    `SELECT graded_quiz_id, version_no, max_score, verify_status
+    `SELECT id, graded_quiz_id, version_no, max_score, verify_status
      FROM graded_quiz_versions WHERE graded_quiz_id = ANY($1::int[])`,
     [ids]
   )
@@ -122,15 +132,14 @@ export async function getGradedQuizForCourse(
   ])
   if (rows.length === 0) return null
   const { rows: versions } = await db.query<VersionRow & { content: GradedQuizContent | string }>(
-    `SELECT graded_quiz_id, version_no, max_score, verify_status, content
+    `SELECT id, graded_quiz_id, version_no, max_score, verify_status, content
      FROM graded_quiz_versions WHERE graded_quiz_id = $1::int
      ORDER BY version_no DESC LIMIT 1`,
     [id]
   )
   if (versions.length === 0) return null
   const v = versions[0]
-  const content = typeof v.content === "string" ? (JSON.parse(v.content) as GradedQuizContent) : v.content
-  return { ...toRecord(rows[0], v), content }
+  return { ...toRecord(rows[0], v), versionId: v.id, content: jsonColumn(v.content) }
 }
 
 export interface GradedQuizWrite {
@@ -196,4 +205,29 @@ export async function setGradedQuizWeek(db: Queryable, id: number, weekId: numbe
 
 export async function deleteGradedQuiz(db: Queryable, id: number): Promise<void> {
   await db.query(`DELETE FROM graded_quizzes WHERE id = $1::int`, [id])
+}
+
+/** The time per person: staff's setting, else the file's time limit. */
+/** How many questions a Version's file asks. */
+export const questionCount = (content: GradedQuizContent) =>
+  content.sections.reduce((n, s) => n + s.questions.length, 0)
+
+export const timePerPerson = (q: Pick<GradedQuizRecord, "timeLimitMin" | "timeLimitOverrideMin">) =>
+  q.timeLimitOverrideMin ?? q.timeLimitMin
+
+/** Staff set the time per person; null goes back to the file's. */
+export async function setTimeLimitOverride(db: Queryable, id: number, minutes: number | null): Promise<void> {
+  await db.query(`UPDATE graded_quizzes SET time_limit_override_min = $2::int, updated_at = now() WHERE id = $1::int`, [
+    id,
+    minutes,
+  ])
+}
+
+/** One Version's parsed file — an attempt is answered and shown on the Version it started on. */
+export async function getVersionContent(db: Queryable, versionId: number): Promise<GradedQuizContent | null> {
+  const { rows } = await db.query<{ content: GradedQuizContent | string }>(
+    `SELECT content FROM graded_quiz_versions WHERE id = $1::int`,
+    [versionId]
+  )
+  return rows.length === 0 ? null : jsonColumn(rows[0].content)
 }

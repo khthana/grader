@@ -112,7 +112,7 @@ export async function saveWindows(db: Queryable, quizId: number, windows: RoundW
  * ไม่ระบุกลุ่ม — plus any Group that still has a stored window (a Group whose
  * students all left keeps its row rather than vanishing).
  */
-export async function quizGroups(db: Queryable, key: CourseKey, stored: RoundWindow[]): Promise<string[]> {
+export async function quizGroups(db: Queryable, key: CourseKey, stored: { groupKey: string }[]): Promise<string[]> {
   const named = new Set((await listGroups(db, key)).map(groupKeyOf).filter((g) => g !== NO_GROUP))
   for (const w of stored) if (w.groupKey !== NO_GROUP) named.add(w.groupKey)
   const sorted = [...named].sort((a, b) => a.localeCompare(b, "th", { numeric: true }))
@@ -136,9 +136,10 @@ export function windowGrid(groups: string[], stored: RoundWindow[], now: Date): 
   }))
 }
 
-type InstantChange = { keep: true } | { keep: false; value: Date | null }
+export type InstantChange = { keep: true } | { keep: false; value: Date | null }
 
-function parseInstant(v: unknown, now: Date): InstantChange | null {
+/** An instant a staff edit sends: omitted keeps it, null clears, "now" = the server clock, else ISO. */
+export function parseInstant(v: unknown, now: Date): InstantChange | null {
   if (v === undefined) return { keep: true }
   if (v === null) return { keep: false, value: null }
   if (v === "now") return { keep: false, value: now }

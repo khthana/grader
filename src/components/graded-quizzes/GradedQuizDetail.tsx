@@ -7,10 +7,11 @@ import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
 import { GradedQuizImportForm, type WeekOption } from "./GradedQuizImportForm"
 import { GradedQuizPreview } from "./GradedQuizPreview"
+import { GradedQuizWindows } from "./GradedQuizWindows"
 import { VerifyStatusBadge } from "./VerifyStatusBadge"
-import type { GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
+import { questionCount, timePerPerson, type GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
 
-/** Staff page body: the current Version's summary, Week label, re-import, delete and the preview. */
+/** Staff page body: the current Version's summary, Week label, Sitting Windows, re-import, delete and the preview. */
 export function GradedQuizDetail({
   gradedQuiz: q,
   courseSlug,
@@ -30,7 +31,7 @@ export function GradedQuizDetail({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const url = `/api/courses/${courseSlug}/graded-quizzes/${q.id}`
-  const questionCount = q.content.sections.reduce((n, s) => n + s.questions.length, 0)
+  const questions = questionCount(q.content)
 
   async function setWeek(weekId: number | null) {
     setBusy(true)
@@ -61,7 +62,7 @@ export function GradedQuizDetail({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1 text-sm text-slate-600">
             <p>
-              {questionCount} ข้อ · {q.maxScore} คะแนน · {q.timeLimitMin} นาทีต่อคน
+              {questions} ข้อ · {q.maxScore} คะแนน · {timePerPerson(q)} นาทีต่อคน
             </p>
             <p className="flex items-center gap-2">
               Version {q.versionNo} <VerifyStatusBadge status={q.verifyStatus} />
@@ -110,6 +111,8 @@ export function GradedQuizDetail({
           )}
         </label>
       </div>
+
+      <GradedQuizWindows courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
 
       {reimporting && (
         <GradedQuizImportForm

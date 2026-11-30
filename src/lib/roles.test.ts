@@ -62,8 +62,8 @@ describe("getSidebarMenu", () => {
     ])
   })
 
-  it("gives Student their assignments, quizzes and their own scorebook", () => {
-    expect(hrefs("Student")).toEqual(["/syllabus", "/materials", "/assignments", "/quizzes", "/scorebook"])
+  it("gives Student their assignments, quizzes, graded quizzes and their own scorebook", () => {
+    expect(hrefs("Student")).toEqual(["/syllabus", "/materials", "/assignments", "/quizzes", "/graded-quizzes", "/scorebook"])
   })
 
   it("labels each item in Thai", () => {

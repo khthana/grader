@@ -9,12 +9,22 @@ import {
   isGradedQuizKeyTaken,
   listGradedQuizzes,
 } from "@/lib/graded-quizzes/repository"
+import { listGradedQuizzesForStudent } from "@/lib/graded-quizzes/student-access"
 import { badWeekResponse, gradedImportErrorResponse, parseWeekId } from "@/lib/graded-quizzes/route-helpers"
 import { checkQuizWeek, readJsonObject } from "@/lib/quizzes/route-helpers"
 
-/** Staff: every Graded Quiz with its current Version. Students see none yet (#136). */
-export const GET = courseRoute({ staff: true, feature: "graded-quiz" }, async (_req, auth) => {
-  return NextResponse.json({ gradedQuizzes: await listGradedQuizzes(getDb(), auth.course) })
+/**
+ * Staff: every Graded Quiz with its current Version. A Student: those whose
+ * Sitting Window has opened for their Group, with their status — no content.
+ */
+export const GET = courseRoute({ feature: "graded-quiz" }, async (_req, auth) => {
+  const db = getDb()
+  if (!auth.staff) {
+    return NextResponse.json({
+      gradedQuizzes: await listGradedQuizzesForStudent(db, auth.course, auth.user.id, new Date()),
+    })
+  }
+  return NextResponse.json({ gradedQuizzes: await listGradedQuizzes(db, auth.course) })
 })
 
 /** Import a format 2 file as a new Graded Quiz, Version 1: `{ data, weekId? }`. */

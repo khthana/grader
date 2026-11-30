@@ -4,23 +4,44 @@ import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { listWeeks } from "@/lib/weeks/repository"
 import { findGradedQuizForCourse } from "@/lib/graded-quizzes/route-helpers"
+import { resolveStudentSitting } from "@/lib/graded-quizzes/student-access"
 import { GradedQuizDetail } from "@/components/graded-quizzes/GradedQuizDetail"
+import { GradedQuizSitting } from "@/components/graded-quizzes/GradedQuizSitting"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; gid: string }>
 }
 
-// Staff: the current Version with its answers, as a preview. Students see no
-// Graded Quiz yet (#136).
+// Staff: the current Version with its answers, the Sitting Windows and a
+// preview. A Student: their sitting — not found until their window opens (#136).
 export default async function GradedQuizPage({ params }: PageProps) {
   const { code, year, semester, gid } = await params
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
   const access = await getFeatureAccess(slug, "graded-quiz")
-  if (!access?.staff) notFound()
-
+  if (!access) notFound()
   const db = getDb()
+  const coursePath = buildCoursePath(slug)
+
+  if (!access.staff) {
+    const sitting = await resolveStudentSitting(db, slug, access.user.id, gid, new Date())
+    if (!sitting) notFound()
+    return (
+      <div className="font-thai">
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold text-primary">{sitting.quiz.title}</h1>
+          <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester} · แบบทดสอบย่อย</p>
+        </div>
+        <GradedQuizSitting
+          courseSlug={courseSlugString(slug)}
+          gradedQuizId={sitting.quiz.id}
+          listPath={`${coursePath}/graded-quizzes`}
+        />
+      </div>
+    )
+  }
+
   const gradedQuiz = await findGradedQuizForCourse(db, slug, gid)
   if (!gradedQuiz) notFound()
   const weeks = await listWeeks(db, slug)
@@ -34,7 +55,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
       <GradedQuizDetail
         gradedQuiz={gradedQuiz}
         courseSlug={courseSlugString(slug)}
-        coursePath={buildCoursePath(slug)}
+        coursePath={coursePath}
         weeks={weeks.map((w) => ({ id: w.id, weekNo: w.weekNo, topic: w.topic }))}
         canManage={access.manager}
       />

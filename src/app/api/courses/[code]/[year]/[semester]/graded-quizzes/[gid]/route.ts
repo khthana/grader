@@ -16,13 +16,23 @@ import {
   gradedQuizNotFound as notFound,
   parseWeekId,
 } from "@/lib/graded-quizzes/route-helpers"
+import { resolveSittingFor, sittingResponse } from "@/lib/graded-quizzes/attempt-route"
 import { checkQuizWeek, readJsonObject } from "@/lib/quizzes/route-helpers"
 
 type Params = { code: string; year: string; semester: string; gid: string }
 
-/** Staff: the whole Graded Quiz — the current Version's file, answers included. */
-export const GET = courseRoute<Params>({ staff: true, feature: "graded-quiz" }, async (_req, auth, { gid }) => {
-  const gradedQuiz = await findGradedQuizForCourse(getDb(), auth.course, gid)
+/**
+ * Staff: the whole Graded Quiz — the current Version's file, answers included.
+ * A Student: their sitting as `GET …/attempt` gives it (404 until their window opens).
+ */
+export const GET = courseRoute<Params>({ feature: "graded-quiz" }, async (_req, auth, { gid }) => {
+  const db = getDb()
+  if (!auth.staff) {
+    const now = new Date()
+    const sitting = await resolveSittingFor(db, auth, gid, now)
+    return sitting instanceof NextResponse ? sitting : sittingResponse(db, sitting, now)
+  }
+  const gradedQuiz = await findGradedQuizForCourse(db, auth.course, gid)
   if (!gradedQuiz) return notFound()
   return NextResponse.json({ gradedQuiz })
 })
@@ -30,8 +40,8 @@ export const GET = courseRoute<Params>({ staff: true, feature: "graded-quiz" }, 
 /**
  * `{ data?, weekId? }` — re-import the file as the next Version (the quiz
  * follows the file's title, description and time limit) and/or set the Week
- * label (omitted keeps it). The file must keep the quiz's `key`. No Student
- * can have started yet (#136), so any re-import is accepted.
+ * label (omitted keeps it). The file must keep the quiz's `key`. Re-import
+ * once a Student has started is restricted by #142.
  */
 export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" }, async (req, auth, { gid }) => {
   const db = getDb()

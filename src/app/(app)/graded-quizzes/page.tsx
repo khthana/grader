@@ -2,11 +2,11 @@ import { redirect, notFound } from "next/navigation"
 import { getCourseAccess, getCourseContext } from "@/lib/courses/server"
 import { resolveLegacyRedirect } from "@/lib/courses/legacy-redirect"
 
-// Staff only until Students can sit a Graded Quiz (#136).
+// Anyone linked to the active course — Students see their own sittings (#136).
 export default async function GradedQuizzesPage() {
   const { activeCourse } = await getCourseContext()
   const access = activeCourse ? await getCourseAccess(activeCourse) : null
-  const next = resolveLegacyRedirect(activeCourse, access, { section: "graded-quizzes", requires: "staff" })
+  const next = resolveLegacyRedirect(activeCourse, access, { section: "graded-quizzes", requires: "linked" })
   if (next.kind === "not-found") notFound()
   if (next.kind === "redirect") redirect(next.path)
 

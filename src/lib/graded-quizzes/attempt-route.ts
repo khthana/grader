@@ -1,0 +1,32 @@
+// Shared front half of the Graded Attempt routes (#136): who may sit which
+// Graded Quiz, judged on the server at the request's one `now`, and the one
+// response a Student gets — shaped by the Student View only.
+import { NextResponse } from "next/server"
+import type { Queryable } from "@/lib/db"
+import type { CourseRecord } from "@/lib/courses/types"
+import { gradedQuizNotFound } from "./route-helpers"
+import { getVersionContent } from "./repository"
+import { resolveStudentSitting, type StudentSitting } from "./student-access"
+import { sittingForStudent } from "./student-view"
+
+type StudentAuth = { course: CourseRecord; user: { id: number }; staff: boolean }
+
+export const sittingForbidden = (error: string, reason?: string) =>
+  NextResponse.json(reason ? { error, reason } : { error }, { status: 403 })
+
+/** The sitting as this Student may see it, or the error response (403 staff, 404 not visible). */
+export async function resolveSittingFor(
+  db: Queryable,
+  auth: StudentAuth,
+  gid: string,
+  now: Date
+): Promise<StudentSitting | NextResponse> {
+  if (auth.staff) return sittingForbidden("ผู้สอนใช้หน้าตัวอย่างแทนการทำแบบทดสอบย่อย")
+  return (await resolveStudentSitting(db, auth.course, auth.user.id, gid, now)) ?? gradedQuizNotFound()
+}
+
+/** The response a Student gets about one sitting — shaped by the Student View only. */
+export async function sittingResponse(db: Queryable, sitting: StudentSitting, now: Date, status = 200) {
+  const content = sitting.attempt ? await getVersionContent(db, sitting.attempt.versionId) : null
+  return NextResponse.json(sittingForStudent(sitting, content, now), { status })
+}

@@ -193,10 +193,10 @@ describe("/api/courses/[code]/[year]/[semester]/graded-quizzes (#135)", () => {
       expect((await call(DELETE_ONE as Handler, "DELETE", f.ta.email, undefined, gid)).status).toBe(403)
     })
 
-    it("a Student sees no Graded Quiz yet", async () => {
+    it("a Student sees no Graded Quiz before a Sitting Window opens (#136)", async () => {
       const { id } = await importW03()
-      expect((await call(LIST as Handler, "GET", studentEmail)).status).toBe(403)
-      expect((await call(GET_ONE as Handler, "GET", studentEmail, undefined, { gid: String(id) })).status).toBe(403)
+      expect((await call(LIST as Handler, "GET", studentEmail)).body).toEqual({ gradedQuizzes: [] })
+      expect((await call(GET_ONE as Handler, "GET", studentEmail, undefined, { gid: String(id) })).status).toBe(404)
     })
   })
 
