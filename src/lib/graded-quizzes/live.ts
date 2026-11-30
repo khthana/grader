@@ -60,7 +60,7 @@ export interface SittingLive {
 }
 
 const NO_WINDOW = { opensAt: null, closesAt: null }
-const liveStudent = (r: LiveRosterEntry): LiveStudent => ({ ...r, groupLabel: groupLabel(r.groupKey) })
+export const liveStudent = (r: LiveRosterEntry): LiveStudent => ({ ...r, groupLabel: groupLabel(r.groupKey) })
 
 export function sittingLive(
   input: {
@@ -107,7 +107,8 @@ export function sittingLive(
   return { groups, lockouts, events, serverNow: now.toISOString() }
 }
 
-async function listLiveRoster(db: Queryable, course: CourseKey): Promise<LiveRosterEntry[]> {
+/** The course's enrolled Students with their current Group, by id code. */
+export async function listLiveRoster(db: Queryable, course: CourseKey): Promise<LiveRosterEntry[]> {
   const { rows } = await db.query<{
     user_id: number
     id_code: string | null

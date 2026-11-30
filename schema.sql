@@ -387,7 +387,9 @@ CREATE TABLE IF NOT EXISTS graded_attempts (
   question_order  JSONB NOT NULL DEFAULT '{}',
   answers         JSONB NOT NULL DEFAULT '{}',
   source          TEXT NOT NULL DEFAULT 'window' CHECK (source IN ('window', 'makeup')),
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- When the automatic scores were written (#140); null = not yet.
+  graded_at       TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS graded_attempts_quiz_user ON graded_attempts (graded_quiz_id, user_id);
 
@@ -416,3 +418,18 @@ CREATE TABLE IF NOT EXISTS graded_attempt_events (
   detail         JSONB NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS graded_attempt_events_quiz_user ON graded_attempt_events (graded_quiz_id, user_id);
+
+-- One row per (attempt × question): the automatic score against the Version
+-- the attempt sat, its maximum and what it was judged on (`detail`: a trace's
+-- line diff, a fill's per-blank result). `auto_points` null = a short answer
+-- waiting for staff.
+CREATE TABLE IF NOT EXISTS graded_attempt_scores (
+  attempt_id   INTEGER NOT NULL REFERENCES graded_attempts(id) ON DELETE CASCADE,
+  question_id  TEXT NOT NULL,
+  version_id   INTEGER NOT NULL REFERENCES graded_quiz_versions(id) ON DELETE CASCADE,
+  auto_points  NUMERIC(6,2),
+  max_points   NUMERIC(6,2) NOT NULL,
+  detail       JSONB NOT NULL DEFAULT '{}',
+  scored_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (attempt_id, question_id)
+);

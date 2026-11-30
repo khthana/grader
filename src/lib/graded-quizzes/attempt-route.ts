@@ -5,6 +5,7 @@ import { NextResponse } from "next/server"
 import type { Queryable } from "@/lib/db"
 import type { CourseRecord } from "@/lib/courses/types"
 import { gradedQuizNotFound } from "./route-helpers"
+import { listAttemptScores } from "./grading-repository"
 import { getVersionContent } from "./repository"
 import { resolveStudentSitting, type StudentSitting } from "./student-access"
 import { sittingForStudent } from "./student-view"
@@ -27,6 +28,8 @@ export async function resolveSittingFor(
 
 /** The response a Student gets about one sitting — shaped by the Student View only. */
 export async function sittingResponse(db: Queryable, sitting: StudentSitting, now: Date, status = 200) {
-  const content = sitting.attempt ? await getVersionContent(db, sitting.attempt.versionId) : null
-  return NextResponse.json(sittingForStudent(sitting, content, now), { status })
+  const { attempt } = sitting
+  const content = attempt ? await getVersionContent(db, attempt.versionId) : null
+  const scores = attempt?.gradedAt ? await listAttemptScores(db, attempt.id) : []
+  return NextResponse.json(sittingForStudent(sitting, content, scores, now), { status })
 }

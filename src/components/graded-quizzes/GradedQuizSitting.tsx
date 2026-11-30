@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { FaCheckCircle, FaPlay } from "react-icons/fa"
 import type { StudentSittingPayload } from "@/lib/graded-quizzes/student-view"
+import { GradedQuizResult } from "./GradedQuizResult"
 import { GradedQuizTaker } from "./GradedQuizTaker"
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })
@@ -11,7 +12,7 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString("th-TH", { date
 /**
  * A Student's page for one Graded Quiz (#136): the instructions with the
  * Access Code box before they start, the attempt while it runs, and only
- * "ส่งแล้ว" / "ไม่ได้ทำ" afterwards. Everything comes from the server's
+ * "ส่งแล้ว" / "ไม่ได้ทำ" afterwards — with the result once released (#140). Everything comes from the server's
  * Student View — the countdown runs to the server's deadline.
  */
 export function GradedQuizSitting({
@@ -106,8 +107,9 @@ export function GradedQuizSitting({
               {attempt.submitReason === "timeout" ? "ส่งอัตโนมัติเมื่อหมดเวลา" : "ส่งเมื่อ"} {formatTime(attempt.submittedAt)}
             </p>
           )}
-          <p className="mt-3 text-sm text-slate-600">คะแนนจะแสดงเมื่อผู้สอนประกาศผล</p>
+          {!data.result && <p className="mt-3 text-sm text-slate-600">คะแนนจะแสดงเมื่อผู้สอนประกาศผล</p>}
         </div>
+        {data.result && <GradedQuizResult result={data.result} />}
         {back}
       </div>
     )

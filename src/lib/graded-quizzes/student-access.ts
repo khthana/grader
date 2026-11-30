@@ -8,7 +8,8 @@ import { studentGroupKey } from "@/lib/quizzes/quiz-access"
 import { findGradedQuizForCourse } from "./route-helpers"
 import { listGradedQuizzes, type GradedQuizDetail } from "./repository"
 import { listGroupSittingWindows, listSittingWindows, type SittingWindow } from "./windows"
-import { getCountedAttempt, listCountedAttempts, sealIfTimedOut, type GradedAttempt } from "./attempt-repository"
+import { getCountedAttempt, listCountedAttempts, type GradedAttempt } from "./attempt-repository"
+import { settleAttempt } from "./grading-repository"
 import { codeTries, type CodeTries } from "./lockout"
 import { getCodeLockout } from "./lockout-repository"
 import { sittingState, studentSittingStatus, type SittingState, type StudentSittingStatus } from "./sitting"
@@ -19,7 +20,7 @@ export interface StudentSitting {
   groupKey: string
   window: SittingWindow | null
   state: SittingState
-  /** Their counted attempt — a timeout past the grace already written down. */
+  /** Their counted attempt — a timeout past the grace written down, a submitted one graded (#140). */
   attempt: GradedAttempt | null
   status: StudentSittingStatus
   /** Their wrong Access Codes against the window's current code (#137). */
@@ -43,7 +44,7 @@ export async function resolveStudentSitting(
   const window = (await listSittingWindows(db, quiz.id)).find((w) => w.groupKey === groupKey) ?? null
   const state = sittingState(window ?? NO_WINDOW, now)
   const stored = await getCountedAttempt(db, quiz.id, userId)
-  const attempt = stored && (await sealIfTimedOut(db, stored, now))
+  const attempt = stored && (await settleAttempt(db, stored, now))
   const status = studentSittingStatus(state, attempt, now)
   if (status === null) return null
   const code = codeTries(await getCodeLockout(db, quiz.id, userId), window?.accessCode ?? null)

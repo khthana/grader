@@ -68,6 +68,9 @@ function StudentList({
                 {q.closesAt && ` · ปิด ${new Date(q.closesAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}`}
               </p>
             </div>
+            {q.released && q.status === "submitted" && (
+              <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">ประกาศผลแล้ว</span>
+            )}
             <SittingStatusBadge status={q.status} />
           </Link>
         </li>

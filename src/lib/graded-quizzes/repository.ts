@@ -25,6 +25,8 @@ export interface GradedQuizRecord {
   versionNo: number
   maxScore: number
   verifyStatus: VerifyStatus
+  /** Result Release (#140): when staff released the results to every Student; null = not released. */
+  releasedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -45,6 +47,7 @@ interface QuizRow {
   description: string
   time_limit_min: number
   time_limit_override_min: number | null
+  released_at: Date | string | null
   created_at: Date | string
   updated_at: Date | string
 }
@@ -58,7 +61,8 @@ interface VersionRow {
 }
 
 const QUIZ_SELECT = `
-  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.title, g.description, g.time_limit_min, g.time_limit_override_min, g.created_at, g.updated_at
+  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.title, g.description, g.time_limit_min, g.time_limit_override_min,
+    g.released_at, g.created_at, g.updated_at
   FROM graded_quizzes g
   LEFT JOIN weeks w ON w.id = g.week_id`
 
@@ -81,6 +85,7 @@ function toRecord(row: QuizRow, version: VersionRow): GradedQuizRecord {
     versionNo: version.version_no,
     maxScore: Number(version.max_score),
     verifyStatus: version.verify_status,
+    releasedAt: row.released_at === null ? null : iso(row.released_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -234,4 +239,9 @@ export async function getVersionContent(db: Queryable, versionId: number): Promi
     [versionId]
   )
   return rows.length === 0 ? null : jsonColumn(rows[0].content)
+}
+
+/** Result Release (#140): released at `at`, or taken back with null. */
+export async function setGradedQuizReleased(db: Queryable, id: number, at: Date | null): Promise<void> {
+  await db.query(`UPDATE graded_quizzes SET released_at = $2, updated_at = now() WHERE id = $1::int`, [id, at])
 }

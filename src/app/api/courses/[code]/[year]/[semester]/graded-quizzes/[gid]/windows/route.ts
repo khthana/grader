@@ -7,6 +7,7 @@ import { safeLog } from "@/lib/logs"
 import { groupLabel, quizGroups } from "@/lib/quizzes/windows"
 import { readJsonObject } from "@/lib/quizzes/route-helpers"
 import { clampWindowDeadlines } from "@/lib/graded-quizzes/attempt-repository"
+import { settleQuiz } from "@/lib/graded-quizzes/grading-repository"
 import { setTimeLimitOverride, timePerPerson } from "@/lib/graded-quizzes/repository"
 import { findGradedQuizForCourse, gradedQuizNotFound } from "@/lib/graded-quizzes/route-helpers"
 import {
@@ -86,6 +87,8 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
     }
     if (timeLimit.value !== undefined) await setTimeLimitOverride(tx, quiz.id, timeLimit.value)
   })
+  // A clamped attempt already past its deadline is sealed and graded now.
+  await settleQuiz(db, quiz.id, now)
 
   const detail = [
     ...windows.map((w) => groupLabel(w.groupKey)),

@@ -20,6 +20,8 @@ export interface GradedAttempt extends AttemptTimes, AttemptDraw {
   startedAt: Date
   answers: GradedAnswers
   source: "window" | "makeup"
+  /** When its automatic scores were written (#140); null = not yet. */
+  gradedAt: Date | null
 }
 
 interface AttemptRow {
@@ -36,6 +38,7 @@ interface AttemptRow {
   question_order: AttemptDraw["questionOrder"] | string
   answers: GradedAnswers | string
   source: "window" | "makeup"
+  graded_at: Date | string | null
 }
 
 const toAttempt = (r: AttemptRow): GradedAttempt => ({
@@ -52,10 +55,11 @@ const toAttempt = (r: AttemptRow): GradedAttempt => ({
   questionOrder: jsonColumn(r.question_order),
   answers: jsonColumn(r.answers),
   source: r.source,
+  gradedAt: r.graded_at === null ? null : new Date(r.graded_at),
 })
 
 const COLS = `id, graded_quiz_id, user_id, version_id, started_at, deadline_at, submitted_at, submit_reason,
-  variant_map, choice_order, question_order, answers, source`
+  variant_map, choice_order, question_order, answers, source, graded_at`
 
 /** The Student's counted (not voided) attempt, or null. */
 export async function getCountedAttempt(db: Queryable, gradedQuizId: number, userId: number) {

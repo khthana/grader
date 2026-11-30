@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { parseGradedQuizImport, type GradedQuizContent } from "./import"
-import { ANSWER_KEY_FIELDS, attemptForStudent, sectionsForStudent } from "./student-view"
+import { ANSWER_KEY_FIELDS, attemptForStudent, resultFor, sectionsForStudent } from "./student-view"
+import { gradeAttempt } from "./scoring"
 import { drawAttempt, fileOrderDraw, type AttemptDraw } from "./randomize"
 import w03 from "./fixtures/w03-quiz.json"
 
@@ -137,5 +138,72 @@ describe("attemptForStudent — the Student's own attempt before Result Release"
       sections: [],
       responses: {},
     })
+  })
+})
+
+describe("resultFor — the result of a graded attempt (#140)", () => {
+  const content = w03Content()
+  const attempt = {
+    ...fileOrderDraw(content),
+    answers: {
+      A1: ["+a", "+b", "+c", "-c", "-b", "+d", "-d", "caught e", "end", "-a"].join("\n"),
+      B1a: "A",
+      B1b: { w: "-Wreorder", fix: "x" },
+      C3: "ไม่รู้",
+    },
+  }
+  const scores = gradeAttempt(content, attempt)
+  const released = { releasedAt: "2026-12-02T00:00:00.000Z" }
+  const notReleased = { releasedAt: null }
+  const byId = (r: ReturnType<typeof resultFor>) =>
+    new Map(r!.sections.flatMap((s) => s.questions).map((q) => [q.id, q]))
+
+  it.each([
+    ["a Student before release", { staff: false }, notReleased, false],
+    ["a Student after release", { staff: false }, released, true],
+    ["staff before release", { staff: true }, notReleased, true],
+    ["staff after release", { staff: true }, released, true],
+  ])("%s → %s", (_, viewer, quiz, sees) => {
+    const result = resultFor(viewer, quiz, content, attempt, scores)
+    if (!sees) return expect(result).toBeNull()
+    expect(result).toMatchObject({ earned: 2.5, max: 6, pending: 1 })
+    const q = byId(result)
+    // mcq: their choice, the correct one's text (not its letter), the feedback
+    expect(q.get("B1a")).toMatchObject({ answer: "A", earned: 0, key: { type: "mcq", correctChoiceId: "B" } })
+    const b1aFile = content.sections[1].questions.find((x) => x.id === "B1a")!
+    const correctText = b1aFile.type === "mcq" ? b1aFile.choices.find((c) => c.id === "B")!.text : ""
+    expect(correctText).not.toBe("")
+    expect(q.get("B1a")!.key).toHaveProperty("correctText", correctText)
+    expect(q.get("B1a")!.feedback).not.toBe("")
+    // fill: accepted answers and which blanks were right
+    expect(q.get("B1b")).toMatchObject({
+      earned: 0.5,
+      key: {
+        type: "fill",
+        blanks: [
+          { id: "w", accepted: ["-Wreorder"], correct: true },
+          { id: "fix", accepted: ["n*10", "10*n"], correct: false },
+        ],
+      },
+    })
+    // trace: the diff against its Variant
+    const a1 = q.get("A1")!
+    expect(a1).toMatchObject({ earned: 2, key: { type: "trace" } })
+    expect(a1.key.type === "trace" && a1.key.diff.every((l) => l.status === "match")).toBe(true)
+    // short: pending; unanswered: nothing given, 0
+    expect(q.get("C3")).toMatchObject({ answer: "ไม่รู้", earned: null, key: { type: "short" } })
+    expect(q.get("B2")).toMatchObject({ answer: null, earned: 0 })
+  })
+
+  it("is null before the attempt is graded, for anyone", () => {
+    expect(resultFor({ staff: true }, released, content, attempt, [])).toBeNull()
+  })
+
+  it("shows the questions and choices in the order the attempt drew", () => {
+    const drawn = { ...attempt, questionOrder: { B: ["B2", "B1a", "B1b"] }, choiceOrder: { B1a: ["C", "B", "A", "D"] } }
+    const result = resultFor({ staff: false }, released, content, drawn, scores)!
+    expect(result.sections[1].questions.map((q) => q.id)).toEqual(["B2", "B1a", "B1b"])
+    const b1a = result.sections[1].questions[1]
+    expect(b1a.type === "mcq" && b1a.choices.map((c) => `${c.letter}=${c.id}`)).toEqual(["A=C", "B=B", "C=A", "D=D"])
   })
 })

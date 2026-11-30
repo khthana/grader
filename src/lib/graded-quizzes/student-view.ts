@@ -2,12 +2,16 @@
 // what of a Version's file a Student is sent. Before Result Release a
 // question carries no answer-key field — each is built field by field from an
 // allow-list, never by copying and deleting, so a field added to the file
-// later stays on the server (fails closed). Pure.
-import type { GradedAnswers } from "./answers"
+// later stays on the server (fails closed). After Result Release (#140) —
+// and for staff at any time — `resultFor` adds the score per question, the
+// Student's answer and the key: the correct choice's text, a fill's accepted
+// answers, a trace's line diff and the feedback. Pure.
+import type { GradedAnswer, GradedAnswers } from "./answers"
 import type { GradedQuestion, GradedQuizContent } from "./import"
 import type { CodeTries } from "./lockout"
 import { inDrawnOrder, type AttemptDraw } from "./randomize"
 import { questionCount, timePerPerson, type GradedQuizRecord } from "./repository"
+import { scoreTotals, type QuestionScore, type TraceLine } from "./scoring"
 import {
   attemptStatus,
   studentSittingStatus,
@@ -101,6 +105,87 @@ export function sectionsForStudent(content: GradedQuizContent, draw: AttemptDraw
   }))
 }
 
+/** What one question's result adds to the question as it was shown. */
+export type ResultKey =
+  | { type: "mcq"; correctChoiceId: string | null; correctText: string }
+  | { type: "fill"; blanks: { id: string; accepted: string[]; correct: boolean }[] }
+  | { type: "trace"; diff: TraceLine[] }
+  | { type: "short" }
+
+export type ResultQuestion = StudentQuestion & {
+  answer: GradedAnswer | null
+  /** null = a short answer staff have not scored yet. */
+  earned: number | null
+  feedback: string
+  key: ResultKey
+}
+
+export interface StudentResult {
+  earned: number
+  max: number
+  /** Questions not scored yet (short answers waiting for staff). */
+  pending: number
+  sections: { id: string; title: string; questions: ResultQuestion[] }[]
+}
+
+function resultKey(q: GradedQuestion, score: QuestionScore | undefined): ResultKey {
+  const detail = score?.detail
+  switch (q.type) {
+    case "mcq": {
+      const correct = q.choices.find((c) => c.correct) ?? null
+      return { type: "mcq", correctChoiceId: correct?.id ?? null, correctText: correct?.text ?? "" }
+    }
+    case "fill":
+      return {
+        type: "fill",
+        blanks: q.blanks.map((b) => ({
+          id: b.id,
+          accepted: [...b.answers],
+          correct: detail?.type === "fill" && detail.blanks.some((x) => x.id === b.id && x.correct),
+        })),
+      }
+    case "trace":
+      return { type: "trace", diff: detail?.type === "trace" ? detail.diff : [] }
+    case "short":
+      return { type: "short" }
+  }
+}
+
+/**
+ * One graded attempt's result as `viewer` may see it: staff at any time, a
+ * Student only once the Graded Quiz is released — otherwise null, as it is
+ * with no scores (not graded yet). Questions in the order the attempt drew.
+ */
+export function resultFor(
+  viewer: { staff: boolean },
+  quiz: { releasedAt: string | null },
+  content: GradedQuizContent,
+  attempt: AttemptDraw & { answers: GradedAnswers },
+  scores: QuestionScore[]
+): StudentResult | null {
+  if ((!viewer.staff && quiz.releasedAt === null) || scores.length === 0) return null
+  const scoreOf = new Map(scores.map((s) => [s.questionId, s]))
+  const sections = content.sections.map((s) => ({
+    id: s.id,
+    title: s.title,
+    questions: inDrawnOrder(s.questions, attempt.questionOrder[s.id]).flatMap((q): ResultQuestion[] => {
+      const shown = questionForStudent(q, attempt)
+      if (!shown) return []
+      const score = scoreOf.get(q.id)
+      return [
+        {
+          ...shown,
+          answer: attempt.answers[q.id] ?? null,
+          earned: score ? score.points : 0,
+          feedback: q.feedback,
+          key: resultKey(q, score),
+        },
+      ]
+    }),
+  }))
+  return { ...scoreTotals(scores), sections }
+}
+
 /** What `attemptForStudent` needs of a Graded Attempt. */
 export interface StudentAttemptSource extends AttemptTimes, AttemptDraw {
   startedAt: Date
@@ -154,11 +239,14 @@ export interface StudentSittingPayload {
     timeLimitMin: number
     maxScore: number
     questionCount: number
+    released: boolean
   }
   /** Their Group's window — never its Access Code. */
   window: { state: SittingState; opensAt: string | null; closesAt: string | null }
   status: StudentSittingStatus | null
   attempt: StudentAttempt | null
+  /** Their result — only after Result Release (#140). */
+  result: StudentResult | null
   /** Their wrong Access Codes in this window and whether they are locked out (#137). */
   code: CodeTries
   /** The server clock when the response was built — the countdown corrects the browser's by it. */
@@ -179,6 +267,8 @@ export interface StudentGradedQuizItem {
   closesAt: string | null
   state: SittingState
   status: StudentSittingStatus
+  /** Results are out (#140) — the score is on the quiz's page. */
+  released: boolean
 }
 
 export function gradedQuizItemForStudent(
@@ -197,13 +287,15 @@ export function gradedQuizItemForStudent(
     closesAt: window?.closesAt?.toISOString() ?? null,
     state,
     status,
+    released: quiz.releasedAt !== null,
   }
 }
 
 /**
  * Everything a Student is sent about one sitting at `now`: the quiz's summary,
  * their window's times, their status and — only through `attemptForStudent` —
- * their attempt on the Version it started on (`attemptContent`).
+ * their attempt on the Version it started on (`attemptContent`), and through
+ * `resultFor` its result once released.
  */
 export function sittingForStudent(
   sitting: {
@@ -214,6 +306,7 @@ export function sittingForStudent(
     code: CodeTries
   },
   attemptContent: GradedQuizContent | null,
+  scores: QuestionScore[],
   now: Date
 ): StudentSittingPayload {
   const { quiz, window, state, attempt } = sitting
@@ -226,10 +319,12 @@ export function sittingForStudent(
       timeLimitMin: timePerPerson(quiz),
       maxScore: quiz.maxScore,
       questionCount: questionCount(quiz.content),
+      released: quiz.releasedAt !== null,
     },
     window: { state, opensAt: window?.opensAt?.toISOString() ?? null, closesAt: window?.closesAt?.toISOString() ?? null },
     status: studentSittingStatus(state, attempt, now),
     attempt: attempt && attemptContent ? attemptForStudent(attemptContent, attempt, now) : null,
+    result: attempt && attemptContent ? resultFor({ staff: false }, quiz, attemptContent, attempt, scores) : null,
     code: sitting.code,
     serverNow: now.toISOString(),
   }

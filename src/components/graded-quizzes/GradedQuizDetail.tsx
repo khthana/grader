@@ -8,11 +8,12 @@ import { useToast } from "@/components/shell/ToastProvider"
 import { GradedQuizImportForm, type WeekOption } from "./GradedQuizImportForm"
 import { GradedQuizPreview } from "./GradedQuizPreview"
 import { GradedQuizLive } from "./GradedQuizLive"
+import { GradedQuizResults } from "./GradedQuizResults"
 import { GradedQuizWindows } from "./GradedQuizWindows"
 import { VerifyStatusBadge } from "./VerifyStatusBadge"
 import { questionCount, timePerPerson, type GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
 
-/** Staff page body: the current Version's summary, Week label, Sitting Windows, re-import, delete and the preview. */
+/** Staff page body: the current Version's summary, Week label, Sitting Windows, live view, scores + Result Release, re-import, delete and the preview. */
 export function GradedQuizDetail({
   gradedQuiz: q,
   courseSlug,
@@ -116,6 +117,8 @@ export function GradedQuizDetail({
       <GradedQuizWindows courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
 
       <GradedQuizLive courseSlug={courseSlug} coursePath={coursePath} gradedQuizId={q.id} canManage={canManage} />
+
+      <GradedQuizResults courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
 
       {reimporting && (
         <GradedQuizImportForm
