@@ -19,6 +19,7 @@ const f = (syllabus: boolean, materials: boolean, quizzes: boolean, programming:
   materials,
   quizzes,
   programming,
+  "graded-quiz": true,
 })
 
 // Teaching Materials requires Syllabus — the only dependency between Course Features.
@@ -121,23 +122,38 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "TA",
       disabled: ["quizzes"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "โจทย์ปัญหา", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบย่อย", "โจทย์ปัญหา", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["quizzes"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบย่อย", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+    },
+    // Graded Quizzes sit right after Quizzes (#135).
+    {
+      role: "Instructor",
+      disabled: [],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+    },
+    {
+      role: "Instructor",
+      disabled: ["graded-quiz"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["programming"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย"],
     },
-    { role: "TA", disabled: ["programming"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"] },
+    {
+      role: "TA",
+      disabled: ["programming"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย"],
+    },
     // The Roster and the menus not tied to a course stay whatever is off.
     {
       role: "Admin",
-      disabled: ["syllabus", "materials", "quizzes", "programming"],
+      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"],
       expected: [
         "จัดการผู้ใช้",
         "บันทึกกิจกรรม",

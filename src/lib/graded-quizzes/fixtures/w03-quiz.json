@@ -1,0 +1,186 @@
+{
+  "format": 2,
+  "kind": "quiz",
+  "key": "OOP-W03-quiz",
+  "title": "Quiz สัปดาห์ที่ 3: Constructor, Destructor และ Exception",
+  "description": "ทำคนเดียว 20 นาที ห้ามใช้ AI ห้ามรันโปรแกรม\n\nทุกโปรแกรม compile ด้วย g++ -std=c++17 -Wall -Wextra -Wpedantic -g",
+  "dontKnow": null,
+  "timeLimitMin": 20,
+  "language": {
+    "id": "cpp",
+    "flags": "-std=c++17 -Wall -Wextra -Wpedantic -g"
+  },
+  "shuffle": {
+    "sections": false,
+    "questions": false,
+    "choices": true
+  },
+  "sections": [
+    {
+      "id": "A",
+      "title": "ตอน A: Trace",
+      "questions": [
+        {
+          "id": "A1",
+          "type": "trace",
+          "topic": "lifetime และ exception ใน constructor",
+          "points": 2,
+          "prompt": "เขียนผลลัพธ์ที่แสดงบนจอเมื่อรันโปรแกรมนี้ ทีละบรรทัดตามลำดับ (รวมข้อความจาก constructor และ destructor)",
+          "scoring": {
+            "mode": "lcs",
+            "round": 0.5
+          },
+          "variants": [
+            {
+              "id": "v1",
+              "code": "#include <iostream>\n#include <stdexcept>\n#include <string>\n\nclass T {\npublic:\n    T(const std::string& n, int v) : name(n) {\n        if (v < 0)\n            throw std::invalid_argument(n);\n        std::cout << \"+\" << name << '\\n';\n    }\n    ~T() { std::cout << \"-\" << name << '\\n'; }\nprivate:\n    std::string name;\n};\n\nint main() {\n    T a(\"a\", 1);\n    {\n        T b(\"b\", 2);\n        T c(\"c\", 3);\n    }\n    try {\n        T d(\"d\", 4);\n        T e(\"e\", -1);\n        std::cout << \"after e\\n\";\n    } catch (const std::invalid_argument& ex) {\n        std::cout << \"caught \" << ex.what() << '\\n';\n    }\n    std::cout << \"end\\n\";\n}\n",
+              "expected": "+a\n+b\n+c\n-c\n-b\n+d\n-d\ncaught e\nend\n-a\n"
+            },
+            {
+              "id": "v2",
+              "code": "#include <iostream>\n#include <stdexcept>\n#include <string>\n\nclass T {\npublic:\n    T(const std::string& n, int v) : name(n) {\n        if (v < 0)\n            throw std::invalid_argument(n);\n        std::cout << \"+\" << name << '\\n';\n    }\n    ~T() { std::cout << \"-\" << name << '\\n'; }\nprivate:\n    std::string name;\n};\n\nint main() {\n    T a(\"a\", 1);\n    {\n        T b(\"b\", 2);\n        T c(\"c\", 3);\n    }\n    try {\n        T d(\"d\", -4);\n        T e(\"e\", 5);\n        std::cout << \"after e\\n\";\n    } catch (const std::invalid_argument& ex) {\n        std::cout << \"caught \" << ex.what() << '\\n';\n    }\n    std::cout << \"end\\n\";\n}\n",
+              "expected": "+a\n+b\n+c\n-c\n-b\ncaught d\nend\n-a\n"
+            }
+          ],
+          "feedback": "local object ถูกทำลายย้อนลำดับเมื่อถึง } ของ scope ส่วน object ที่ constructor throw ไม่เคยเกิด จึงไม่พิมพ์ทั้ง + และ - และบรรทัด after e ไม่ทำงาน ก่อนเข้า catch object ที่สร้างเสร็จแล้วใน try ถูกทำลายก่อน (stack unwinding)"
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "title": "ตอน B: initializer list",
+      "questions": [
+        {
+          "id": "B1a",
+          "type": "mcq",
+          "topic": "ลำดับการ initialize",
+          "points": 1,
+          "prompt": "โปรแกรมนี้ตั้งใจให้พิมพ์ 3 30 ผลจริงเป็นอย่างไร เพราะอะไร",
+          "code": "#include <iostream>\nclass Stock {\npublic:\n    Stock(int n) : count(n), total(count * 10) {}\n    void print() const {\n        std::cout << count << \" \" << total << '\\n';\n    }\nprivate:\n    int total;\n    int count;\n};\nint main() {\n    Stock s(3);\n    s.print();\n}\n",
+          "choices": [
+            {
+              "letter": "A",
+              "text": "พิมพ์ 3 30 ตามที่ตั้งใจ เพราะ initializer list ทำงานตามลำดับที่เขียน",
+              "correct": false
+            },
+            {
+              "letter": "B",
+              "text": "count เป็น 3 แต่ total เป็นค่าขยะ เพราะ total ประกาศก่อน count จึงถูกสร้างก่อน ตอนนั้น count ยังไม่มีค่า",
+              "correct": true
+            },
+            {
+              "letter": "C",
+              "text": "total เป็น 30 แต่ count เป็นค่าขยะ เพราะ initializer list ทำงานจากขวาไปซ้าย",
+              "correct": false
+            },
+            {
+              "letter": "D",
+              "text": "compile ไม่ผ่าน เพราะใช้ count ใน initializer ของ total ไม่ได้",
+              "correct": false
+            }
+          ],
+          "verify": {
+            "compile": "ok"
+          },
+          "feedback": "member ถูกสร้างตามลำดับที่ประกาศใน class ไม่ใช่ตามลำดับใน initializer list ค่าของ total จึงเป็นค่าขยะ (ข้อนี้ใช้ trace ไม่ได้ เพราะค่าขยะเปลี่ยนทุกครั้งที่รัน)"
+        },
+        {
+          "id": "B1b",
+          "type": "fill",
+          "topic": "ลำดับการ initialize",
+          "points": 1,
+          "prompt": "จากโปรแกรมข้อ B1a เติมคำในช่องว่าง",
+          "template": "g++ เตือนว่า [[w]] และวิธีแก้ที่ไม่พึ่งลำดับการประกาศคือเขียน initializer ของ total เป็น total([[fix]])",
+          "blanks": [
+            {
+              "id": "w",
+              "kind": "select",
+              "options": [
+                "-Wreorder",
+                "-Wshadow",
+                "-Wconversion",
+                "-Wunused-variable"
+              ],
+              "answer": "-Wreorder",
+              "points": 0.5
+            },
+            {
+              "id": "fix",
+              "kind": "text",
+              "answer": [
+                "n*10",
+                "10*n"
+              ],
+              "ignoreSpaces": true,
+              "points": 0.5
+            }
+          ],
+          "feedback": "-Wreorder เตือนว่าลำดับใน initializer list ต่างจากลำดับที่ประกาศ การคำนวณจากพารามิเตอร์ total(n * 10) ไม่พึ่ง member ตัวอื่น จึงถูกเสมอ"
+        },
+        {
+          "id": "B2",
+          "type": "mcq",
+          "topic": "const member",
+          "points": 1,
+          "prompt": "โปรแกรมนี้ compile ไม่ผ่าน เพราะอะไร",
+          "code": "class Ticket {\npublic:\n    Ticket(int n) {\n        id = n;\n    }\nprivate:\n    const int id;\n};\nint main() {\n    Ticket t(5);\n}\n",
+          "choices": [
+            {
+              "letter": "A",
+              "text": "const member ต้องได้ค่าใน member initializer list เพราะถูกสร้างเสร็จก่อน body ทำงาน การเขียน id = n ใน body คือการกำหนดค่าใหม่ให้ const",
+              "correct": true
+            },
+            {
+              "letter": "B",
+              "text": "constructor ที่รับค่าตัวเดียวต้องมีคำว่า explicit",
+              "correct": false
+            },
+            {
+              "letter": "C",
+              "text": "class ห้ามมี const data member",
+              "correct": false
+            },
+            {
+              "letter": "D",
+              "text": "ต้องเขียน this->id = n แทน id = n",
+              "correct": false
+            }
+          ],
+          "verify": {
+            "compile": "error",
+            "errorContains": "read-only member"
+          },
+          "feedback": "แก้เป็น Ticket(int n) : id(n) {}"
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "title": "ตอน C: อธิบายกลไก",
+      "questions": [
+        {
+          "id": "C3",
+          "type": "short",
+          "topic": "uninitialized member และเครื่องมือ",
+          "points": 1,
+          "prompt": "class Token มี bool verified; ที่ไม่มีค่าเริ่มต้น ทำไม ASan จึงไม่รายงานปัญหา เครื่องมือใดจับได้ และควรแก้อย่างไร",
+          "maxChars": 600,
+          "rubric": [
+            {
+              "id": "r1",
+              "text": "ASan ตรวจว่า address อยู่ในขอบเขต ไม่ได้ติดตามว่าค่าถูกกำหนดแล้วหรือยัง",
+              "points": 0.5
+            },
+            {
+              "id": "r2",
+              "text": "ระบุ -Wall (is used uninitialized) หรือ Valgrind และแก้เป็น bool verified = false;",
+              "points": 0.5
+            }
+          ],
+          "sample": "การอ่าน t.verified อยู่ในขอบเขตของ object จึงไม่ผิดในมุมของ ASan ที่จับได้คือคำเตือน -Wall และ Valgrind (Conditional jump ... uninitialised value) แก้โดยให้ค่าเริ่มต้นที่ปลอดภัย bool verified = false;",
+          "feedback": "ค่าเริ่มต้นที่ปลอดภัยคือค่าที่ทำให้ระบบปฏิเสธเมื่อลืมตั้งค่า (fail-safe default)"
+        }
+      ]
+    }
+  ]
+}

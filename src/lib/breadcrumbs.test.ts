@@ -34,6 +34,14 @@ describe("deriveBreadcrumbs", () => {
     ])
   })
 
+  it("labels the Graded Quizzes section แบบทดสอบย่อย (#135)", () => {
+    expect(deriveBreadcrumbs("/graded-quizzes/new")).toEqual([
+      { label: "หน้าหลัก", href: "/dashboard" },
+      { label: "แบบทดสอบย่อย", href: "/graded-quizzes" },
+      { label: "new", href: "/graded-quizzes/new" },
+    ])
+  })
+
   it("labels a Teaching Material page by its Kind (#109)", () => {
     expect(deriveBreadcrumbs("/materials/3/lab")).toEqual([
       { label: "หน้าหลัก", href: "/dashboard" },

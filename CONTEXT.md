@@ -53,8 +53,10 @@ Mode** and AI generation are Python-only.
 
 ### Course Feature (ความสามารถของรายวิชา)
 A part of a **Course** offering that can be switched on or off as a whole: **Syllabus**,
-**Teaching Materials**, **Quizzes**, or **Programming Assignments** (Problems together
-with their review, Gradebook, Assignments and Scorebook). The **Roster** is not a Course
+**Teaching Materials**, **Quizzes**, **Graded Quizzes**, or **Programming Assignments**
+(Problems together with their review and Assignments). The **Gradebook** and **Scorebook**
+exist while Programming Assignments or Graded Quizzes is on, each showing only the
+sections of the Features that are on. The **Roster** is not a Course
 Feature — every offering has one. A Feature switched off is absent for **everyone**, staff
 included; its content is kept and returns unchanged when the Feature is switched back on.
 **Teaching Materials** requires **Syllabus** (Materials are arranged by its Teaching Plan) —
@@ -161,15 +163,18 @@ defines the course content: the **Course Language**, which **Course Features** a
 (the content of a switched-off Feature is copied too), **Course staff** (plus the acting
 user), every **Week** (`week_no` + `topic`), every **Problem** (all fields including the
 **Reference Solution**), every **Test Case**, and every **Quiz** (questions, answer key,
-Don't Know setting, Week by `week_no`), and the **Syllabus** (general information,
+Don't Know setting, Week by `week_no`), every **Graded Quiz** (its latest **Version**
+only, verified as it was, Week by `week_no`) with the **Graded Quiz Category Score**
+settings, and the **Syllabus** (general information,
 Teaching Plan and Assessment Components — the new term's starting point; a course
 without one gets none), and every **Teaching Material** (same week number and Material
 Kind, Unplanned ones included) with its **Attachments** (same names, sharing the stored
 files — after the copy each term's Attachment is its own). Term-specific state is deliberately reset: **Due Date** / **Close
 Date** are cleared, every Week starts as an unreleased (hidden) **Released Week**, and no
-**Round Window** is copied (a copied Quiz is unlocked), and every Teaching Material starts
+**Round Window**, **Sitting Window** or **Make-up Sitting** is copied (a copied Quiz or
+Graded Quiz is unlocked and unreleased), and every Teaching Material starts
 unpublished.
-**Enrollments**, **Submissions** and **Quiz Attempts** are never copied — a new term has a new roster and a
+**Enrollments**, **Submissions**, **Quiz Attempts** and **Graded Attempts** are never copied — a new term has a new roster and a
 clean gradebook. The copy is atomic (all-or-nothing).
 
 ### Roster (รายชื่อนักศึกษา)
@@ -374,3 +379,90 @@ Pre-vs-Post comparison are released only once the **Post** **Round Window** of t
 Student's Group has closed (whether or not they took it), because both rounds ask the same
 questions and an early key would leak into a still-open Post — and never while that Group's
 Pre is open (e.g. reopened for a make-up sitting).
+
+### Graded Quiz (แบบทดสอบย่อย)
+A timed, scored test a Student sits **once**, in class, about one topic — distinct from a
+**Quiz** (Pre/Post, ungraded, two rounds). Its questions may be multiple-choice, write the
+program's output, fill-in-the-blank, or short written answers. Its score counts toward the
+Course's grade. Like a **Quiz**, its **Week** is only a label (it ignores **Released
+Week**); a Student sees it once their **Sitting Window** or **Make-up Sitting** has
+opened, and keeps seeing it afterwards (for its status and, after **Result Release**, its
+results). Questions that show a program to run or check (**Trace Questions**, or a
+multiple-choice claim to verify) are available only in C++ Courses for now.
+_Avoid_: "Quiz" for this — **Quiz** means the Pre/Post-test; "Pre-test"/"Post-test" kinds
+of a Graded Quiz — those are rounds of a **Quiz**.
+
+### Sitting Window (ช่วงสอบ)
+When a **Graded Quiz** can be started, set **per Group** like a **Round Window**: an open
+and a close instant; Students with no Group share one "ไม่ระบุกลุ่ม" window. Opening a
+Group's window draws a fresh **Access Code** for it. Inside the window each Student has
+their own time limit, counted from when they start: their **deadline** is the earlier of
+start + time limit and the window's close.
+
+### Access Code (รหัสเข้าห้อง)
+A short code shown on the classroom screen when a Group's **Sitting Window** opens; a
+Student must type it to start, so only those in the room can begin. Five wrong codes
+lock that Student out of that window until staff unlock them (each wrong code is an
+**Attempt Event**), so the code can't be guessed from outside.
+
+### Make-up Sitting (สอบย้อนหลัง)
+A per-Student window granted by staff for a **Graded Quiz**, replacing that Student's
+Group window — for absence or a broken machine. Unlike a **Quiz**, a Graded Quiz counts
+toward the grade, so a Student is not moved to another Group to sit it late.
+
+### Graded Attempt (การทำแบบทดสอบย่อย)
+One Student's sitting of a **Graded Quiz**: started inside their **Sitting Window** (or
+**Make-up Sitting**) with the **Access Code**, answers saved as they go, submitted by the
+Student or automatically at their **deadline**. A Student has at most one **counted**
+attempt per Graded Quiz. Staff may **extend** an attempt (move its deadline — same
+attempt, same answers, e.g. a machine died mid-sitting) or **void** it (kept for the
+record but not counted, e.g. taken ill); only a Student with no counted attempt may be
+given a Make-up Sitting.
+
+### Result Release (การประกาศผล)
+The one moment staff choose to show every Student their **Graded Quiz** results — score
+per question, their answers, the correct answers and explanations. Before it a Student
+sees only that their attempt is submitted, **not** their score (an auto-graded score hints
+at the key while other Groups or Make-up Sittings have yet to sit). Releasing while a
+window is open or scheduled, or while written answers are ungraded, is warned about but
+allowed. It can be withdrawn, though what was seen cannot.
+
+### Trace Question (เขียนผลลัพธ์ของโปรแกรม)
+A **Graded Quiz** question showing a complete program; the Student types, line by line,
+what it prints. Scored by comparing lines with the verified expected output — never by
+running the Student's text. Partial credit follows how much of the expected output appears
+in order, with a per-question **floor** below which nothing is earned, so one
+misunderstanding (which usually spoils one or two lines) costs a real share of the points.
+
+### Graded Quiz Version (รุ่นของแบบทดสอบย่อย)
+A Graded Quiz's questions as imported at one time. Before anyone has sat it, re-importing
+replaces it freely. Once an attempt exists, a re-import is accepted only if the **shape**
+is unchanged (same questions, types, choices, programs, blanks) — it may change only what
+**grading** uses (correct choice, accepted answers, expected output, points, scoring,
+explanations, rubric). Each such change is a new Version and re-grades every
+auto-graded answer; earlier scores stay in history and staff's per-Student overrides stand.
+A Version must pass **verification** (every program it shows runs as claimed, with a
+stable result) before Students can sit it.
+
+### Graded Quiz Category Score (คะแนนหมวดแบบทดสอบย่อย)
+One number per Student summarising every **released** Graded Quiz of the Course, shown in
+its own section of the **Gradebook** and **Scorebook** beside each Quiz's raw score. Each
+Quiz is taken as a percentage (no counted attempt = 0%); the Course's lowest **N**
+percentages are dropped; the rest are summed as raw points over their full marks and
+scaled to the Course's chosen total (e.g. 10). A Graded Quiz not yet released counts for
+nothing — it is neither shown to Students nor included. Set per Course, independent of
+the Syllabus's **Assessment Components**.
+
+### Variant (ชุดข้อสอบ)
+One of several versions of a **Graded Quiz** question (e.g. the same program with two
+lines changed, so its output differs). Each Student gets one Variant per question, drawn
+at random when their attempt starts and fixed for that attempt. A **Make-up Sitting**
+draws the Variant fewest counted attempts have used, since a late sitter can learn the
+others from classmates. Choice and question order are likewise drawn once per attempt;
+reports name choices by their text, never by the shuffled letter.
+
+### Attempt Event (เหตุการณ์ระหว่างสอบ)
+Something noted during a **Graded Attempt** for staff to weigh — a blocked paste into a
+written answer, or the Student leaving the page (switching tab or window). Shown to staff
+and exported; it never changes a score by itself. These deter rather than prevent; the
+room, the **Access Code** and **Variants** are the real safeguards.

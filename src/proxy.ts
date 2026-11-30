@@ -44,6 +44,7 @@ export const config = {
     "/courses/:path*",
     "/students/:path*",
     "/quizzes/:path*",
+    "/graded-quizzes/:path*",
     "/syllabus/:path*",
     "/materials/:path*",
     "/problems/:path*",

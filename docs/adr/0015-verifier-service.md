@@ -1,0 +1,51 @@
+# 15. A separate Verifier service checks Graded Quiz programs at import
+
+Date: 2026-11-30
+
+## Status
+
+Accepted
+
+## Context
+
+A Trace Question is scored by comparing text against an expected output, so the expected
+output must be correct and **stable**. Undefined behaviour (for example reading an
+uninitialised member, as in `qb1.cpp` of W3) can print different values from run to run,
+or a different value at `-O2`. It can also pass a single run. The Piston engine that
+grades Problems runs gcc 10.2. Students use g++ 13.3. Piston takes no compiler flags,
+so it can't build with `-O2`, `-fsanitize` or `-Wall`, and it has no Valgrind.
+
+## Decision
+
+Add a **`verifier`** service to Docker Compose. It is built from the course image
+(`oop-cpp`: g++ 13.3 and Valgrind 3.22) and exposes a small HTTP endpoint. The app calls
+it **only when a Graded Quiz is imported**. It never runs Student text. For each program
+it runs:
+
+1. Compile with the file's flags.
+2. Run twice and compare the outputs.
+3. Rebuild at `-O2` and run.
+4. Rebuild with ASan and UBSan and run.
+5. Run under Valgrind.
+6. Compare the result with the expected output.
+
+Each run has no network, a time limit, a memory limit and an output limit. A Version that
+fails verification cannot open a Sitting Window. The report records the compiler version
+and the image digest.
+
+Only **C++** is supported for now. In other Courses, Trace Questions and multiple-choice
+`verify` claims are refused at import.
+
+## Considered Options
+
+- **Piston, steps 1, 2 and 6 only.** Rejected. It uses the wrong compiler version and
+  has no sanitizer or Valgrind, so undefined behaviour like `qb1` may pass.
+- **No Verifier; the instructor vouches for the key.** Rejected as the end state. It is
+  accepted only while slices 1–3 ship before the Verifier.
+
+## Consequences
+
+- Compose has a sixth service, and its image must be kept in step with the course
+  container.
+- Adding C or Python later means adding that toolchain to the image. Python needs only
+  steps 1, 2 and 6.

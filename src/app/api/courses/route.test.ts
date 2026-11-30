@@ -165,13 +165,13 @@ describe("POST /api/courses — Course Features", () => {
 
   it("a new course has every Feature on when none are sent", async () => {
     const res = await POST(postReq(newCourse, sessionFor("ins@kmitl.ac.th")))
-    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: true, programming: true })
+    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true })
   })
 
   it("stores the Features sent", async () => {
     const res = await POST(postReq({ ...newCourse, features: { quizzes: false } }, sessionFor("ins@kmitl.ac.th")))
     expect(res.status).toBe(201)
-    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: true })
+    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: true, "graded-quiz": true })
   })
 
   it("rejects Teaching Materials without Syllabus, and a wrong-typed value, with 400", async () => {

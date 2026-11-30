@@ -1,0 +1,142 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { FaFileImport, FaTrash } from "react-icons/fa"
+import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
+import { useToast } from "@/components/shell/ToastProvider"
+import { GradedQuizImportForm, type WeekOption } from "./GradedQuizImportForm"
+import { GradedQuizPreview } from "./GradedQuizPreview"
+import { VerifyStatusBadge } from "./VerifyStatusBadge"
+import type { GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
+
+/** Staff page body: the current Version's summary, Week label, re-import, delete and the preview. */
+export function GradedQuizDetail({
+  gradedQuiz: q,
+  courseSlug,
+  coursePath,
+  weeks,
+  canManage,
+}: {
+  gradedQuiz: GradedQuiz
+  courseSlug: string
+  coursePath: string
+  weeks: WeekOption[]
+  canManage: boolean
+}) {
+  const router = useRouter()
+  const { notify } = useToast()
+  const [reimporting, setReimporting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const url = `/api/courses/${courseSlug}/graded-quizzes/${q.id}`
+  const questionCount = q.content.sections.reduce((n, s) => n + s.questions.length, 0)
+
+  async function setWeek(weekId: number | null) {
+    setBusy(true)
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ weekId }),
+    })
+    setBusy(false)
+    if (res.ok) router.refresh()
+    else notify("error", "บันทึกสัปดาห์ไม่สำเร็จ")
+  }
+
+  async function handleDelete() {
+    setBusy(true)
+    const res = await fetch(url, { method: "DELETE" })
+    setBusy(false)
+    setConfirmDelete(false)
+    if (!res.ok) return notify("error", "ลบแบบทดสอบย่อยไม่สำเร็จ")
+    notify("success", `ลบแบบทดสอบย่อย "${q.title}" เรียบร้อยแล้ว`)
+    router.push(`${coursePath}/graded-quizzes`)
+    router.refresh()
+  }
+
+  return (
+    <div className="flex flex-col gap-4 font-thai">
+      <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1 text-sm text-slate-600">
+            <p>
+              {questionCount} ข้อ · {q.maxScore} คะแนน · {q.timeLimitMin} นาทีต่อคน
+            </p>
+            <p className="flex items-center gap-2">
+              Version {q.versionNo} <VerifyStatusBadge status={q.verifyStatus} />
+              <span className="font-mono text-xs text-slate-400">{q.content.key}</span>
+            </p>
+          </div>
+          {canManage && (
+            <div className="flex gap-2">
+              <button
+                onClick={() => setReimporting((v) => !v)}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50"
+              >
+                <FaFileImport className="h-3.5 w-3.5" />
+                นำเข้าไฟล์ใหม่
+              </button>
+              <button
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
+              >
+                <FaTrash className="h-3.5 w-3.5" />
+                ลบ
+              </button>
+            </div>
+          )}
+        </div>
+        {q.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-500">{q.description}</p>}
+        <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">
+          สัปดาห์
+          {canManage ? (
+            <select
+              value={q.weekId ?? ""}
+              disabled={busy}
+              onChange={(e) => setWeek(e.target.value ? Number(e.target.value) : null)}
+              className="rounded-lg border border-gray-300 px-2 py-1"
+            >
+              <option value="">ไม่ระบุ</option>
+              {weeks.map((w) => (
+                <option key={w.id} value={w.id}>
+                  สัปดาห์ที่ {w.weekNo}
+                  {w.topic ? ` · ${w.topic}` : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>{q.weekNo ? `สัปดาห์ที่ ${q.weekNo}` : "ไม่ระบุ"}</span>
+          )}
+        </label>
+      </div>
+
+      {reimporting && (
+        <GradedQuizImportForm
+          courseSlug={courseSlug}
+          coursePath={coursePath}
+          weeks={weeks}
+          mode="reimport"
+          gradedQuizId={q.id}
+          onSaved={() => {
+            setReimporting(false)
+            router.refresh()
+          }}
+        />
+      )}
+
+      {!reimporting && <GradedQuizPreview quiz={q.content} />}
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title="ลบแบบทดสอบย่อย"
+          message={`ต้องการลบแบบทดสอบย่อย "${q.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+          confirmLabel="ลบแบบทดสอบย่อย"
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmDelete(false)}
+          busy={busy}
+        />
+      )}
+    </div>
+  )
+}

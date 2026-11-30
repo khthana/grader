@@ -20,6 +20,9 @@ export interface LanguageConfig {
   unitTests: boolean
   // Whether "สร้างด้วย AI" is offered — the prompts ask for Python code.
   aiGeneration: boolean
+  // Whether the Graded Quiz Verifier can compile and run it (ADR 0015) — the
+  // only languages a trace question or an mcq `verify` may use.
+  quizVerifier: boolean
 }
 
 // A language code a course may declare (a key of the registry below).
@@ -35,6 +38,7 @@ export const LANGUAGE_CONFIG: Record<Language, LanguageConfig> = {
     starterHint: "def add(a, b):",
     unitTests: true,
     aiGeneration: true,
+    quizVerifier: false,
   },
   c: {
     piston: "c",
@@ -45,6 +49,7 @@ export const LANGUAGE_CONFIG: Record<Language, LanguageConfig> = {
     starterHint: "#include <stdio.h>",
     unitTests: false,
     aiGeneration: false,
+    quizVerifier: false,
   },
   cpp: {
     piston: "c++",
@@ -55,6 +60,7 @@ export const LANGUAGE_CONFIG: Record<Language, LanguageConfig> = {
     starterHint: "#include <iostream>",
     unitTests: false,
     aiGeneration: false,
+    quizVerifier: true,
   },
 }
 
@@ -96,4 +102,10 @@ export function supportsUnitTests(language: string): boolean {
 // Whether AI test-case generation may be offered for this language.
 export function supportsAiGeneration(language: string): boolean {
   return isSupportedLanguage(language) && LANGUAGE_CONFIG[language].aiGeneration
+}
+
+// Whether a Graded Quiz in this language may have programs to verify (trace,
+// mcq `verify`) — C++ only (ADR 0015).
+export function supportsQuizVerifier(language: string): boolean {
+  return isSupportedLanguage(language) && LANGUAGE_CONFIG[language].quizVerifier
 }

@@ -13,6 +13,7 @@ import {
   FaListOl,
   FaFileAlt,
   FaFolderOpen,
+  FaStopwatch,
 } from "react-icons/fa"
 
 // Maps the string `icon` keys from the role-resolution menu config to components,
@@ -28,6 +29,7 @@ const ICONS: Record<string, IconType> = {
   courses: FaLayerGroup,
   scorebook: FaChartBar,
   quizzes: FaListOl,
+  "graded-quizzes": FaStopwatch,
   syllabus: FaFileAlt,
   materials: FaFolderOpen,
 }

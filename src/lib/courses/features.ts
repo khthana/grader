@@ -5,7 +5,7 @@
 
 import { getLandingRoute, getSidebarMenu, type MenuItem, type Role } from "@/lib/roles"
 
-export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming"] as const
+export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming", "graded-quiz"] as const
 export type CourseFeature = (typeof COURSE_FEATURES)[number]
 export type CourseFeatures = Record<CourseFeature, boolean>
 
@@ -14,6 +14,7 @@ export const COURSE_FEATURE_LABELS: Record<CourseFeature, string> = {
   materials: "เอกสารการสอน",
   quizzes: "แบบทดสอบ",
   programming: "โจทย์เขียนโปรแกรม",
+  "graded-quiz": "แบบทดสอบย่อย",
 }
 
 export const ALL_FEATURES_ON: CourseFeatures = {
@@ -21,6 +22,7 @@ export const ALL_FEATURES_ON: CourseFeatures = {
   materials: true,
   quizzes: true,
   programming: true,
+  "graded-quiz": true,
 }
 
 export function isCourseFeature(value: unknown): value is CourseFeature {
@@ -116,6 +118,7 @@ const SECTION_FEATURE = {
   syllabus: "syllabus",
   materials: "materials",
   quizzes: "quizzes",
+  "graded-quizzes": "graded-quiz",
   problems: "programming",
   review: "programming",
   gradebook: "programming",

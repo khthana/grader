@@ -29,6 +29,7 @@ describe("getSidebarMenu", () => {
       "/materials",
       "/students",
       "/quizzes",
+      "/graded-quizzes",
       "/problems",
       "/review",
       "/gradebook",
@@ -42,6 +43,7 @@ describe("getSidebarMenu", () => {
       "/materials",
       "/students",
       "/quizzes",
+      "/graded-quizzes",
       "/problems",
       "/review",
       "/gradebook",
@@ -49,7 +51,15 @@ describe("getSidebarMenu", () => {
   })
 
   it("gives TA the teaching menu without course management or review (#70/#78)", () => {
-    expect(hrefs("TA")).toEqual(["/syllabus", "/materials", "/students", "/quizzes", "/problems", "/gradebook"])
+    expect(hrefs("TA")).toEqual([
+      "/syllabus",
+      "/materials",
+      "/students",
+      "/quizzes",
+      "/graded-quizzes",
+      "/problems",
+      "/gradebook",
+    ])
   })
 
   it("gives Student their assignments, quizzes and their own scorebook", () => {

@@ -15,6 +15,12 @@ const MENU = {
   materials: { label: "เอกสารการสอน", href: "/materials", icon: "materials", courseScoped: true },
   students: { label: "รายชื่อนักศึกษา", href: "/students", icon: "students", courseScoped: true },
   quizzes: { label: "แบบทดสอบ", href: "/quizzes", icon: "quizzes", courseScoped: true },
+  gradedQuizzes: {
+    label: "แบบทดสอบย่อย",
+    href: "/graded-quizzes",
+    icon: "graded-quizzes",
+    courseScoped: true,
+  },
   problems: { label: "โจทย์ปัญหา", href: "/problems", icon: "problems", courseScoped: true },
   review: { label: "ตรวจงาน", href: "/review", icon: "review", courseScoped: true },
   gradebook: { label: "สมุดคะแนน", href: "/gradebook", icon: "gradebook", courseScoped: true },
@@ -27,6 +33,8 @@ const TEACHING_MENU: MenuItem[] = [
   MENU.materials,
   MENU.students,
   MENU.quizzes,
+  // Graded Quizzes (#135) — staff only until Students can sit one (#136).
+  MENU.gradedQuizzes,
   MENU.problems,
   MENU.review,
   MENU.gradebook,

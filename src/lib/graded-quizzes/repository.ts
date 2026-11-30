@@ -1,0 +1,199 @@
+// Graded Quizzes (ADR 0014, #135): a Graded Quiz and its Versions. Every
+// import writes a new Version; the Graded Quiz's title, description and time
+// limit follow the latest one. Course-scoped reads only — an id from another
+// course reads as null.
+
+import type { Queryable } from "@/lib/db"
+import type { CourseKey } from "@/lib/courses/types"
+import type { GradedQuizContent } from "./import"
+
+export type VerifyStatus = "pending" | "passed" | "failed" | "not-needed"
+
+export interface GradedQuizRecord {
+  id: number
+  weekId: number | null
+  weekNo: number | null
+  /** The file's `key` — one per course, kept by every re-import. */
+  key: string
+  title: string
+  description: string
+  timeLimitMin: number
+  /** The current (latest) Version. */
+  versionNo: number
+  maxScore: number
+  verifyStatus: VerifyStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GradedQuizDetail extends GradedQuizRecord {
+  /** The current Version's parsed file — answers included: staff only. */
+  content: GradedQuizContent
+}
+
+interface QuizRow {
+  id: number
+  week_id: number | null
+  week_no: number | null
+  quiz_key: string
+  title: string
+  description: string
+  time_limit_min: number
+  created_at: Date | string
+  updated_at: Date | string
+}
+
+interface VersionRow {
+  graded_quiz_id: number
+  version_no: number
+  max_score: number | string
+  verify_status: VerifyStatus
+}
+
+const QUIZ_SELECT = `
+  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.title, g.description, g.time_limit_min, g.created_at, g.updated_at
+  FROM graded_quizzes g
+  LEFT JOIN weeks w ON w.id = g.week_id`
+
+const COURSE_WHERE = `g.course_code = $1 AND g.course_year = $2::int AND g.course_semester = $3::int`
+
+const iso = (v: Date | string) => new Date(v).toISOString()
+
+function toRecord(row: QuizRow, version: VersionRow): GradedQuizRecord {
+  return {
+    id: row.id,
+    weekId: row.week_id,
+    weekNo: row.week_no,
+    key: row.quiz_key,
+    title: row.title,
+    description: row.description,
+    timeLimitMin: row.time_limit_min,
+    versionNo: version.version_no,
+    maxScore: Number(version.max_score),
+    verifyStatus: version.verify_status,
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+  }
+}
+
+/** The latest Version of each Graded Quiz among `ids` (picked in JS — pg-mem has no DISTINCT ON). */
+async function latestVersions(db: Queryable, ids: number[]): Promise<Map<number, VersionRow>> {
+  const latest = new Map<number, VersionRow>()
+  if (ids.length === 0) return latest
+  const { rows } = await db.query<VersionRow>(
+    `SELECT graded_quiz_id, version_no, max_score, verify_status
+     FROM graded_quiz_versions WHERE graded_quiz_id = ANY($1::int[])`,
+    [ids]
+  )
+  for (const row of rows) {
+    const seen = latest.get(row.graded_quiz_id)
+    if (!seen || row.version_no > seen.version_no) latest.set(row.graded_quiz_id, row)
+  }
+  return latest
+}
+
+export async function listGradedQuizzes(db: Queryable, key: CourseKey): Promise<GradedQuizRecord[]> {
+  const { rows } = await db.query<QuizRow>(`${QUIZ_SELECT} WHERE ${COURSE_WHERE} ORDER BY g.id`, [
+    key.code,
+    key.year,
+    key.semester,
+  ])
+  const versions = await latestVersions(
+    db,
+    rows.map((r) => r.id)
+  )
+  return rows.flatMap((r) => {
+    const v = versions.get(r.id)
+    return v ? [toRecord(r, v)] : []
+  })
+}
+
+/** Course-scoped read: null unless the Graded Quiz belongs to `key`. */
+export async function getGradedQuizForCourse(
+  db: Queryable,
+  key: CourseKey,
+  id: number
+): Promise<GradedQuizDetail | null> {
+  const { rows } = await db.query<QuizRow>(`${QUIZ_SELECT} WHERE ${COURSE_WHERE} AND g.id = $4::int`, [
+    key.code,
+    key.year,
+    key.semester,
+    id,
+  ])
+  if (rows.length === 0) return null
+  const { rows: versions } = await db.query<VersionRow & { content: GradedQuizContent | string }>(
+    `SELECT graded_quiz_id, version_no, max_score, verify_status, content
+     FROM graded_quiz_versions WHERE graded_quiz_id = $1::int
+     ORDER BY version_no DESC LIMIT 1`,
+    [id]
+  )
+  if (versions.length === 0) return null
+  const v = versions[0]
+  const content = typeof v.content === "string" ? (JSON.parse(v.content) as GradedQuizContent) : v.content
+  return { ...toRecord(rows[0], v), content }
+}
+
+export interface GradedQuizWrite {
+  weekId: number | null
+  content: GradedQuizContent
+  createdBy: number
+}
+
+const initialVerifyStatus = (content: GradedQuizContent): VerifyStatus =>
+  content.needsVerify ? "pending" : "not-needed"
+
+async function insertVersion(db: Queryable, quizId: number, versionNo: number, data: GradedQuizWrite) {
+  await db.query(
+    `INSERT INTO graded_quiz_versions (graded_quiz_id, version_no, content, max_score, verify_status, created_by)
+     VALUES ($1::int, $2::int, $3::jsonb, $4, $5, $6::int)`,
+    [quizId, versionNo, JSON.stringify(data.content), data.content.maxScore, initialVerifyStatus(data.content), data.createdBy]
+  )
+}
+
+/** A new Graded Quiz with Version 1. Run inside a transaction. */
+export async function createGradedQuiz(db: Queryable, key: CourseKey, data: GradedQuizWrite): Promise<number> {
+  const { content } = data
+  const { rows } = await db.query<{ id: number }>(
+    `INSERT INTO graded_quizzes
+       (course_code, course_year, course_semester, week_id, quiz_key, title, description, time_limit_min)
+     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7, $8::int)
+     RETURNING id`,
+    [key.code, key.year, key.semester, data.weekId, content.key, content.title, content.description, content.timeLimitMin]
+  )
+  await insertVersion(db, rows[0].id, 1, data)
+  return rows[0].id
+}
+
+/** Re-import: the next Version, and the Graded Quiz follows its file. Run inside a transaction. */
+export async function addGradedQuizVersion(db: Queryable, id: number, data: GradedQuizWrite): Promise<number> {
+  const { content } = data
+  const { rows } = await db.query<{ n: number | null }>(
+    `SELECT MAX(version_no) AS n FROM graded_quiz_versions WHERE graded_quiz_id = $1::int`,
+    [id]
+  )
+  const versionNo = Number(rows[0]?.n ?? 0) + 1
+  await db.query(
+    `UPDATE graded_quizzes
+     SET week_id = $2::int, title = $3, description = $4, time_limit_min = $5::int, updated_at = now()
+     WHERE id = $1::int`,
+    [id, data.weekId, content.title, content.description, content.timeLimitMin]
+  )
+  await insertVersion(db, id, versionNo, data)
+  return versionNo
+}
+
+export async function isGradedQuizKeyTaken(db: Queryable, key: CourseKey, quizKey: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM graded_quizzes g WHERE ${COURSE_WHERE} AND g.quiz_key = $4`,
+    [key.code, key.year, key.semester, quizKey]
+  )
+  return rows.length > 0
+}
+
+export async function setGradedQuizWeek(db: Queryable, id: number, weekId: number | null): Promise<void> {
+  await db.query(`UPDATE graded_quizzes SET week_id = $2::int, updated_at = now() WHERE id = $1::int`, [id, weekId])
+}
+
+export async function deleteGradedQuiz(db: Queryable, id: number): Promise<void> {
+  await db.query(`DELETE FROM graded_quizzes WHERE id = $1::int`, [id])
+}
