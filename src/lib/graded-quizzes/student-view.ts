@@ -6,6 +6,7 @@
 import type { GradedAnswers } from "./answers"
 import type { GradedQuestion, GradedQuizContent } from "./import"
 import type { CodeTries } from "./lockout"
+import { inDrawnOrder, type AttemptDraw } from "./randomize"
 import { questionCount, timePerPerson, type GradedQuizRecord } from "./repository"
 import {
   attemptStatus,
@@ -28,9 +29,6 @@ export const ANSWER_KEY_FIELDS = [
   "verify",
   "scoring",
 ] as const
-
-/** questionId → the trace Variant id this attempt was given. */
-export type VariantMap = Record<string, string>
 
 interface StudentQuestionBase {
   id: string
@@ -58,26 +56,22 @@ export interface StudentSection {
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-/** Every trace on its first Variant — the order a file lists them (randomised from #138). */
-export function firstVariantMap(content: GradedQuizContent): VariantMap {
-  const map: VariantMap = {}
-  for (const s of content.sections) {
-    for (const q of s.questions) if (q.type === "trace" && q.variants.length > 0) map[q.id] = q.variants[0].id
-  }
-  return map
-}
-
-function questionForStudent(q: GradedQuestion, variants: VariantMap): StudentQuestion | null {
+function questionForStudent(q: GradedQuestion, draw: AttemptDraw): StudentQuestion | null {
   const base = { id: q.id, points: q.points, prompt: q.prompt, topic: q.topic, code: q.code }
   switch (q.type) {
     case "mcq":
       return {
         ...base,
         type: "mcq",
-        choices: q.choices.map((c, i) => ({ id: c.id, letter: LETTERS[i] ?? String(i + 1), text: c.text })),
+        // Lettered as shown — a shuffled attempt's "A" is its first choice on screen.
+        choices: inDrawnOrder(q.choices, draw.choiceOrder[q.id]).map((c, i) => ({
+          id: c.id,
+          letter: LETTERS[i] ?? String(i + 1),
+          text: c.text,
+        })),
       }
     case "trace": {
-      const variant = q.variants.find((v) => v.id === variants[q.id])
+      const variant = q.variants.find((v) => v.id === draw.variantMap[q.id])
       if (!variant) return null
       return { ...base, type: "trace", code: variant.code, stdin: variant.stdin }
     }
@@ -95,19 +89,21 @@ function questionForStudent(q: GradedQuestion, variants: VariantMap): StudentQue
   }
 }
 
-/** The questions as a Student taking the attempt sees them: sections in file order. */
-export function sectionsForStudent(content: GradedQuizContent, variants: VariantMap): StudentSection[] {
+/**
+ * The questions as a Student taking the attempt sees them: sections in file
+ * order, questions and choices in the order the attempt drew (#138).
+ */
+export function sectionsForStudent(content: GradedQuizContent, draw: AttemptDraw): StudentSection[] {
   return content.sections.map((s) => ({
     id: s.id,
     title: s.title,
-    questions: s.questions.flatMap((q) => questionForStudent(q, variants) ?? []),
+    questions: inDrawnOrder(s.questions, draw.questionOrder[s.id]).flatMap((q) => questionForStudent(q, draw) ?? []),
   }))
 }
 
 /** What `attemptForStudent` needs of a Graded Attempt. */
-export interface StudentAttemptSource extends AttemptTimes {
+export interface StudentAttemptSource extends AttemptTimes, AttemptDraw {
   startedAt: Date
-  variantMap: VariantMap
   answers: GradedAnswers
 }
 
@@ -143,7 +139,7 @@ export function attemptForStudent(
     submitted,
     submitReason: reason,
     submittedAt: submittedAt?.toISOString() ?? null,
-    sections: submitted ? [] : sectionsForStudent(content, attempt.variantMap),
+    sections: submitted ? [] : sectionsForStudent(content, attempt),
     responses: submitted ? {} : attempt.answers,
   }
 }

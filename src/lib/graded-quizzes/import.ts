@@ -152,6 +152,7 @@ export function parseGradedQuizImport(
   if (Array.isArray(input.background) && input.background.length > 0) {
     notices.push(`ข้ามส่วน background (แบบสำรวจไม่คิดคะแนน) ${input.background.length} ข้อ`)
   }
+  if (shuffle.sections) notices.push("ไม่สุ่มลำดับตอน (shuffle.sections) — ตอนเรียงตามไฟล์เสมอ")
 
   const questions = sections.flatMap((s) => s.questions)
   const needsVerify = questions.some((q) => q.type === "trace" || (q.type === "mcq" && q.verify !== null))

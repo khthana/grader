@@ -9,15 +9,15 @@ import type { CourseKey } from "@/lib/courses/types"
 import { groupKeyOf } from "@/lib/quizzes/windows"
 import type { GradedAnswers } from "./answers"
 import { isTimedOutForGood, type AttemptTimes, type SubmitReason } from "./sitting"
-import type { VariantMap } from "./student-view"
+import type { AttemptDraw, VariantMap } from "./randomize"
 
-export interface GradedAttempt extends AttemptTimes {
+/** A Student's sitting — `AttemptDraw` is what it was given at its start (#138). */
+export interface GradedAttempt extends AttemptTimes, AttemptDraw {
   id: number
   gradedQuizId: number
   userId: number
   versionId: number
   startedAt: Date
-  variantMap: VariantMap
   answers: GradedAnswers
   source: "window" | "makeup"
 }
@@ -32,6 +32,8 @@ interface AttemptRow {
   submitted_at: Date | string | null
   submit_reason: SubmitReason | null
   variant_map: VariantMap | string
+  choice_order: AttemptDraw["choiceOrder"] | string
+  question_order: AttemptDraw["questionOrder"] | string
   answers: GradedAnswers | string
   source: "window" | "makeup"
 }
@@ -46,12 +48,14 @@ const toAttempt = (r: AttemptRow): GradedAttempt => ({
   submittedAt: r.submitted_at === null ? null : new Date(r.submitted_at),
   submitReason: r.submit_reason,
   variantMap: jsonColumn(r.variant_map),
+  choiceOrder: jsonColumn(r.choice_order),
+  questionOrder: jsonColumn(r.question_order),
   answers: jsonColumn(r.answers),
   source: r.source,
 })
 
 const COLS = `id, graded_quiz_id, user_id, version_id, started_at, deadline_at, submitted_at, submit_reason,
-  variant_map, answers, source`
+  variant_map, choice_order, question_order, answers, source`
 
 /** The Student's counted (not voided) attempt, or null. */
 export async function getCountedAttempt(db: Queryable, gradedQuizId: number, userId: number) {
@@ -91,7 +95,8 @@ export interface AttemptStart {
   versionId: number
   startedAt: Date
   deadlineAt: Date
-  variantMap: VariantMap
+  /** Drawn once here and never again — a Student starting twice keeps the first draw. */
+  draw: AttemptDraw
 }
 
 /**
@@ -102,10 +107,20 @@ export async function startAttempt(db: Queryable, data: AttemptStart): Promise<{
   const existing = await getCountedAttempt(db, data.gradedQuizId, data.userId)
   if (existing) return { attempt: existing, started: false }
   const { rows } = await db.query<AttemptRow>(
-    `INSERT INTO graded_attempts (graded_quiz_id, user_id, version_id, started_at, deadline_at, variant_map)
-     VALUES ($1::int, $2::int, $3::int, $4, $5, $6::jsonb)
+    `INSERT INTO graded_attempts
+       (graded_quiz_id, user_id, version_id, started_at, deadline_at, variant_map, choice_order, question_order)
+     VALUES ($1::int, $2::int, $3::int, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb)
      RETURNING ${COLS}`,
-    [data.gradedQuizId, data.userId, data.versionId, data.startedAt, data.deadlineAt, JSON.stringify(data.variantMap)]
+    [
+      data.gradedQuizId,
+      data.userId,
+      data.versionId,
+      data.startedAt,
+      data.deadlineAt,
+      JSON.stringify(data.draw.variantMap),
+      JSON.stringify(data.draw.choiceOrder),
+      JSON.stringify(data.draw.questionOrder),
+    ]
   )
   return { attempt: toAttempt(rows[0]), started: true }
 }

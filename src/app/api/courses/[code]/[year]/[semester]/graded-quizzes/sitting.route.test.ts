@@ -190,6 +190,22 @@ describe("Graded Quiz sittings — windows, start, autosave, submit (#136)", () 
       expect(again.body.attempt.startedAt).toBe(first.body.attempt.startedAt)
     })
 
+    it("draws the Variant and orders once at the start — every reopening shows the same (#138)", async () => {
+      type Shown = { id: string; code: string | null; choices?: { id: string }[] }
+      const shown = (body: { attempt: { sections: { questions: Shown[] }[] } }) =>
+        body.attempt.sections.map((sec) => sec.questions.map((q) => [q.id, q.code, q.choices?.map((c) => c.id)]))
+      const first = await start(s1)
+      const stored = await getCountedAttempt(f.db, quizId, s1.id)
+      expect(["v1", "v2"]).toContain(stored?.variantMap.A1)
+      expect([...(stored?.choiceOrder.B1a ?? [])].sort()).toEqual(["A", "B", "C", "D"])
+      for (let i = 0; i < 3; i++) {
+        expect(shown((await call(GET_ATTEMPT as Handler, "GET", s1.email)).body)).toEqual(shown(first.body))
+        expect(shown((await start(s1)).body)).toEqual(shown(first.body))
+      }
+      const b1a = first.body.attempt.sections[1].questions.find((q: { id: string }) => q.id === "B1a")
+      expect(b1a.choices.map((c: { id: string }) => c.id)).toEqual(stored?.choiceOrder.B1a)
+    })
+
     it("refuses once the window has closed", async () => {
       await setSittingWindow(f.db, quizId, "1", "closed")
       expect((await start(s1)).status).toBe(403)

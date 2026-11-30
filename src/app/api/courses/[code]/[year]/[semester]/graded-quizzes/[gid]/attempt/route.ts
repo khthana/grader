@@ -8,7 +8,7 @@ import { recordWrongCode } from "@/lib/graded-quizzes/lockout-repository"
 import { resolveSittingFor, sittingForbidden, sittingResponse } from "@/lib/graded-quizzes/attempt-route"
 import { timePerPerson } from "@/lib/graded-quizzes/repository"
 import { accessCodeMatches, deadlineFor } from "@/lib/graded-quizzes/sitting"
-import { firstVariantMap } from "@/lib/graded-quizzes/student-view"
+import { drawAttempt } from "@/lib/graded-quizzes/randomize"
 
 type Params = { code: string; year: string; semester: string; gid: string }
 
@@ -30,7 +30,8 @@ export const GET = courseRoute<Params>({ feature: "graded-quiz" }, async (_req, 
 /**
  * Student: `{ code }` — start the attempt while their window is open; the
  * clock starts now and the deadline is min(now + time per person, window
- * close). A Student who already started gets the same attempt back. Each
+ * close), and its Variants and orders are drawn now, once (#138). A Student
+ * who already started gets the same attempt back — same draw. Each
  * wrong code is counted; the fifth locks them out of this window until staff
  * unlock them (#137) — then even the right code cannot start.
  */
@@ -68,7 +69,7 @@ export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, 
       versionId: quiz.versionId,
       startedAt: now,
       deadlineAt: deadlineFor(now, timePerPerson(quiz), window.closesAt),
-      variantMap: firstVariantMap(quiz.content),
+      draw: drawAttempt(quiz.content),
     })
   )
   return sittingResponse(db, { ...sitting, attempt }, now, started ? 201 : 200)

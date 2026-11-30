@@ -119,6 +119,13 @@ describe("parseGradedQuizImport — accepts", () => {
     expect(quiz.needsVerify).toBe(false)
     expect(quiz.language).toBeNull()
   })
+
+  it("shuffle.sections on is accepted with a notice — sections always keep file order (#138)", () => {
+    const res = parseGradedQuizImport({ ...flat(), shuffle: { sections: true, questions: false, choices: true } }, {
+      language: "cpp",
+    })
+    expect(res.ok && res.notices).toEqual([expect.stringContaining("shuffle.sections")])
+  })
 })
 
 describe("parseGradedQuizImport — rejects, with a path per problem", () => {

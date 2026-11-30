@@ -6,7 +6,7 @@ import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
 import { createGradedQuiz, getGradedQuizForCourse } from "@/lib/graded-quizzes/repository"
 import { saveSittingWindows } from "@/lib/graded-quizzes/windows"
 import { startAttempt } from "@/lib/graded-quizzes/attempt-repository"
-import { firstVariantMap } from "@/lib/graded-quizzes/student-view"
+import { fileOrderDraw } from "@/lib/graded-quizzes/randomize"
 import w03 from "@/lib/graded-quizzes/fixtures/w03-quiz.json"
 
 export const MINUTE = 60_000
@@ -48,7 +48,7 @@ export async function seedAttempt(
     versionId: quiz.versionId,
     startedAt: new Date(Date.now() - opts.startedMinAgo * MINUTE),
     deadlineAt: new Date(Date.now() + opts.deadlineInMs),
-    variantMap: firstVariantMap(quiz.content),
+    draw: fileOrderDraw(quiz.content),
   })
   return attempt
 }
