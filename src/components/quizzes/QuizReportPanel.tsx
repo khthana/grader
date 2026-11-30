@@ -6,6 +6,7 @@ import { useToast } from "@/components/shell/ToastProvider"
 import type { QuizReport, RoundTally } from "@/lib/quizzes/report"
 import { QUIZ_ROUNDS, QUIZ_ROUND_LABEL } from "@/lib/quizzes/round-window"
 import type { QuizResult } from "@/lib/quizzes/result-view"
+import { fullName } from "@/lib/users/name"
 import { QuizReview } from "./QuizReview"
 
 type Tab = "overview" | "questions" | "students"
@@ -221,7 +222,7 @@ function Students({ report, onOpen }: { report: QuizReport; onOpen: (userId: num
           {report.students.map((s) => (
             <tr key={s.userId} className="border-t border-gray-100">
               <td className="px-4 py-2 text-slate-600">{s.sid ?? "–"}</td>
-              <td className="px-4 py-2 text-slate-700">{s.name}</td>
+              <td className="px-4 py-2 text-slate-700">{fullName(s)}</td>
               <td className="px-4 py-2 text-slate-500">{s.group}</td>
               <td className="px-4 py-2 text-right">{fmt(s.pre)}</td>
               <td className="px-4 py-2 text-right">{fmt(s.post)}</td>
@@ -234,7 +235,7 @@ function Students({ report, onOpen }: { report: QuizReport; onOpen: (userId: num
               </td>
               <td className="px-4 py-2 text-right">
                 {(s.pre !== null || s.post !== null) && (
-                  <button onClick={() => onOpen(s.userId, s.name)} className="text-xs text-secondary hover:underline">
+                  <button onClick={() => onOpen(s.userId, fullName(s))} className="text-xs text-secondary hover:underline">
                     ดูคำตอบ
                   </button>
                 )}

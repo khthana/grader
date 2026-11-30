@@ -35,6 +35,8 @@ export interface QuestionReport {
 export interface StudentReportRow {
   userId: number
   sid: string | null
+  /** The Title (คำนำหน้า), kept apart from `name` — see users/name.ts#fullName. */
+  title: string | null
   name: string
   groupKey: string
   /** The Group as shown (กลุ่ม 1 / ไม่ระบุกลุ่ม). */
@@ -123,6 +125,7 @@ export function buildQuizReport(
     return {
       userId: student.userId,
       sid: student.sid,
+      title: student.prefix,
       name: student.name,
       groupKey: groupKeyOf(student.studyGroup),
       group: groupLabel(groupKeyOf(student.studyGroup)),
@@ -206,8 +209,8 @@ export async function loadStudentResult(
 /** The report as two Excel sheets: รายคน and รายข้อ (rows of cells). */
 export function quizReportSheets(report: QuizReport): { students: unknown[][]; questions: unknown[][] } {
   const students = [
-    ["รหัส", "ชื่อ", "กลุ่ม", "Pre", "Post", "Post − Pre"],
-    ...report.students.map((s) => [s.sid ?? "", s.name, s.group, s.pre, s.post, s.diff]),
+    ["รหัส", "คำนำหน้า", "ชื่อ", "กลุ่ม", "Pre", "Post", "Post − Pre"],
+    ...report.students.map((s) => [s.sid ?? "", s.title ?? "", s.name, s.group, s.pre, s.post, s.diff]),
   ]
   const letters = [...new Set(report.questions.flatMap((q) => q.choices.map((c) => c.letter)))]
   const roundCols = (label: string) => [

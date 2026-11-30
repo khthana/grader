@@ -51,6 +51,7 @@ describe("/api/courses/[code]/[year]/[semester]/quizzes/[qid]/report", () => {
       await seedStudent(f.db, f.course, "2"),
       await seedStudent(f.db, f.course, "2"),
     ]
+    await f.db.query("UPDATE users SET title_th = 'นาย' WHERE id = $1::int", [s[0].id]) // Full Name (#132)
     await setWindow(f.db, quiz.id, "pre", "1", "closed")
     await setWindow(f.db, quiz.id, "post", "1", "open")
     await setWindow(f.db, quiz.id, "pre", "2", "closed")
@@ -95,6 +96,13 @@ describe("/api/courses/[code]/[year]/[semester]/quizzes/[qid]/report", () => {
     expect(byId.get(s[3].id)).toMatchObject({ pre: null, post: null, diff: null })
   })
 
+  it("per student: the Title apart from the name (null when they have none)", async () => {
+    const { report } = await (await GET(req(f.ins.email), params())).json()
+    const byId = new Map(report.students.map((r: { userId: number }) => [r.userId, r]))
+    expect(byId.get(s[0].id)).toMatchObject({ title: "นาย", name: s[0].name })
+    expect(byId.get(s[3].id)).toMatchObject({ title: null, name: s[3].name })
+  })
+
   it("filters by Group", async () => {
     const { report } = await (await GET(req(f.ins.email, "?group=2"), params())).json()
     expect(report.group).toBe("2")
@@ -115,7 +123,12 @@ describe("/api/courses/[code]/[year]/[semester]/quizzes/[qid]/report", () => {
     expect(wb.SheetNames).toEqual(["รายคน", "รายข้อ"])
     const students = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets["รายคน"])
     expect(students).toHaveLength(4)
+    // The Title has its own column, before ชื่อ, which carries no Title (#132).
+    expect(XLSX.utils.sheet_to_json<string[]>(wb.Sheets["รายคน"], { header: 1 })[0]).toEqual([
+      "รหัส", "คำนำหน้า", "ชื่อ", "กลุ่ม", "Pre", "Post", "Post − Pre",
+    ])
     expect(students.find((r) => r["ชื่อ"] === s[0].name)).toMatchObject({
+      คำนำหน้า: "นาย",
       กลุ่ม: "กลุ่ม 1",
       Pre: 1,
       Post: 3,
