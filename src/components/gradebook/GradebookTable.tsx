@@ -4,6 +4,8 @@ import { useEffect, useState } from "react"
 import * as XLSX from "xlsx"
 import { scoreTier, paginate, type ScoreTier } from "@/lib/gradebook/display"
 import { gradebookToSheet } from "@/lib/gradebook/export"
+import { fullName } from "@/lib/users/name"
+import type { GradebookStudent } from "@/lib/gradebook/repository"
 
 type ScorebookStatus = "complete" | "late" | "missing" | "none-due"
 
@@ -14,14 +16,6 @@ interface GradebookProblem {
   problemNo: number
   pointsMax: number
   dueAt: string | null
-}
-
-interface GradebookStudent {
-  userId: number
-  name: string
-  idCode: string | null
-  scores: Record<number, number | null>
-  status: ScorebookStatus
 }
 
 interface Gradebook {
@@ -195,7 +189,7 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
                     {offset + idx + 1}
                   </td>
                   <td className="sticky left-12 z-10 w-52 bg-white px-5 py-3 group-hover:bg-slate-50">
-                    <p className="font-medium text-slate-700">{student.name}</p>
+                    <p className="font-medium text-slate-700">{fullName(student)}</p>
                     <p className="text-xs text-slate-400 font-mono">{student.idCode ?? "–"}</p>
                   </td>
                   <td className="sticky left-64 z-10 w-16 bg-white px-3 py-3 text-center group-hover:bg-slate-50">

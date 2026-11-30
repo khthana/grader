@@ -15,6 +15,8 @@ export interface GradebookProblem {
 
 export interface GradebookStudent {
   userId: number
+  /** The Title (คำนำหน้า), kept apart from `name` — see users/name.ts#fullName. */
+  title: string | null
   name: string
   idCode: string | null
   scores: Record<number, number | null>
@@ -37,6 +39,7 @@ interface ProblemRow {
 
 interface StudentRow {
   user_id: number
+  title: string | null
   name: string
   id_code: string | null
 }
@@ -70,7 +73,7 @@ export async function getGradebook(db: Queryable, key: CourseKey): Promise<Grade
   }))
 
   const { rows: studentRows } = await db.query<StudentRow>(
-    `SELECT u.id AS user_id, u.name, u.id_code
+    `SELECT u.id AS user_id, u.title_th AS title, u.name, u.id_code
      FROM enrollments e
      JOIN users u ON u.id = e.user_id
      WHERE e.course_code = $1 AND e.course_year = $2::int AND e.course_semester = $3::int
@@ -83,6 +86,7 @@ export async function getGradebook(db: Queryable, key: CourseKey): Promise<Grade
       problems,
       students: studentRows.map((r) => ({
         userId: r.user_id,
+        title: r.title,
         name: r.name,
         idCode: r.id_code,
         scores: {},
@@ -132,7 +136,7 @@ export async function getGradebook(db: Queryable, key: CourseKey): Promise<Grade
       lateByProblem: lateMap.get(r.user_id) ?? {},
       now,
     })
-    return { userId: r.user_id, name: r.name, idCode: r.id_code, scores, status }
+    return { userId: r.user_id, title: r.title, name: r.name, idCode: r.id_code, scores, status }
   })
 
   return { problems, students }

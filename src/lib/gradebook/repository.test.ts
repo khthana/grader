@@ -78,6 +78,23 @@ describe("gradebook repository", () => {
     expect(gb.students[0].scores[problemId]).toBeNull()
   })
 
+  // Full Name (#130): each student carries their Title apart from the name.
+  it("carries each student's Title apart from the name (null when they have none)", async () => {
+    const titled = await createUser(db, {
+      email: "titled@kmitl.ac.th", name: "สมชาย ใจดี", titleTh: "นาย", idCode: "64010002",
+    })
+    await createEnrollment(db, {
+      courseCode: course.code, courseYear: course.year, courseSemester: course.semester,
+      userId: titled.id,
+    })
+
+    const gb = await getGradebook(db, course)
+
+    const byId = new Map(gb.students.map((s) => [s.userId, s]))
+    expect(byId.get(titled.id)).toMatchObject({ title: "นาย", name: "สมชาย ใจดี" })
+    expect(byId.get(studentId)?.title).toBeNull()
+  })
+
   it("student with submission shows pointsEarned as effectiveScore", async () => {
     await createSubmission(db, makeSub({ pointsEarned: 7 }))
 

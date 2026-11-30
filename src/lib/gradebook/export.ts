@@ -5,7 +5,7 @@
 import type { Gradebook } from "./repository"
 import type { ScorebookStatus } from "./status"
 
-const IDENTITY_HEADERS = ["#", "รหัสนักศึกษา", "ชื่อ - นามสกุล", "สถานะ"]
+const IDENTITY_HEADERS = ["#", "รหัสนักศึกษา", "คำนำหน้า", "ชื่อ - นามสกุล", "สถานะ"]
 
 const STATUS_LABEL: Record<ScorebookStatus, string> = {
   complete: "ส่งครบ",
@@ -40,6 +40,7 @@ export function gradebookToSheet(gradebook: Gradebook): string[][] {
     return [
       String(idx + 1),
       s.idCode ?? "",
+      s.title ?? "",
       s.name,
       STATUS_LABEL[s.status],
       ...scoreCells,
