@@ -62,3 +62,8 @@ Only **C++** is supported for now. In other Courses, Trace Questions and multipl
   with the app would otherwise let a program reach the app.
 - A program the Verifier refuses (a flag outside its allow-list, a source too long) is
   `failed`; only an unreachable Verifier is `pending`.
+
+## Notes (2026-12-01)
+
+- Amended by ADR 0016: the Verifier also runs Student code for Labs through a second
+  endpoint, `/run`. `/verify` is unchanged.

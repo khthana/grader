@@ -84,9 +84,9 @@ Mode** and AI generation are Python-only.
 
 ### Course Feature (ความสามารถของรายวิชา)
 A part of a **Course** offering that can be switched on or off as a whole: **Syllabus**,
-**Teaching Materials**, **Quizzes**, **Graded Quizzes**, or **Programming Assignments**
-(Problems together with their review and Assignments). The **Gradebook** and **Scorebook**
-exist while Programming Assignments or Graded Quizzes is on, each showing only the
+**Teaching Materials**, **Quizzes**, **Graded Quizzes**, **Programming Assignments**
+(Problems together with their review and Assignments), or **Labs** (C++ courses only). The **Gradebook** and **Scorebook**
+exist while Programming Assignments, Graded Quizzes or Labs is on, each showing only the
 sections of the Features that are on. The **Roster** is not a Course
 Feature — every offering has one. A Feature switched off is absent for **everyone**, staff
 included; its content is kept and returns unchanged when the Feature is switched back on.
@@ -502,3 +502,41 @@ Something noted during a **Graded Attempt** for staff to weigh — a blocked pas
 written answer, or the Student leaving the page (switching tab or window). Shown to staff
 and exported; it never changes a score by itself. These deter rather than prevent; the
 room, the **Access Code** and **Variants** are the real safeguards.
+
+### Lab (ปฏิบัติการ)
+A graded lab exercise of a **Course**, separate from **Problem** (a sixth **Course Feature**). A Student uploads the files the Lab asks for and a background check scores part of its rubric; **Course staff** score the rest by hand. It follows a Problem's **Submission Window** (Due Date → late, Close Date → refused) and may carry a **Week** label.
+_Avoid_: Lab assignment, Problem (a Problem is graded at once through the code runner, by test cases only)
+
+### Lab Pack (ชุดตรวจ Lab)
+The instructor's file that says how a **Lab** is checked: the files a Student sends, the checking steps, the hints and the rubric, with sample submissions (**Fixtures**) and their expected results. Uploading one creates a new **Lab Version**.
+_Avoid_: grader pack, pack id
+
+### Lab Version (รุ่นของ Lab)
+One upload of a **Lab Pack** into a **Lab**, numbered by the system. It can be used only once every **Fixture** gives its expected result.
+_Avoid_: pack version
+
+### Fixture (ตัวอย่างทดสอบชุดตรวจ)
+A sample submission in a **Lab Pack** together with the result it must get, used to prove a **Lab Version** checks correctly before Students are checked with it.
+
+### Lab Submission (การส่ง Lab)
+One upload of a **Lab**'s files by a Student. A Student may send again until the **Close Date**; their latest Lab Submission is the **Counted Lab Submission** — late or not. Late is a flag only; it never lowers a score by itself.
+_Avoid_: Submission (that is a Problem's)
+
+### Lab Manual Score (คะแนนผู้สอนของ Lab)
+The points **Course staff** give by hand for the manual part of one rubric item of one **Lab Submission**. It belongs to that submission: a newer submission is waiting to be scored again (the earlier points shown for reference). A new **Lab Version** keeps it while the rubric item keeps its id and its manual full marks; otherwise it is cleared, kept in history, and waiting again.
+
+### Lab Window (ช่วงส่ง Lab)
+When a **Lab** takes **Lab Submissions** from one **Group** (or from Students with no Group): an opening instant, a **Due Date** and a **Close Date**, read by the same **Submission Window** rule as a Problem. A Student sees the Lab once their current Group's Lab Window has opened; it can open only on a **Lab Version** whose **Fixtures** all passed. The Lab's **Week** is a label only — **Released Week** does not gate it.
+
+### Lab Extension (ขยายเวลาส่ง Lab)
+A **Lab Window** set for one Student, with a reason, that replaces their Group's for that **Lab** (illness, moving to another lab day).
+_Avoid_: make-up (that is a Graded Quiz's **Make-up Sitting**)
+
+### Lab Result Release (การประกาศผล Lab)
+The moment a manager makes a **Lab**'s **Lab Manual Scores** and totals visible to Students. Before it a Student sees the automatic check of their own submissions only, and "waiting for staff" for the rest; the **Gradebook** and **Scorebook** include only released Labs. Only Admin and the course's Instructors score, release and extend a Lab — a TA does not.
+
+### Lab Category Score (คะแนนหมวด Lab)
+One number per Student combining their released **Labs**, by the same rule and the same kind of Course setting (scale to X, drop the N lowest) as the **Graded Quiz Category Score**, set apart from it.
+
+### Runner Identity (รุ่นเครื่องตรวจ)
+The compiler and tool versions the checking machine runs, recorded on every checked **Lab Submission** and **Fixture** result. When it changes, each **Lab**'s current **Lab Version** has its Fixtures checked again; one that no longer passes keeps its open **Lab Windows** but cannot open new ones until a manager acts.
