@@ -46,6 +46,10 @@ mapping is unambiguous (no merge).
 | Quiz question | `topic`, `prompt`, `code`, `choices`, `correct_letter`, `feedback`, order | — |
 | Round Window | — | never copied (staff set the new term's windows) |
 | Quiz Attempt | — | never copied |
+| Graded Quiz *(#147, ADR 0014)* | `quiz_key`, `title`, `description`, `time_limit_min`, `time_limit_override_min` (time per person); Week mapped by `week_no` (unbound stays unbound) | `released_at` → not released; starts **unlocked** |
+| Graded Quiz Version | the **current** Version only, as Version 1 — `content`, `max_score`, `verify_status`, `verify_report`, `compiler_version`, `image_digest` (a passed one opens a Sitting Window at once) | older Versions never copied |
+| Sitting Window, Make-up Sitting, Graded Attempt (scores, Attempt Events), code lockout | — | never copied |
+| Course Category Score setting *(#146/#147)* | `graded_quiz_scale_to`, `graded_quiz_drop_lowest` | — |
 | Syllabus *(#103)* | the main row (`credits`, `description`, `objectives`), every Teaching Plan entry and every Assessment Component 1:1 in order | only if the source has one — a source never written creates nothing; staff are not part of it (read live from Course staff) |
 | Teaching Material *(#112, ADR 0012)* | every Material — Unplanned ones included — at the same `week_no` and `kind`, with its `body` | `is_published` → `false` (staff publish again in the new term); a source with none creates nothing |
 | Attachment *(#117, ADR 0013)* | every Attachment of each copied Material — `name`, `content_type`, `size_bytes`, `sha256`, `uploaded_by`, in upload order | **no bytes are copied** — both rows point to the same stored file; replacing or deleting one leaves the other alone |

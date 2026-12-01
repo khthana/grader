@@ -193,18 +193,35 @@ export async function setVersionVerification(db: Queryable, versionId: number, r
   )
 }
 
+type QuizRowWrite = Pick<
+  GradedQuizRecord,
+  "weekId" | "key" | "title" | "description" | "timeLimitMin" | "timeLimitOverrideMin"
+>
+
+async function insertQuizRow(db: Queryable, course: CourseKey, q: QuizRowWrite): Promise<number> {
+  const { rows } = await db.query<{ id: number }>(
+    `INSERT INTO graded_quizzes
+       (course_code, course_year, course_semester, week_id, quiz_key, title, description, time_limit_min, time_limit_override_min)
+     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7, $8::int, $9::int)
+     RETURNING id`,
+    [course.code, course.year, course.semester, q.weekId, q.key, q.title, q.description, q.timeLimitMin, q.timeLimitOverrideMin]
+  )
+  return rows[0].id
+}
+
 /** A new Graded Quiz with Version 1. Run inside a transaction. */
 export async function createGradedQuiz(db: Queryable, key: CourseKey, data: GradedQuizWrite): Promise<number> {
   const { content } = data
-  const { rows } = await db.query<{ id: number }>(
-    `INSERT INTO graded_quizzes
-       (course_code, course_year, course_semester, week_id, quiz_key, title, description, time_limit_min)
-     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7, $8::int)
-     RETURNING id`,
-    [key.code, key.year, key.semester, data.weekId, content.key, content.title, content.description, content.timeLimitMin]
-  )
-  await insertVersion(db, rows[0].id, 1, data)
-  return rows[0].id
+  const id = await insertQuizRow(db, key, {
+    weekId: data.weekId,
+    key: content.key,
+    title: content.title,
+    description: content.description,
+    timeLimitMin: content.timeLimitMin,
+    timeLimitOverrideMin: null,
+  })
+  await insertVersion(db, id, 1, data)
+  return id
 }
 
 /** Re-import: the next Version, and the Graded Quiz follows its file. Run inside a transaction. */
@@ -286,4 +303,38 @@ export async function listVersionNos(db: Queryable, gradedQuizId: number): Promi
     [gradedQuizId]
   )
   return new Map(rows.map((r) => [r.id, r.version_no]))
+}
+
+/**
+ * Course duplication (#147): each Graded Quiz of `source` into `target` as
+ * Version 1 of its current Version — the file, its verify status + report as
+ * they are (a passed one opens a window at once), the Week through `weekIds`
+ * (source Week id → target's; unbound or unmapped stays unbound) and the time
+ * per person. Never its windows, Make-ups, attempts, scores, events, lockouts,
+ * release or older Versions. Run inside the duplication's transaction.
+ */
+export async function copyGradedQuizzes(
+  db: Queryable,
+  source: CourseKey,
+  target: CourseKey,
+  weekIds: ReadonlyMap<number, number>,
+  actorId: number
+): Promise<void> {
+  for (const record of await listGradedQuizzes(db, source)) {
+    const current = await latestVersions(db, [record.id])
+    const versionId = current.get(record.id)?.id
+    if (versionId === undefined) continue
+    const id = await insertQuizRow(db, target, {
+      ...record,
+      weekId: record.weekId === null ? null : (weekIds.get(record.weekId) ?? null),
+    })
+    // The Version row's own columns, so a report-less (pre-Verifier) Version keeps its status too.
+    await db.query(
+      `INSERT INTO graded_quiz_versions
+         (graded_quiz_id, version_no, content, max_score, created_by, verify_status, verify_report, compiler_version, image_digest)
+       SELECT $1::int, 1, content, max_score, $2::int, verify_status, verify_report, compiler_version, image_digest
+       FROM graded_quiz_versions WHERE id = $3::int`,
+      [id, actorId, versionId]
+    )
+  }
 }

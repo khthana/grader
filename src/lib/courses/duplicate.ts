@@ -19,6 +19,7 @@ import { createQuiz, getQuizForCourse, listQuizzes } from "@/lib/quizzes/reposit
 import { toQuestionDraft } from "@/lib/quizzes/import"
 import { copySyllabus } from "@/lib/syllabus/repository"
 import { copyMaterials } from "@/lib/materials/repository"
+import { copyGradedQuizzes } from "@/lib/graded-quizzes/repository"
 
 export type DuplicateResult =
   | { ok: true; course: CourseRecord }
@@ -57,6 +58,7 @@ export async function duplicateCourseOffering(
     features: src.features,
     program: src.program ?? undefined,
     language: src.language,
+    gradedQuizCategory: src.gradedQuizCategory,
   })
 
   const instructors = await listCourseInstructors(db, source)
@@ -128,6 +130,9 @@ export async function duplicateCourseOffering(
       questions: quiz.questions.map(toQuestionDraft),
     })
   }
+
+  // Graded Quizzes (#147, ADR 0014): the current Version only; copies start unlocked.
+  await copyGradedQuizzes(db, source, course, weekIdMap, actorId)
 
   // The Syllabus (#103): its whole content as the new term's starting point;
   // staff come from the Course staff copied above.

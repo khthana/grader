@@ -4,7 +4,7 @@ import { POST } from "./route"
 import { createUser, assignRole } from "@/lib/users/repository"
 import { createEnrollment } from "@/lib/enrollments/repository"
 import { listWeeks } from "@/lib/weeks/repository"
-import { listCourseInstructors, createCourse } from "@/lib/courses/repository"
+import { listCourseInstructors, createCourse, updateCourse } from "@/lib/courses/repository"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { PoolLike } from "@/lib/db"
 import type { CourseFixture, Queryable } from "@/lib/test-support/db"
@@ -13,6 +13,7 @@ import { EMPTY_SYLLABUS } from "@/lib/syllabus/draft"
 import { saveSyllabus } from "@/lib/syllabus/repository"
 import { saveMaterial } from "@/lib/materials/repository"
 import { createAttachment, findMaterialId } from "@/lib/materials/attachments/repository"
+import { seedGradedQuiz } from "@/lib/test-support/graded-quiz"
 
 describe("POST /api/courses/[code]/[year]/[semester]/duplicate", () => {
   let f: CourseFixture
@@ -181,5 +182,14 @@ describe("POST /api/courses/[code]/[year]/[semester]/duplicate", () => {
     const file = { name: "a.pdf", contentType: "application/pdf", sizeBytes: 1, sha256: "a".repeat(64) }
     await createAttachment(f.db, materialId, file, f.ins.id)
     expect(await duplicateFailingOn(/INSERT INTO material_attachments/)).toContain("INSERT INTO teaching_materials")
+  })
+
+  it("copies Graded Quizzes in the same transaction — a failure copying a Version rolls back (#147)", async () => {
+    await updateCourse(f.db, f.course, { nameTh: f.course.nameTh, nameEn: f.course.nameEn, language: "cpp" })
+    await seedQuiz(f.db, f.course)
+    await seedGradedQuiz(f.db, f.course, f.ins.id)
+    const tx = await duplicateFailingOn(/INSERT INTO graded_quiz_versions/)
+    expect(tx).toContain("INSERT INTO quizzes")
+    expect(tx).toContain("INSERT INTO graded_quizzes")
   })
 })
