@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import type { Role, MenuItem } from "@/lib/roles"
-import { courseMenu, type CourseFeatures } from "@/lib/courses/features"
+import { courseHomePath, courseMenu, type CourseFeatures } from "@/lib/courses/features"
 import { Navbar } from "./Navbar"
 import { Sidebar } from "./Sidebar"
 import { Breadcrumbs } from "./Breadcrumbs"
@@ -66,6 +66,10 @@ export function AppShell({
       : item
   )
 
+  // The breadcrumb's course-code crumb leads to the top of the Course in the
+  // URL for this role — null (text) when none of its course pages is on (#154).
+  const courseHome = urlCourse ? courseHomePath(activeRole, urlCourse) : null
+
   return (
     <ToastProvider>
       <NavigationGuardProvider>
@@ -81,7 +85,7 @@ export function AppShell({
           <Sidebar menu={menu} collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} />
           <div className="flex min-w-0 flex-1 flex-col">
             {impersonatedName && <ImpersonationBanner userName={impersonatedName} />}
-            <Breadcrumbs />
+            <Breadcrumbs courseHome={courseHome} />
             <main className="mx-auto w-full max-w-[1920px] px-4 py-6 lg:px-8 print:max-w-none print:p-0">
               <div key={pathname} className="content-enter">
                 {children}

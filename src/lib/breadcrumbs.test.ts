@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest"
-import { deriveBreadcrumbs } from "./breadcrumbs"
+import { readdirSync } from "node:fs"
+import { dirname, join, sep } from "node:path"
+import { COURSE_PAGES, deriveBreadcrumbs } from "./breadcrumbs"
 
 describe("deriveBreadcrumbs", () => {
   it("returns just the home crumb for the dashboard", () => {
@@ -70,5 +72,64 @@ describe("deriveBreadcrumbs", () => {
     expect(deriveBreadcrumbs("/")).toEqual([
       { label: "หน้าหลัก", href: "/dashboard" },
     ])
+  })
+})
+
+describe("deriveBreadcrumbs — course paths (#154)", () => {
+  const home = { label: "หน้าหลัก", href: "/dashboard" }
+  const base = "/courses/01076021/2569/2"
+  const code = { label: "01076021", href: `${base}/syllabus` }
+
+  it("collapses courses / code / year / semester into one course-code crumb", () => {
+    expect(deriveBreadcrumbs(`${base}/problems`, { courseHome: `${base}/syllabus` })).toEqual([
+      home,
+      code,
+      { label: "โจทย์ปัญหา", href: `${base}/problems` },
+    ])
+  })
+
+  it("never shows the year or semester", () => {
+    const labels = deriveBreadcrumbs(`${base}/quizzes/7/pre`, { courseHome: null }).map((c) => c.label)
+    expect(labels).not.toContain("courses")
+    expect(labels).not.toContain("2569")
+    expect(labels).not.toContain("2")
+  })
+
+  it("the course-code crumb is text when there is nowhere to go", () => {
+    expect(deriveBreadcrumbs(`${base}/syllabus`, { courseHome: null })).toEqual([
+      home,
+      { label: "01076021", href: null },
+      { label: "ประมวลรายวิชา", href: `${base}/syllabus` },
+    ])
+    expect(deriveBreadcrumbs(base)).toEqual([home, { label: "01076021", href: null }])
+  })
+
+  it("a crumb whose path has no page is text", () => {
+    expect(deriveBreadcrumbs(`${base}/problems/3/2/edit`, { courseHome: null }).slice(2)).toEqual([
+      { label: "โจทย์ปัญหา", href: `${base}/problems` },
+      { label: "3", href: null },
+      { label: "2", href: `${base}/problems/3/2` },
+      { label: "edit", href: `${base}/problems/3/2/edit` },
+    ])
+    expect(deriveBreadcrumbs(`${base}/materials/3/lab`, { courseHome: null }).slice(2)).toEqual([
+      { label: "เอกสารการสอน", href: `${base}/materials` },
+      { label: "3", href: null },
+      { label: "ใบงานปฏิบัติการ", href: `${base}/materials/3/lab` },
+    ])
+  })
+
+  it("links every page the course tree has, and nothing else", () => {
+    const dir = join(__dirname, "../app/(app)/courses/[code]/[year]/[semester]")
+    const pages = readdirSync(dir, { recursive: true, encoding: "utf8" })
+      .filter((p) => p.endsWith("page.tsx"))
+      .map((p) => dirname(p).split(sep).join("/"))
+    expect([...COURSE_PAGES].sort()).toEqual(pages.sort())
+  })
+
+  it("leaves non-course paths alone", () => {
+    for (const path of ["/users", "/logs", "/profile", "/courses"]) {
+      expect(deriveBreadcrumbs(path, { courseHome: "/x" }).every((c) => c.href !== null)).toBe(true)
+    }
+    expect(deriveBreadcrumbs("/courses")).toEqual([home, { label: "courses", href: "/courses" }])
   })
 })

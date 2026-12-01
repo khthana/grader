@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation"
 import { FaHome, FaChevronRight } from "react-icons/fa"
 import { deriveBreadcrumbs } from "@/lib/breadcrumbs"
 
-export function Breadcrumbs() {
+// `courseHome` = where a course page's course-code crumb leads (null = text).
+export function Breadcrumbs({ courseHome }: { courseHome: string | null }) {
   const pathname = usePathname()
-  const crumbs = deriveBreadcrumbs(pathname)
+  const crumbs = deriveBreadcrumbs(pathname, { courseHome })
 
   return (
     <nav
@@ -16,19 +17,23 @@ export function Breadcrumbs() {
     >
       <ol className="flex items-center gap-1 font-thai text-sm">
         {crumbs.map((crumb, i) => (
-          <li key={crumb.href} className="flex items-center gap-1">
+          <li key={i} className="flex items-center gap-1">
             {i > 0 && <FaChevronRight className="mx-1 h-3 w-3 text-slate-300" />}
-            <Link
-              href={crumb.href}
-              className={
-                i === 0
-                  ? "flex items-center gap-1 font-semibold text-secondary hover:text-secondary-hover"
-                  : "text-slate-600 hover:text-secondary"
-              }
-            >
-              {i === 0 && <FaHome className="h-4 w-4" />}
-              {crumb.label}
-            </Link>
+            {crumb.href === null ? (
+              <span className="text-slate-400">{crumb.label}</span>
+            ) : (
+              <Link
+                href={crumb.href}
+                className={
+                  i === 0
+                    ? "flex items-center gap-1 font-semibold text-secondary hover:text-secondary-hover"
+                    : "text-slate-600 hover:text-secondary"
+                }
+              >
+                {i === 0 && <FaHome className="h-4 w-4" />}
+                {crumb.label}
+              </Link>
+            )}
           </li>
         ))}
       </ol>

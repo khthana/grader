@@ -4,6 +4,8 @@
 // course gate all read it. The Roster is not a Course Feature.
 
 import { getLandingRoute, getSidebarMenu, type MenuItem, type Role } from "@/lib/roles"
+import { buildCoursePath } from "./slug"
+import type { CourseKey } from "./types"
 
 export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming", "graded-quiz"] as const
 export type CourseFeature = (typeof COURSE_FEATURES)[number]
@@ -153,6 +155,21 @@ export function courseMenu(role: Role, features: CourseFeatures | null): MenuIte
   return menu.filter((item) => !item.courseScoped || isSectionOn(features, item.href.replace(/^\//, "")))
 }
 
+// The top of a Course for the active role — where the breadcrumb's course-code
+// crumb leads (#154): the first course page of the role's menu that is switched
+// on there (normally the Syllabus), never จัดการผู้ใช้ / รายวิชา. A section
+// path ("/syllabus"), or null when the role has no course page on.
+export function courseHomeSection(role: Role, features: CourseFeatures): string | null {
+  return courseMenu(role, features).find((item) => item.courseScoped)?.href ?? null
+}
+
+// courseHomeSection as a full path into that Course, e.g.
+// "/courses/01076021/2569/2/syllabus"; null as above.
+export function courseHomePath(role: Role, course: CourseKey & { features: CourseFeatures }): string | null {
+  const section = courseHomeSection(role, course.features)
+  return section && `${buildCoursePath(course)}${section}`
+}
+
 // Where /dashboard sends the active role (#127). A Student with an active
 // course lands on the first switched-on item of their menu, in sidebar order
 // (Syllabus → Teaching Materials → Assignments → Quizzes → Graded Quizzes →
@@ -161,5 +178,5 @@ export function courseMenu(role: Role, features: CourseFeatures | null): MenuIte
 // Student with no active course — keeps the role's landing.
 export function landingFor(role: Role, features: CourseFeatures | null): string | null {
   if (role !== "Student" || !features) return getLandingRoute(role)
-  return courseMenu(role, features)[0]?.href ?? null
+  return courseHomeSection(role, features)
 }

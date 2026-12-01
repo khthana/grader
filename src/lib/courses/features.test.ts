@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   ALL_FEATURES_ON,
+  COURSE_FEATURES,
   featuresFromDisabled,
   disabledFeaturesOf,
   featureRuleError,
@@ -10,6 +11,8 @@ import {
   featureChangeDetail,
   courseMenu,
   landingFor,
+  courseHomeSection,
+  courseHomePath,
   type CourseFeatures,
 } from "./features"
 import { getSidebarMenu, type Role } from "@/lib/roles"
@@ -198,6 +201,35 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
 
   it("with no active course, the role's whole menu", () => {
     expect(courseMenu("Student", null)).toEqual(getSidebarMenu("Student"))
+  })
+})
+
+describe("courseHomeSection — where the breadcrumb's course-code crumb leads (#154)", () => {
+  const cases: { role: Role; disabled: string[]; expected: string | null }[] = [
+    { role: "Student", disabled: [], expected: "/syllabus" },
+    { role: "Instructor", disabled: [], expected: "/syllabus" },
+    { role: "TA", disabled: [], expected: "/syllabus" },
+    // Admin/Instructor menus start with จัดการผู้ใช้ / รายวิชา — never a course page.
+    { role: "Admin", disabled: [], expected: "/syllabus" },
+    { role: "Student", disabled: ["syllabus", "materials"], expected: "/assignments" },
+    { role: "Admin", disabled: ["syllabus", "materials"], expected: "/students" },
+    { role: "Instructor", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: "/students" },
+    { role: "Student", disabled: ["materials"], expected: "/syllabus" },
+    // The Roster is never switched off, so staff always have a course page.
+    { role: "TA", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: "/students" },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: null },
+  ]
+
+  it.each(cases)("$role with $disabled off → $expected", ({ role, disabled, expected }) => {
+    expect(courseHomeSection(role, featuresFromDisabled(disabled))).toBe(expected)
+  })
+
+  it("courseHomePath puts the section inside the Course", () => {
+    const course = { code: "01076021", year: 2569, semester: 2 }
+    expect(courseHomePath("Student", { ...course, features: featuresFromDisabled([]) })).toBe(
+      "/courses/01076021/2569/2/syllabus"
+    )
+    expect(courseHomePath("Student", { ...course, features: featuresFromDisabled([...COURSE_FEATURES]) })).toBeNull()
   })
 })
 
