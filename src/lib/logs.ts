@@ -28,6 +28,7 @@ export type LogAction =
   | "graded-quiz.window"
   | "graded-quiz.unlock"
   | "graded-quiz.release"
+  | "graded-quiz.score"
   | "syllabus.update"
   | "material.update"
   | "material.publish"

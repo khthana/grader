@@ -431,5 +431,14 @@ CREATE TABLE IF NOT EXISTS graded_attempt_scores (
   max_points   NUMERIC(6,2) NOT NULL,
   detail       JSONB NOT NULL DEFAULT '{}',
   scored_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Staff review of a short answer (#142): ticked rubric ids, the points (the
+  -- score from then on), the reason when they differ from the rubric's sum,
+  -- the comment to the Student and who reviewed it. reviewed_at null = not yet.
+  review_points     NUMERIC(6,2),
+  review_rubric_ids JSONB NOT NULL DEFAULT '[]',
+  review_reason     TEXT NOT NULL DEFAULT '',
+  review_comment    TEXT NOT NULL DEFAULT '',
+  reviewed_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at       TIMESTAMPTZ,
   PRIMARY KEY (attempt_id, question_id)
 );

@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { FaFileImport, FaTrash } from "react-icons/fa"
+import { FaClipboardCheck, FaFileImport, FaTrash } from "react-icons/fa"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
 import { GradedQuizImportForm, type WeekOption } from "./GradedQuizImportForm"
@@ -12,6 +13,7 @@ import { GradedQuizResults } from "./GradedQuizResults"
 import { GradedQuizWindows } from "./GradedQuizWindows"
 import { VerifyStatusBadge } from "./VerifyStatusBadge"
 import { GradedQuizVerifyReport } from "./GradedQuizVerifyReport"
+import { shortQuestions } from "@/lib/graded-quizzes/grading-queue"
 import { questionCount, timePerPerson, type GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
 
 /** Staff page body: the current Version's summary, Week label, verify report, Sitting Windows, live view, scores + Result Release, re-import, delete and the preview. */
@@ -36,6 +38,7 @@ export function GradedQuizDetail({
   const [verifying, setVerifying] = useState(false)
   const url = `/api/courses/${courseSlug}/graded-quizzes/${q.id}`
   const questions = questionCount(q.content)
+  const hasShort = shortQuestions(q.content).length > 0
 
   async function setWeek(weekId: number | null) {
     setBusy(true)
@@ -82,24 +85,35 @@ export function GradedQuizDetail({
               <span className="font-mono text-xs text-slate-400">{q.content.key}</span>
             </p>
           </div>
-          {canManage && (
-            <div className="flex gap-2">
-              <button
-                onClick={() => setReimporting((v) => !v)}
+          <div className="flex flex-wrap gap-2">
+            {hasShort && (
+              <Link
+                href={`${coursePath}/graded-quizzes/${q.id}/grading`}
                 className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50"
               >
-                <FaFileImport className="h-3.5 w-3.5" />
-                นำเข้าไฟล์ใหม่
-              </button>
-              <button
-                onClick={() => setConfirmDelete(true)}
-                className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
-              >
-                <FaTrash className="h-3.5 w-3.5" />
-                ลบ
-              </button>
-            </div>
-          )}
+                <FaClipboardCheck className="h-3.5 w-3.5" />
+                ตรวจข้อตอบสั้น
+              </Link>
+            )}
+            {canManage && (
+              <>
+                <button
+                  onClick={() => setReimporting((v) => !v)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50"
+                >
+                  <FaFileImport className="h-3.5 w-3.5" />
+                  นำเข้าไฟล์ใหม่
+                </button>
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
+                >
+                  <FaTrash className="h-3.5 w-3.5" />
+                  ลบ
+                </button>
+              </>
+            )}
+          </div>
         </div>
         {q.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-500">{q.description}</p>}
         <label className="mt-3 flex items-center gap-2 text-sm text-slate-600">

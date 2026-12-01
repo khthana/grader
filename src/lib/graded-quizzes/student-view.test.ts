@@ -195,6 +195,40 @@ describe("resultFor — the result of a graded attempt (#140)", () => {
     expect(q.get("B2")).toMatchObject({ answer: null, earned: 0 })
   })
 
+  it("a reviewed short answer shows the rubric it earned and the comment — never the reason (#142)", () => {
+    const review = {
+      rubricIds: ["r1"],
+      points: 0.75,
+      reason: "ภายใน",
+      comment: "ขาดเรื่องการแก้",
+      reviewer: { id: 2, name: "TA" },
+      reviewedAt: "2026-12-01T00:00:00.000Z",
+    }
+    const withReview = scores.map((s) => (s.questionId === "C3" ? { ...s, points: 0.75, review } : s))
+    const result = resultFor({ staff: false }, released, content, attempt, withReview)!
+    expect(result).toMatchObject({ earned: 3.25, pending: 0 })
+    const c3 = byId(result).get("C3")!
+    expect(c3.earned).toBe(0.75)
+    expect(c3.key).toEqual({
+      type: "short",
+      reviewed: true,
+      adjusted: true,
+      rubric: [
+        { id: "r1", text: expect.any(String), points: 0.5, earned: true },
+        { id: "r2", text: expect.any(String), points: 0.5, earned: false },
+      ],
+      comment: "ขาดเรื่องการแก้",
+    })
+    expect(JSON.stringify(result)).not.toContain("ภายใน")
+    expect(JSON.stringify(result)).not.toContain("reviewer")
+    // Not reviewed yet: no rubric ticked, no comment.
+    const pending = byId(resultFor({ staff: false }, released, content, attempt, scores)).get("C3")!
+    expect(pending.key).toMatchObject({ type: "short", reviewed: false, adjusted: false, comment: "" })
+    // Points that match the ticks aren't "adjusted".
+    const plain = scores.map((s) => (s.questionId === "C3" ? { ...s, points: 0.5, review: { ...review, points: 0.5 } } : s))
+    expect(byId(resultFor({ staff: false }, released, content, attempt, plain)).get("C3")!.key).toMatchObject({ adjusted: false })
+  })
+
   it("is null before the attempt is graded, for anyone", () => {
     expect(resultFor({ staff: true }, released, content, attempt, [])).toBeNull()
   })

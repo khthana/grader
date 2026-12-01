@@ -71,6 +71,16 @@ export async function getCountedAttempt(db: Queryable, gradedQuizId: number, use
   return rows.length === 0 ? null : toAttempt(rows[0])
 }
 
+/** A counted attempt of this Graded Quiz by its id (staff routes) — null for another quiz's or a voided one. */
+export async function getQuizAttempt(db: Queryable, gradedQuizId: number, attemptId: number) {
+  const { rows } = await db.query<AttemptRow>(
+    `SELECT ${COLS} FROM graded_attempts
+     WHERE id = $1::int AND graded_quiz_id = $2::int AND voided_at IS NULL`,
+    [attemptId, gradedQuizId]
+  )
+  return rows.length === 0 ? null : toAttempt(rows[0])
+}
+
 /** The Student's counted attempt of each quiz among `quizIds`, by quiz id. */
 export async function listCountedAttempts(db: Queryable, quizIds: number[], userId: number) {
   const byQuiz = new Map<number, GradedAttempt>()

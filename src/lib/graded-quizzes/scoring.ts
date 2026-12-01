@@ -123,8 +123,25 @@ export function scoreAnswer(question: GradedQuestion, variantId: string | null, 
   }
 }
 
+/** Staff's review of a short answer (#142) — `points` replaces the automatic score once reviewed. */
+export interface ScoreReview {
+  rubricIds: string[]
+  points: number
+  reason: string
+  comment: string
+  reviewer: { id: number; name: string } | null
+  reviewedAt: string
+}
+
 export interface QuestionScore extends AnswerScore {
   questionId: string
+  /** Present once staff reviewed it; `points` is then `effectivePoints`. */
+  review?: ScoreReview | null
+}
+
+/** The one rule for a question's score: staff's review when there is one, else the automatic score (null = pending). */
+export function effectivePoints(auto: number | null, review: { points: number } | null | undefined): number | null {
+  return review ? review.points : auto
 }
 
 /** Every question of the Version scored, in file order. */

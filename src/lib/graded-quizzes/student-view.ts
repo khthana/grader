@@ -12,6 +12,7 @@ import type { CodeTries } from "./lockout"
 import { inDrawnOrder, type AttemptDraw } from "./randomize"
 import { questionCount, timePerPerson, type GradedQuizRecord } from "./repository"
 import { scoreTotals, type QuestionScore, type TraceLine } from "./scoring"
+import { rubricSum } from "./rubric"
 import {
   attemptStatus,
   studentSittingStatus,
@@ -110,7 +111,15 @@ export type ResultKey =
   | { type: "mcq"; correctChoiceId: string | null; correctText: string }
   | { type: "fill"; blanks: { id: string; accepted: string[]; correct: boolean }[] }
   | { type: "trace"; diff: TraceLine[] }
-  | { type: "short" }
+  | {
+      type: "short"
+      /** false until staff reviewed it (#142) — then the rubric shows what it earned. */
+      reviewed: boolean
+      /** The reviewer gave other points than the ticked rubric adds up to (the reason stays with staff). */
+      adjusted: boolean
+      rubric: { id: string; text: string; points: number; earned: boolean }[]
+      comment: string
+    }
 
 export type ResultQuestion = StudentQuestion & {
   answer: GradedAnswer | null
@@ -146,8 +155,22 @@ function resultKey(q: GradedQuestion, score: QuestionScore | undefined): ResultK
       }
     case "trace":
       return { type: "trace", diff: detail?.type === "trace" ? detail.diff : [] }
-    case "short":
-      return { type: "short" }
+    case "short": {
+      // The review's reason and reviewer stay with staff (the review queue).
+      const review = score?.review ?? null
+      return {
+        type: "short",
+        reviewed: review !== null,
+        adjusted: review !== null && review.points !== rubricSum(q, review.rubricIds),
+        rubric: q.rubric.map((r) => ({
+          id: r.id,
+          text: r.text,
+          points: r.points,
+          earned: review?.rubricIds.includes(r.id) ?? false,
+        })),
+        comment: review?.comment ?? "",
+      }
+    }
   }
 }
 

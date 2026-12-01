@@ -126,9 +126,37 @@ function Answer({ q }: { q: ResultQuestion }) {
     return <TraceDiff diff={q.key.diff} legend="เทียบกับผลลัพธ์ที่ถูก" empty="(ไม่ได้ตอบ)" />
   }
   const text = typeof q.answer === "string" ? q.answer : ""
-  return text ? (
-    <p className="whitespace-pre-wrap rounded-lg border border-gray-200 p-3 text-slate-700">{text}</p>
-  ) : (
-    <p className="text-slate-400">(ไม่ได้ตอบ)</p>
+  return (
+    <div className="flex flex-col gap-2">
+      {text ? (
+        <p className="whitespace-pre-wrap rounded-lg border border-gray-200 p-3 text-slate-700">{text}</p>
+      ) : (
+        <p className="text-slate-400">(ไม่ได้ตอบ)</p>
+      )}
+      {q.key.type === "short" && q.key.reviewed && <ShortReview review={q.key} />}
+    </div>
+  )
+}
+
+/** The rubric a short answer earned and the reviewer's comment (#142). */
+function ShortReview({ review }: { review: Extract<ResultQuestion["key"], { type: "short" }> }) {
+  return (
+    <>
+      <ul className="flex flex-col gap-1">
+        {review.rubric.map((r) => (
+          <li key={r.id} className={`flex items-start gap-2 ${r.earned ? "text-green-700" : "text-slate-400"}`}>
+            {r.earned ? <FaCheck className="mt-1 h-3 w-3 shrink-0" /> : <FaTimes className="mt-1 h-3 w-3 shrink-0" />}
+            <span className="flex-1">{r.text}</span>
+            <span className="shrink-0 text-xs">{r.points} คะแนน</span>
+          </li>
+        ))}
+      </ul>
+      {review.adjusted && <p className="text-xs text-slate-500">ผู้ตรวจปรับคะแนนข้อนี้ต่างจากผลรวม rubric</p>}
+      {review.comment && (
+        <p className="whitespace-pre-wrap rounded-lg bg-amber-50 p-3 text-slate-700">
+          <span className="font-medium">ความเห็นจากผู้ตรวจ:</span> {review.comment}
+        </p>
+      )}
+    </>
   )
 }
