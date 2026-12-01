@@ -8,6 +8,7 @@ import type { Role } from "@/lib/roles"
 import { isSectionOn } from "@/lib/courses/features"
 import { canManageCourses } from "@/lib/courses/access"
 import { isCourseScopedPath } from "@/lib/courses/scope"
+import { formatTerm } from "@/lib/courses/term"
 import type { CourseOption } from "./AppShell"
 import { useConfirmLeave } from "./NavigationGuard"
 import { BrandMark } from "@/components/ui/BrandMark"
@@ -119,7 +120,7 @@ function CourseSwitcher({
             >
               <span className="font-medium">{c.code}</span>
               <span className="truncate text-xs text-slate-400">
-                {c.year}/{c.semester} · {c.nameTh}
+                {formatTerm(c)} · {c.nameTh}
               </span>
             </button>
           ))}

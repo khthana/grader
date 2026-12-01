@@ -248,6 +248,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 
 ### Course roster & management (ADR 0001)
 - **Domain (see `CONTEXT.md`):** a roster student is a User with the Student role linked to a Course via an Enrollment; course-local fields (group/program/year) live on the enrollment, identity (sid/`id_code`, prefix, name) on the user.
+- **Term (ภาคการศึกษา, #152)** — `src/lib/courses/term.ts` (pure, client-safe) is the one rule: `formatTerm(course)` writes it semester first, `2/2569` (switcher, course table, duplicate dialog, every page subtitle — never `{year}/{semester}` by hand); `newestTermFirst` = newest Term first (year, semester descending), then code — `listCoursesForUser` / `listCourses` sort with it, so every list of Courses inherits it.
 - **Access helpers** (`src/lib/courses/access.ts`, pure): `resolveActiveCourse(courses, slug?)` — matches on `"code/year/semester"` slug string; `canManageCourses(roles)` (Admin/Instructor); `isTeachingStaff(roles)`. These are role-only — course-scoped rights come from `resolveCourseAccess` (`src/lib/courses/course-access.ts`).
 - **Route gating:** `authorizeCourse` in `src/lib/courses/authorize.ts` — 401 / 404 / 403-not-entitled / 403-non-staff (staff) / 403-non-manager (mutate, manage — TA is read-only), all scoped to this course. Every `/api/courses*` route uses it via `courseRoute`.
 - **Enroll service:** `src/lib/enrollments/enroll.ts#enrollStudent`.
@@ -313,7 +314,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 5. `GradeResult = { pointsEarned, pointsMax, totalTests, passedTests, results[], feedback }` returned to client.
 
 ## Testing
-- **Vitest** (node environment, `@` alias in `vitest.config.ts`); tests are `src/**/*.test.ts`. **1708 tests / 150 files** as of 2026-12-01. Tests use pg-mem — **no Docker required** (independent of the Compose stack).
+- **Vitest** (node environment, `@` alias in `vitest.config.ts`); tests are `src/**/*.test.ts`. **1712 tests / 151 files** as of 2026-12-01. Tests use pg-mem — **no Docker required** (independent of the Compose stack).
 - Pure modules are unit-tested directly (session, password, roles, breadcrumbs, validation, import, name).
 - Repository + route handlers are integration-tested against **pg-mem** (in-memory Postgres, no Docker): build a pool with `newDb()` + `mem.public.none(schema.sql)` + `mem.adapters.createPg()`, inject via `setTestDb`, seed through the repository. Route handlers are imported and called with a `NextRequest`; auth is exercised with real `createSessionToken` cookies.
 - **pg-mem gotchas:** BEGIN/ROLLBACK are accepted but **don't undo writes** (test atomicity by asserting writes run on the transaction connection — see the duplicate route test); no `trim()`; no correlated subqueries; weak `ON CONFLICT` (use DELETE + INSERT); explicit casts (`$1::int`); no `STRING_AGG` (use second query + JS); no `DISTINCT ON` (use subquery with `MAX(submitted_at)` + inner join); schema path `../` count must match test file depth exactly.

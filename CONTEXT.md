@@ -37,10 +37,24 @@ A **User** who carries the Student role. There is no separate roster-only studen
 record — a roster entry *is* a User. A Student logs in to submit code.
 
 ### Course
-A subject offering (e.g. `01076021 · โครงสร้างข้อมูลและอัลกอริทึม`). Has a code, a
-Thai name, an English name, and a **Course Language**. Owns a roster of enrolled
-Students. Selectable via the navbar course switcher. Courses are managed
-(created/edited) by Admin/Instructor.
+One subject taught in one **Term** (e.g. `01076021 · โครงสร้างข้อมูลและอัลกอริทึม`
+in `2/2569`), identified by its code and Term — the same code in `2/2570` is another
+Course, with its own Problems, scores and roster. Has a Thai name, an English name,
+and a **Course Language**. Owns a roster of enrolled Students. Selectable via the
+navbar course switcher, which always shows its Term. Courses are managed
+(created/edited) by Admin/Instructor; **Course Duplication** starts the next Term's.
+There is no separate "subject" spanning Terms — the code is only what those Courses share.
+_Avoid_: Course offering (as if it were something other than a Course), subject
+
+### Term (ภาคการศึกษา)
+Semester 1 or 2 of a Buddhist-era academic year, always written semester first:
+`2/2569`. There is no semester 3.
+_Avoid_: ปี/ภาค, `2569/2`
+
+### Earlier Term (ภาคเก่า)
+A **Course** whose viewer can also reach a Course with the same code in a later
+**Term**. Judged per viewer, from the Courses they can reach — there is no
+system-wide "current Term".
 
 ### Course Language (ภาษาของรายวิชา)
 The programming language a Course is taught and graded in — **Python** or **C** (ADR

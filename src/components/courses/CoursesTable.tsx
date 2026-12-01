@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { CourseFormDialog, type CourseValue } from "./CourseFormDialog"
 import { CourseStaffDialog } from "./CourseStaffDialog"
 import { CourseDuplicateDialog } from "./CourseDuplicateDialog"
+import { formatTerm } from "@/lib/courses/term"
 
 type DialogState = { mode: "create" } | { mode: "edit"; course: CourseValue } | null
 type CascadeCounts = { students: number; problems: number; submissions: number }
@@ -115,7 +116,7 @@ export function CoursesTable({ openCreate = false }: { openCreate?: boolean }) {
           <thead className="border-b border-gray-200 bg-slate-100 text-slate-600">
             <tr>
               <th className="px-4 py-3 text-left font-medium">รหัสวิชา</th>
-              <th className="px-4 py-3 text-left font-medium">ปี/ภาค</th>
+              <th className="px-4 py-3 text-left font-medium">ภาค/ปีการศึกษา</th>
               <th className="px-4 py-3 text-left font-medium">ชื่อวิชา</th>
               <th className="px-4 py-3 text-left font-medium">หลักสูตร</th>
               <th className="px-4 py-3 text-center font-medium">จัดการ</th>
@@ -138,7 +139,7 @@ export function CoursesTable({ openCreate = false }: { openCreate?: boolean }) {
               courses.map((c) => (
                 <tr key={`${c.code}/${c.year}/${c.semester}`} className="hover:bg-slate-50">
                   <td className="px-4 py-3 font-mono text-slate-600">{c.code}</td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">{c.year}/{c.semester}</td>
+                  <td className="px-4 py-3 text-slate-500 text-xs">{formatTerm(c)}</td>
                   <td className="px-4 py-3">
                     <div className="font-medium text-slate-800">{c.nameTh}</div>
                     <div className="text-xs text-slate-400">{c.nameEn}</div>

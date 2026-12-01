@@ -4,6 +4,7 @@ import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { findGradedQuizForCourse } from "@/lib/graded-quizzes/route-helpers"
 import { GradedQuizReport } from "@/components/graded-quizzes/GradedQuizReport"
+import { formatTerm } from "@/lib/courses/term"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; gid: string }>
@@ -23,7 +24,7 @@ export default async function GradedQuizReportPage({ params }: PageProps) {
     <div className="font-thai">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">รายงาน · {quiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester} · แบบทดสอบย่อย</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
       </div>
       <GradedQuizReport
         courseSlug={courseSlugString(slug)}

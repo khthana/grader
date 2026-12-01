@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
   const key = { code: input.code, year: input.year, semester: input.semester }
   if (await getCourseByKey(db, key)) {
     return NextResponse.json(
-      { errors: { code: "รายวิชา (รหัส/ปี/ภาค) นี้มีอยู่แล้ว" } },
+      { errors: { code: "รายวิชานี้ในภาคการศึกษานี้มีอยู่แล้ว" } },
       { status: 409 }
     )
   }

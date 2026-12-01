@@ -27,12 +27,12 @@ export const POST = courseRoute({ manage: true }, async (request, auth) => {
   if (!result.ok) {
     if (result.reason === "target-exists") {
       return NextResponse.json(
-        { error: "มีรายวิชาในปี/ภาคการศึกษานี้อยู่แล้ว" },
+        { error: "มีรายวิชานี้ในภาคการศึกษาปลายทางอยู่แล้ว" },
         { status: 409 }
       )
     }
     return NextResponse.json(
-      { error: "ปลายทางต้องเป็นปี/ภาคการศึกษาที่ต่างจากต้นทาง" },
+      { error: "ภาคการศึกษาปลายทางต้องต่างจากต้นทาง" },
       { status: 400 }
     )
   }

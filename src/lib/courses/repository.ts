@@ -1,6 +1,7 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey, CourseRecord } from "./types"
 import { DEFAULT_LANGUAGE } from "@/lib/languages"
+import { newestTermFirst } from "./term"
 import { disabledFeaturesOf, featuresFromDisabled, type CourseFeatures } from "./features"
 import { DEFAULT_CATEGORY, type CategorySettings } from "@/lib/graded-quizzes/category"
 export type { Queryable, CourseKey, CourseRecord }
@@ -279,9 +280,9 @@ export async function listCoursesForUser(
 ): Promise<CourseRecord[]> {
   if (roles.includes("Admin")) {
     const { rows } = await db.query<CourseRow>(
-      `SELECT ${SELECT_COLS} FROM courses ORDER BY code, year, semester`
+      `SELECT ${SELECT_COLS} FROM courses`
     )
-    return rows.map(toRecord)
+    return rows.map(toRecord).sort(newestTermFirst)
   }
 
   const { rows } = await db.query<CourseRow>(
@@ -294,11 +295,10 @@ export async function listCoursesForUser(
        SELECT course_code, course_year, course_semester FROM enrollments WHERE user_id = $1::int
      ) entitled ON entitled.course_code = c.code
                AND entitled.course_year = c.year
-               AND entitled.course_semester = c.semester
-     ORDER BY c.code, c.year, c.semester`,
+               AND entitled.course_semester = c.semester`,
     [userId]
   )
-  return rows.map(toRecord)
+  return rows.map(toRecord).sort(newestTermFirst)
 }
 
 // How a user is linked to one course offering: on its staff
@@ -326,7 +326,7 @@ export async function getCourseMembership(
 
 export async function listCourses(db: Queryable): Promise<CourseRecord[]> {
   const { rows } = await db.query<CourseRow>(
-    `SELECT ${SELECT_COLS} FROM courses ORDER BY code, year, semester`
+    `SELECT ${SELECT_COLS} FROM courses`
   )
-  return rows.map(toRecord)
+  return rows.map(toRecord).sort(newestTermFirst)
 }

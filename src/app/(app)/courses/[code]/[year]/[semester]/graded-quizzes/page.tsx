@@ -7,6 +7,7 @@ import { listGradedQuizzesForStudent } from "@/lib/graded-quizzes/student-access
 import type { StudentGradedQuizItem } from "@/lib/graded-quizzes/student-view"
 import { GradedQuizzesTable } from "@/components/graded-quizzes/GradedQuizzesTable"
 import { SittingStatusBadge } from "@/components/graded-quizzes/SittingStatusBadge"
+import { formatTerm } from "@/lib/courses/term"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
@@ -27,7 +28,7 @@ export default async function CourseGradedQuizzesPage({ params }: PageProps) {
     <div className="font-thai">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">แบบทดสอบย่อย</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester}</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
       {access.staff ? (
         <GradedQuizzesTable courseSlug={courseSlugString(slug)} coursePath={coursePath} canManage={access.manager} />

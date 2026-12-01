@@ -4,6 +4,7 @@ import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { listWeeks } from "@/lib/weeks/repository"
 import { QuizImportForm } from "@/components/quizzes/QuizImportForm"
+import { formatTerm } from "@/lib/courses/term"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
@@ -23,7 +24,7 @@ export default async function NewQuizPage({ params }: PageProps) {
     <div className="font-thai">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">นำเข้าแบบทดสอบ</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester}</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
       <QuizImportForm
         courseSlug={courseSlugString(slug)}

@@ -7,6 +7,7 @@ import { findGradedQuizForCourse } from "@/lib/graded-quizzes/route-helpers"
 import { resolveStudentSitting } from "@/lib/graded-quizzes/student-access"
 import { GradedQuizDetail } from "@/components/graded-quizzes/GradedQuizDetail"
 import { GradedQuizSitting } from "@/components/graded-quizzes/GradedQuizSitting"
+import { formatTerm } from "@/lib/courses/term"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; gid: string }>
@@ -31,7 +32,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
       <div className="font-thai">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-primary">{sitting.quiz.title}</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester} · แบบทดสอบย่อย</p>
+          <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
         </div>
         <GradedQuizSitting
           courseSlug={courseSlugString(slug)}
@@ -50,7 +51,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
     <div className="font-thai">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">{gradedQuiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester} · แบบทดสอบย่อย</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
       </div>
       <GradedQuizDetail
         gradedQuiz={gradedQuiz}

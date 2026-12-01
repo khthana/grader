@@ -103,6 +103,27 @@ describe("course repository", () => {
     expect(courses.map((c) => c.code)).toEqual(["MINE"])
   })
 
+  it("lists the newest Term first, then by code — for an Admin and for a linked user (#152)", async () => {
+    const admin = await createUser(db, { email: "admin@kmitl.ac.th", name: "Admin" })
+    await assignRole(db, admin.id, "Admin")
+    const ins = await createUser(db, { email: "ins@kmitl.ac.th", name: "Ins" })
+    await assignRole(db, ins.id, "Instructor")
+    for (const [code, year, semester] of [
+      ["B", 2569, 2],
+      ["A", 2569, 1],
+      ["A", 2570, 1],
+      ["A", 2569, 2],
+    ] as const) {
+      const key = await createCourse(db, { code, year, semester, nameTh: code, nameEn: code })
+      await assignInstructor(db, key, ins.id)
+    }
+    const order = ["A 1/2570", "A 2/2569", "B 2/2569", "A 1/2569"]
+    const terms = (cs: { code: string; year: number; semester: number }[]) =>
+      cs.map((c) => `${c.code} ${c.semester}/${c.year}`)
+    expect(terms(await listCoursesForUser(db, admin.id, ["Admin"]))).toEqual(order)
+    expect(terms(await listCoursesForUser(db, ins.id, ["Instructor"]))).toEqual(order)
+  })
+
   it("returns no courses for a user with no assignments", async () => {
     const ta = await createUser(db, { email: "ta@kmitl.ac.th", name: "TA" })
     await assignRole(db, ta.id, "TA")

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { FaTimes } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import type { CourseValue } from "./CourseFormDialog"
+import { formatTerm } from "@/lib/courses/term"
 
 interface Props {
   source: CourseValue
@@ -37,8 +38,8 @@ export function CourseDuplicateDialog({ source, onClose, onSaved }: Props) {
         return
       }
       const body = await res.json().catch(() => ({}))
-      if (res.status === 409) setError("มีรายวิชาในปี/ภาคการศึกษานี้อยู่แล้ว")
-      else if (res.status === 400) setError(body.error ?? "ปี/ภาคการศึกษาปลายทางไม่ถูกต้อง")
+      if (res.status === 409) setError("มีรายวิชานี้ในภาคการศึกษาปลายทางอยู่แล้ว")
+      else if (res.status === 400) setError(body.error ?? "ภาคการศึกษาปลายทางไม่ถูกต้อง")
       else notify("error", "เกิดข้อผิดพลาด ไม่สามารถทำซ้ำได้")
     } catch {
       notify("error", "เกิดข้อผิดพลาดในการเชื่อมต่อ")
@@ -61,7 +62,7 @@ export function CourseDuplicateDialog({ source, onClose, onSaved }: Props) {
           <span className="font-medium text-slate-700">
             {source.code} · {source.nameTh}
           </span>{" "}
-          ({source.year}/{source.semester}) ไปยังภาคการศึกษาใหม่
+          ({formatTerm(source)}) ไปยังภาคการศึกษาใหม่
         </p>
 
         <div className="grid grid-cols-2 gap-4">

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { ProblemsTable } from "@/components/problems/ProblemsTable"
+import { formatTerm } from "@/lib/courses/term"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
@@ -23,7 +24,7 @@ export default async function CourseProblemsPage({ params }: PageProps) {
     <div className="font-thai">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">โจทย์ปัญหา</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester}</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
       <ProblemsTable
         courseSlug={courseSlug}
