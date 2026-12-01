@@ -457,7 +457,8 @@ Quiz is taken as a percentage (no counted attempt = 0%); the Course's lowest **N
 percentages are dropped; the rest are summed as raw points over their full marks and
 scaled to the Course's chosen total (e.g. 10). Of two equal percentages the one with more
 full marks is dropped first. A short answer still unreviewed when results are released
-counts 0 until it is. A Graded Quiz not yet released counts for
+counts 0 until it is — the Gradebook, its export and the Scorebook say which Quizzes still
+have answers waiting and mark the Category Score as not yet final. A Graded Quiz not yet released counts for
 nothing — it is neither shown to Students nor included. Set per Course, independent of
 the Syllabus's **Assessment Components**.
 

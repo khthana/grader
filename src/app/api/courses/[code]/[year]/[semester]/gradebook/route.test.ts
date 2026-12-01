@@ -6,6 +6,7 @@ import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
 import { seedAttempt, seedGradedQuiz } from "@/lib/test-support/graded-quiz"
 import { saveAttemptAnswers } from "@/lib/graded-quizzes/attempt-repository"
+import { saveShortReview } from "@/lib/graded-quizzes/grading-repository"
 import { setGradedQuizReleased } from "@/lib/graded-quizzes/repository"
 import { getCourseByKey, updateCourse } from "@/lib/courses/repository"
 import { loadGradedQuizSection } from "@/lib/graded-quizzes/scores-loader"
@@ -34,6 +35,7 @@ describe("GET gradebook — sections per Feature (#146)", () => {
     const a = await seedAttempt(f.db, f.course, quizId, userId, { startedMinAgo: 30, deadlineInMs: 600_000 })
     await saveAttemptAnswers(f.db, a.id, answers as never)
     await f.db.query(`UPDATE graded_attempts SET deadline_at = $2 WHERE id = $1`, [a.id, new Date(Date.now() - 60_000)])
+    return a
   }
 
   beforeEach(async () => {
@@ -66,7 +68,8 @@ describe("GET gradebook — sections per Feature (#146)", () => {
     expect(gq.quizzes).toEqual([expect.objectContaining({ id: released, max: 6 })])
     const row = (id: number) => gq.students.find((s: { userId: number }) => s.userId === id)
     expect(row(s1.id)).toMatchObject({ scores: { [released]: 1 }, category: 1.67 })
-    expect(row(s2.id)).toMatchObject({ scores: { [released]: null }, category: 0 })
+    expect(row(s2.id)).toMatchObject({ scores: { [released]: null }, pending: { [released]: 0 }, category: 0 })
+    expect(row(s1.id).pending).toEqual({ [released]: 0 }) // a blank short answer is 0, not waiting
     expect(Object.keys(row(s1.id).scores)).not.toContain(String(unreleased))
   })
 
@@ -95,6 +98,20 @@ describe("GET gradebook — sections per Feature (#146)", () => {
     const mine = await loadGradedQuizSection(f.db, course, new Date(), { userId: s1.id })
     expect(mine.quizzes.map((q) => q.id)).toEqual([released])
     expect(mine.students).toEqual([expect.objectContaining({ userId: s1.id, scores: { [released]: 1 }, category: 1.67 })])
+  })
+
+  it("a short answer still waiting for review is counted as pending until it is reviewed (#148)", async () => {
+    const a = await sat(released, s2.id, { B1a: "B", C3: "ASan ไม่ติดตามค่า" })
+    const row = async () => (await read()).body.gradedQuiz.students.find((s: { userId: number }) => s.userId === s2.id)
+    expect(await row()).toMatchObject({ scores: { [released]: 1 }, pending: { [released]: 1 } })
+    // the Student's own Scorebook section says the same
+    const course = (await getCourseByKey(f.db, f.course))!
+    const mine = await loadGradedQuizSection(f.db, course, new Date(), { userId: s2.id })
+    expect(mine.students).toEqual([expect.objectContaining({ userId: s2.id, pending: { [released]: 1 } })])
+
+    const review = { rubricIds: ["r1"], points: 0.5, reason: "", comment: "" }
+    expect(await saveShortReview(f.db, { attemptId: a.id, questionId: "C3" }, review, f.ins.id, new Date())).toBe(true)
+    expect(await row()).toMatchObject({ scores: { [released]: 1.5 }, pending: { [released]: 0 } })
   })
 
   it("a Student is refused (staff only)", async () => {

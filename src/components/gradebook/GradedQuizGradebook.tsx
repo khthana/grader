@@ -1,11 +1,14 @@
 "use client"
 
 // The Graded Quiz section of the Gradebook (#146): a column per released Graded
-// Quiz (the effective total) and the Category Score. Read-only.
+// Quiz (the effective total) and the Category Score. Read-only. A Quiz with
+// short answers still waiting for review says so under its score, and that
+// row's Category Score is marked not final (#148).
 import { scoreTier, type ScoreTier } from "@/lib/gradebook/display"
 import { categoryHeader } from "@/lib/graded-quizzes/category"
 import { fullName } from "@/lib/users/name"
-import type { GradedQuizSection } from "@/lib/graded-quizzes/scores"
+import { isCategoryFinal, type GradedQuizSection } from "@/lib/graded-quizzes/scores"
+import { NOT_FINAL_LABEL, pendingLabel } from "@/lib/graded-quizzes/labels"
 
 const TIER_TEXT: Record<Exclude<ScoreTier, "empty">, string> = {
   hi: "text-green-700",
@@ -56,14 +59,21 @@ export function GradedQuizGradebook({ section }: { section: GradedQuizSection })
                   {quizzes.map((q) => {
                     const score = s.scores[q.id]
                     const tier = scoreTier(score, q.max)
+                    const pending = s.pending[q.id]
                     return (
                       <td key={q.id} className="border-l border-slate-100 px-3 py-3 text-center font-mono">
                         {tier === "empty" ? <span className="text-slate-300">–</span> : <span className={TIER_TEXT[tier]}>{score}</span>}
+                        {pending > 0 && (
+                          <span className="block font-thai text-xs whitespace-nowrap text-amber-600">+ {pendingLabel(pending)}</span>
+                        )}
                       </td>
                     )
                   })}
                   <td className="border-l border-slate-200 bg-blue-50/40 px-4 py-3 text-right font-semibold text-primary">
                     {s.category}
+                    {!isCategoryFinal(s) && (
+                      <span className="block text-xs font-normal whitespace-nowrap text-amber-600">{NOT_FINAL_LABEL}</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -72,7 +82,7 @@ export function GradedQuizGradebook({ section }: { section: GradedQuizSection })
         </div>
       )}
       <p className="text-xs text-slate-400">
-        ขาดสอบ = 0% · ตัด {settings.dropLowest} ครั้งที่ร้อยละต่ำสุด แล้วแปลงคะแนนดิบที่เหลือเป็น {settings.scaleTo} คะแนน · นับเฉพาะชุดที่ประกาศผลแล้ว
+        ขาดสอบ = 0% · ตัด {settings.dropLowest} ครั้งที่ร้อยละต่ำสุด แล้วแปลงคะแนนดิบที่เหลือเป็น {settings.scaleTo} คะแนน · นับเฉพาะชุดที่ประกาศผลแล้ว · ข้อตอบสั้นที่รอตรวจนับเป็น 0 จนกว่าจะตรวจ
       </p>
     </section>
   )

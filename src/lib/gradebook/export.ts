@@ -5,6 +5,8 @@
 import type { Gradebook } from "./repository"
 import type { GradedQuizSection } from "@/lib/graded-quizzes/scores"
 import { categoryHeader } from "@/lib/graded-quizzes/category"
+import { isCategoryFinal } from "@/lib/graded-quizzes/scores"
+import { NOT_FINAL_LABEL, pendingLabel } from "@/lib/graded-quizzes/labels"
 import type { ScorebookStatus } from "./status"
 
 const PERSON_HEADERS = ["#", "รหัสนักศึกษา", "คำนำหน้า", "ชื่อ - นามสกุล"]
@@ -55,13 +57,21 @@ export function gradebookToSheet(gradebook: Gradebook): string[][] {
 }
 
 // The Graded Quiz section (#146) as its own sheet: a column per released Quiz,
-// then the Category Score. A Quiz with no counted attempt is left blank.
+// then the Category Score. A Quiz with no counted attempt is left blank. The
+// last column, รอตรวจ, names each Quiz with short answers still waiting for
+// review — counted 0 so far, so that row's scores aren't final (#148).
 export function gradedQuizSectionToSheet(section: GradedQuizSection): string[][] {
   const header = [
     ...PERSON_HEADERS,
     ...section.quizzes.map((q) => `${q.title} (/${q.max})`),
     categoryHeader(section.settings),
+    "รอตรวจ",
   ]
+  const pendingNote = (s: GradedQuizSection["students"][number]) => {
+    if (isCategoryFinal(s)) return ""
+    const quizzes = section.quizzes.filter((q) => s.pending[q.id] > 0)
+    return `${quizzes.map((q) => `${q.title}: ${pendingLabel(s.pending[q.id])}`).join(", ")} — ${NOT_FINAL_LABEL}`
+  }
   const rows = section.students.map((s, idx) => [
     String(idx + 1),
     s.idCode ?? "",
@@ -69,6 +79,7 @@ export function gradedQuizSectionToSheet(section: GradedQuizSection): string[][]
     s.name,
     ...section.quizzes.map((q) => (s.scores[q.id] == null ? "" : String(s.scores[q.id]))),
     String(s.category),
+    pendingNote(s),
   ])
   return [header, ...rows]
 }

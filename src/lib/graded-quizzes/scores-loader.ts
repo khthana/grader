@@ -3,7 +3,8 @@
 // this read), each counted attempt's effective total, shaped by `scores.ts`.
 // Only released ones are settled — `scores.ts` drops the rest anyway. Not
 // `results.ts#loadResultInputs`: that reads the roster per quiz; here it is
-// read once. A short answer unreviewed at release counts 0 (`scoreTotals`).
+// read once. A short answer unreviewed at release counts 0 (`scoreTotals`) and
+// is passed on as `pending` (#148).
 import type { Queryable } from "@/lib/db"
 import type { CourseRecord } from "@/lib/courses/types"
 import { listQuizScores, settleQuiz } from "./grading-repository"
@@ -25,11 +26,18 @@ export async function loadGradedQuizSection(
     const attempts = await settleQuiz(db, q.id, now)
     const scores = await listQuizScores(db, q.id)
     const earned = new Map<number, number | null>()
+    const pending = new Map<number, number>()
     for (const a of attempts) {
       const rows = scores.get(a.id) ?? []
-      earned.set(a.userId, rows.length === 0 ? null : scoreTotals(rows).earned)
+      if (rows.length === 0) {
+        earned.set(a.userId, null)
+        continue
+      }
+      const totals = scoreTotals(rows)
+      earned.set(a.userId, totals.earned)
+      pending.set(a.userId, totals.pending)
     }
-    quizzes.push({ id: q.id, title: q.title, weekNo: q.weekNo, max: q.maxScore, releasedAt: q.releasedAt, earned })
+    quizzes.push({ id: q.id, title: q.title, weekNo: q.weekNo, max: q.maxScore, releasedAt: q.releasedAt, earned, pending })
   }
   const roster = await listLiveRoster(db, course)
   const students = roster

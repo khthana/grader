@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest"
-import { buildGradedQuizSection } from "./scores"
+import { buildGradedQuizSection, isCategoryFinal } from "./scores"
 
 const student = (userId: number) => ({ userId, idCode: `6${userId}`, title: null, name: `S${userId}` })
-const quiz = (id: number, releasedAt: string | null, earned: [number, number | null][], max = 10) => ({
+const quiz = (
+  id: number,
+  releasedAt: string | null,
+  earned: [number, number | null][],
+  max = 10,
+  pending: [number, number][] = []
+) => ({
   id,
   title: `Q${id}`,
   weekNo: id,
   max,
   releasedAt,
   earned: new Map(earned),
+  pending: new Map(pending),
 })
 
 describe("buildGradedQuizSection", () => {
@@ -38,9 +45,29 @@ describe("buildGradedQuizSection", () => {
     ])
   })
 
+  it("short answers still waiting for review are counted per quiz; the Category Score isn't final until none is (#148)", () => {
+    const s = buildGradedQuizSection({
+      settings,
+      quizzes: [
+        quiz(1, "2026-12-01T00:00:00Z", [[1, 4], [2, 9]], 10, [[1, 2]]),
+        quiz(2, "2026-12-01T00:00:00Z", [[1, 8], [2, 7]]),
+        quiz(3, null, [[2, 1]], 10, [[2, 3]]), // unreleased — never counted
+      ],
+      students: [student(1), student(2), student(3)],
+    })
+    expect(s.students.map((r) => [r.pending, isCategoryFinal(r)])).toEqual([
+      [{ 1: 2, 2: 0 }, false],
+      [{ 1: 0, 2: 0 }, true],
+      [{ 1: 0, 2: 0 }, true],
+    ])
+    // the formula is unchanged: the waiting answers count 0 meanwhile
+    expect(s.students[0]).toMatchObject({ scores: { 1: 4, 2: 8 }, category: 8 })
+  })
+
   it("no released quiz: no columns, every Category Score 0", () => {
     const s = buildGradedQuizSection({ settings, quizzes: [quiz(1, null, [[1, 10]])], students: [student(1)] })
     expect(s.quizzes).toEqual([])
-    expect(s.students[0]).toMatchObject({ scores: {}, category: 0 })
+    expect(s.students[0]).toMatchObject({ scores: {}, pending: {}, category: 0 })
+    expect(isCategoryFinal(s.students[0])).toBe(true)
   })
 })
