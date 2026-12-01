@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS courses (
   program    TEXT,                       -- default program for new enrollments
   language   TEXT    NOT NULL DEFAULT 'python',  -- problems inherit this (#63)
   disabled_features TEXT[] NOT NULL DEFAULT '{}', -- switched-off Course Features (#123)
+  graded_quiz_scale_to NUMERIC(6,2) NOT NULL DEFAULT 10, -- Graded Quiz Category Score: scaled to (#146)
+  graded_quiz_drop_lowest INTEGER NOT NULL DEFAULT 0,    -- … and the lowest N dropped
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (code, year, semester),

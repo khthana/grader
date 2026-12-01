@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react"
 import * as XLSX from "xlsx"
 import { scoreTier, paginate, type ScoreTier } from "@/lib/gradebook/display"
-import { gradebookToSheet } from "@/lib/gradebook/export"
+import { gradebookToSheet, gradedQuizSectionToSheet } from "@/lib/gradebook/export"
 import { fullName } from "@/lib/users/name"
 import type { GradebookStudent } from "@/lib/gradebook/repository"
+import type { GradedQuizSection } from "@/lib/graded-quizzes/scores"
+import { GradedQuizGradebook } from "./GradedQuizGradebook"
 
 type ScorebookStatus = "complete" | "late" | "missing" | "none-due"
 
@@ -59,18 +61,16 @@ function ScorePill({ score, pointsMax }: { score: number | null; pointsMax: numb
   )
 }
 
+// The Gradebook (#146): one section per Course Feature with scores — each null
+// from the API while its Feature is off — and one export with a sheet per section.
 export function GradebookTable({ courseSlug }: { courseSlug: string }) {
-  const [gradebook, setGradebook] = useState<Gradebook | null>(null)
+  const [data, setData] = useState<{ gradebook: Gradebook | null; gradedQuiz: GradedQuizSection | null } | null>(null)
   const [loading, setLoading] = useState(true)
-  const [page, setPage] = useState(1)
 
   useEffect(() => {
     fetch(`/api/courses/${courseSlug}/gradebook`)
       .then((r) => r.json())
-      .then(({ gradebook: gb }) => {
-        setGradebook(gb)
-        setPage(1)
-      })
+      .then(({ gradebook, gradedQuiz }) => setData({ gradebook: gradebook ?? null, gradedQuiz: gradedQuiz ?? null }))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [courseSlug])
@@ -79,7 +79,9 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
     return <div className="py-16 text-center text-sm text-slate-400 font-thai">กำลังโหลด...</div>
   }
 
-  if (!gradebook || gradebook.students.length === 0) {
+  const { gradebook, gradedQuiz } = data ?? { gradebook: null, gradedQuiz: null }
+  const students = gradebook?.students.length ?? gradedQuiz?.students.length ?? 0
+  if (students === 0) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400 font-thai">
         ยังไม่มีนักศึกษาในรายวิชานี้
@@ -87,6 +89,34 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
     )
   }
 
+  function exportXlsx() {
+    const wb = XLSX.utils.book_new()
+    if (gradebook) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(gradebookToSheet(gradebook)), "scorebook")
+    if (gradedQuiz) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(gradedQuizSectionToSheet(gradedQuiz)), "แบบทดสอบย่อย")
+    }
+    XLSX.writeFile(wb, `scorebook-${courseSlug.replace(/\//g, "-")}.xlsx`)
+  }
+
+  return (
+    <div className="flex flex-col gap-6 font-thai">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={exportXlsx}
+          className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
+        >
+          ส่งออก Excel
+        </button>
+      </div>
+      {gradebook && <ProgrammingGradebook gradebook={gradebook} showHeading={gradedQuiz !== null} />}
+      {gradedQuiz && <GradedQuizGradebook section={gradedQuiz} />}
+    </div>
+  )
+}
+
+function ProgrammingGradebook({ gradebook, showHeading }: { gradebook: Gradebook; showHeading: boolean }) {
+  const [page, setPage] = useState(1)
   const { problems, students } = gradebook
   const weekNos = [...new Set(problems.map((p) => p.weekNo))].sort((a, b) => a - b)
   const totalMax = problems.reduce((s, p) => s + p.pointsMax, 0)
@@ -105,16 +135,10 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
   const { pageItems, pageCount, page: current } = paginate(students, page, PER_PAGE)
   const offset = (current - 1) * PER_PAGE
 
-  function exportXlsx() {
-    const ws = XLSX.utils.aoa_to_sheet(gradebookToSheet(gradebook!))
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, "scorebook")
-    XLSX.writeFile(wb, `scorebook-${courseSlug.replace(/\//g, "-")}.xlsx`)
-  }
-
   return (
-    <div className="flex flex-col gap-3 font-thai">
-      {/* Legend + export */}
+    <section className="flex flex-col gap-3 font-thai">
+      {showHeading && <h2 className="text-lg font-semibold text-primary">โจทย์เขียนโปรแกรม</h2>}
+      {/* Legend */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
           {(Object.keys(STATUS_META) as ScorebookStatus[]).map((s) => (
@@ -124,13 +148,6 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
             </span>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={exportXlsx}
-          className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
-        >
-          ส่งออก Excel
-        </button>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
@@ -234,6 +251,6 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
           </button>
         </div>
       )}
-    </div>
+    </section>
   )
 }

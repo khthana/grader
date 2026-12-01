@@ -13,6 +13,7 @@ import { validateCourseInput } from "@/lib/courses/validation"
 import { resolveActiveRole, type Role } from "@/lib/roles"
 import { safeLog } from "@/lib/logs"
 import { ALL_FEATURES_ON, parseCourseFeatures } from "@/lib/courses/features"
+import { DEFAULT_CATEGORY, parseCategorySettings } from "@/lib/graded-quizzes/category"
 
 // The signed-in user's entitled courses. Entitlement follows the *active* role
 // (navbar switcher), so an Admin acting as Instructor sees only the courses
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
     program?: string
     language?: string
     features?: unknown
+    gradedQuizCategory?: unknown
   }
   const input = {
     code: (body.code ?? "").trim(),
@@ -65,7 +67,9 @@ export async function POST(request: NextRequest) {
   const { valid, errors } = validateCourseInput(input)
   const features = parseCourseFeatures(body.features, ALL_FEATURES_ON)
   if (!features.ok) errors.features = features.error
-  if (!valid || !features.ok) return NextResponse.json({ errors }, { status: 400 })
+  const category = parseCategorySettings(body.gradedQuizCategory, DEFAULT_CATEGORY)
+  if (!category.ok) errors.gradedQuizCategory = category.error
+  if (!valid || !features.ok || !category.ok) return NextResponse.json({ errors }, { status: 400 })
 
   const db = getDb()
   const key = { code: input.code, year: input.year, semester: input.semester }
@@ -85,6 +89,7 @@ export async function POST(request: NextRequest) {
     program: input.program ?? null,
     language: input.language,
     features: features.features,
+    gradedQuizCategory: category.settings,
   })
   await assignInstructor(db, course, user.id)
   await seedWeeks(db, course)

@@ -6,6 +6,7 @@ import { canChangeCourseLanguage } from "@/lib/courses/access"
 import { validateCourseLanguage } from "@/lib/courses/validation"
 import { safeLog } from "@/lib/logs"
 import { featureChangeDetail, parseCourseFeatures } from "@/lib/courses/features"
+import { categoryChangeDetail, parseCategorySettings } from "@/lib/graded-quizzes/category"
 import { sweepAttachmentsQuietly } from "@/lib/materials/attachments/sweep"
 
 export const GET = courseRoute({ manage: true }, async (_request, auth) => {
@@ -23,6 +24,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     program?: string
     language?: string
     features?: unknown
+    gradedQuizCategory?: unknown
   }
   const nameTh = (body.nameTh ?? "").trim()
   const nameEn = (body.nameEn ?? "").trim()
@@ -34,6 +36,11 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
   const features = parseCourseFeatures(body.features, course.features)
   if (!features.ok) {
     return NextResponse.json({ errors: { features: features.error } }, { status: 400 })
+  }
+  // The Category Score setting likewise — omitted keeps the stored one (#146).
+  const category = parseCategorySettings(body.gradedQuizCategory, course.gradedQuizCategory)
+  if (!category.ok) {
+    return NextResponse.json({ errors: { gradedQuizCategory: category.error } }, { status: 400 })
   }
 
   const db = getDb()
@@ -63,6 +70,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     program: body.program?.trim() || null,
     language,
     features: features.features,
+    gradedQuizCategory: category.settings,
   })
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -71,7 +79,13 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     actorEmail: user.email,
     action: "course.update",
     targetEmail: course.code,
-    detail: featureChangeDetail(course.features, features.features),
+    detail:
+      [
+        featureChangeDetail(course.features, features.features),
+        categoryChangeDetail(course.gradedQuizCategory, category.settings),
+      ]
+        .filter(Boolean)
+        .join(", ") || null,
   })
   return NextResponse.json(updated)
 })

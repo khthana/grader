@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { gradebookToSheet } from "./export"
+import { gradebookToSheet, gradedQuizSectionToSheet } from "./export"
 import type { Gradebook } from "./repository"
 
 function gb(overrides: Partial<Gradebook> = {}): Gradebook {
@@ -92,5 +92,24 @@ describe("gradebookToSheet", () => {
   it("returns only the header row when there are no students", () => {
     const sheet = gradebookToSheet(gb({ students: [] }))
     expect(sheet).toHaveLength(1)
+  })
+})
+
+describe("gradedQuizSectionToSheet (#146)", () => {
+  it("identity, a column per released quiz with its full marks, then the Category Score", () => {
+    const sheet = gradedQuizSectionToSheet({
+      settings: { scaleTo: 10, dropLowest: 1 },
+      quizzes: [
+        { id: 7, title: "Quiz 1", weekNo: 2, max: 6 },
+        { id: 9, title: "Quiz 2", weekNo: null, max: 12 },
+      ],
+      students: [
+        { userId: 5, idCode: "64010001", title: "นาย", name: "สมชาย ใจดี", scores: { 7: 4.5, 9: null }, category: 7.5 },
+      ],
+    })
+    expect(sheet).toEqual([
+      ["#", "รหัสนักศึกษา", "คำนำหน้า", "ชื่อ - นามสกุล", "Quiz 1 (/6)", "Quiz 2 (/12)", "คะแนนหมวด (/10 ตัด 1 ครั้ง)"],
+      ["1", "64010001", "นาย", "สมชาย ใจดี", "4.5", "", "7.5"],
+    ])
   })
 })

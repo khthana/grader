@@ -6,7 +6,7 @@ import { parseCourseSlug } from "./slug"
 import { resolveAccessToCourse } from "./course-access"
 import type { UserWithRoles } from "@/lib/users/repository"
 import type { CourseRecord } from "./types"
-import { isFeatureOn, type CourseFeature } from "./features"
+import { isFeatureOn, type FeatureGate } from "./features"
 
 // `staff` / `manager` are rights in *this* course (#74) — from staffing it,
 // not from a global role — so handlers branch on these, never on user.roles.
@@ -29,7 +29,7 @@ export interface CourseRouteOptions {
   manage?: boolean
   // The Course Feature the route belongs to: switched off → 404 for everyone,
   // Admin included (#124).
-  feature?: CourseFeature
+  feature?: FeatureGate
 }
 
 // Resolve + authorize a course-scoped request:

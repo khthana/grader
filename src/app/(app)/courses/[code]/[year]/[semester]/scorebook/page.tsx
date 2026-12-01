@@ -3,6 +3,9 @@ import { Suspense } from "react"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getDb } from "@/lib/db"
 import { getFeatureAccess } from "@/lib/courses/server"
+import { isFeatureOn, SCORES_FEATURES } from "@/lib/courses/features"
+import { loadGradedQuizSection } from "@/lib/graded-quizzes/scores-loader"
+import { GradedQuizScorebook } from "@/components/scorebook/GradedQuizScorebook"
 import { getUserById } from "@/lib/users/repository"
 import { fullName } from "@/lib/users/name"
 import { ScoreList } from "@/components/scorebook/ScoreList"
@@ -20,8 +23,13 @@ export default async function CourseScorebookPage({ params, searchParams }: Page
   if (!slug) notFound()
 
   // Self-check (don't rely on the layout alone — they render in parallel, #73).
-  const access = await getFeatureAccess(slug, "programming")
+  // Programming or Graded Quizzes; a section per Feature on (#146).
+  const access = await getFeatureAccess(slug, SCORES_FEATURES)
   if (!access) notFound()
+  const programming = isFeatureOn(access.course, "programming")
+  const gradedQuiz = isFeatureOn(access.course, "graded-quiz")
+    ? await loadGradedQuizSection(getDb(), access.course, new Date(), { userId: access.user.id })
+    : null
   const sessionUser = access.user
   const userDetail = await getUserById(getDb(), sessionUser.id)
 
@@ -43,13 +51,16 @@ export default async function CourseScorebookPage({ params, searchParams }: Page
         <h1 className="text-2xl font-semibold text-primary">สมุดคะแนนของฉัน</h1>
         <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>
       </div>
-      <Suspense>
-        <ScoreList
-          courseSlug={courseSlug}
-          coursePath={coursePath}
-          initialWeek={initialWeek}
-        />
-      </Suspense>
+      {programming && (
+        <Suspense>
+          <ScoreList
+            courseSlug={courseSlug}
+            coursePath={coursePath}
+            initialWeek={initialWeek}
+          />
+        </Suspense>
+      )}
+      {gradedQuiz && <GradedQuizScorebook section={gradedQuiz} />}
     </div>
   )
 }

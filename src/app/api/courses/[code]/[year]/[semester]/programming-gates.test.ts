@@ -6,7 +6,6 @@ import { POST as RUN_REFERENCE } from "./problems/run-reference/route"
 import { POST as GENERATE } from "./problems/generate/route"
 import { GET as SUBMISSIONS } from "./problems/[pid]/submissions/route"
 import { GET as GET_SUBMISSION, PUT as REVIEW } from "./problems/[pid]/submissions/[sid]/route"
-import { GET as GRADEBOOK } from "./gradebook/route"
 import { GET as ASSIGNMENTS } from "./assignments/route"
 import { GET as WEEKS } from "./weeks/route"
 import { POST as IMPORT_QUIZ } from "./quizzes/route"
@@ -25,7 +24,7 @@ type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<Ne
 type RouteCase = [string, Handler, "GET" | "PUT" | "POST" | "DELETE", Record<string, string>]
 
 // Programming Assignments switched off → Problems and everything built on them
-// absent for everyone (#126): every problems / gradebook / assignments route and
+// absent for everyone (#126): every problems / assignments route and
 // /api/grade 404 — the runner is never called — while Weeks stay (Quizzes use
 // them); switching back on finds Problems, Test Cases and Submissions intact.
 describe("programming API with Programming Assignments off (#126)", () => {
@@ -114,12 +113,11 @@ describe("programming API with Programming Assignments off (#126)", () => {
       ["GET submissions", SUBMISSIONS, "GET", p],
       ["GET submission", GET_SUBMISSION, "GET", { ...p, sid: String(submissionId) }],
       ["PUT submission", REVIEW, "PUT", { ...p, sid: String(submissionId) }],
-      ["GET gradebook", GRADEBOOK, "GET", {}],
       ["GET assignments", ASSIGNMENTS, "GET", {}],
     ]
   }
 
-  it("every problems, gradebook and assignments route answers 404 to a Student, an Instructor and an Admin", async () => {
+  it("every problems and assignments route answers 404 to a Student, an Instructor and an Admin", async () => {
     await setProgramming(false)
     for (const email of [student.email, f.ins.email, adminEmail]) {
       // Every body is {} — the gate answers before any route parses it.

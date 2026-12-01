@@ -6,6 +6,7 @@ import { validateCourseInput } from "@/lib/courses/validation"
 import { isCourseLanguageLocked } from "@/lib/courses/access"
 import { courseSlugString } from "@/lib/courses/slug"
 import { DEFAULT_LANGUAGE, LANGUAGE_OPTIONS } from "@/lib/languages"
+import { DEFAULT_CATEGORY, parseCategorySettings, type CategorySettings } from "@/lib/graded-quizzes/category"
 import { useToast } from "@/components/shell/ToastProvider"
 import {
   ALL_FEATURES_ON,
@@ -25,6 +26,7 @@ export interface CourseValue {
   program: string | null
   language: string
   features: CourseFeatures
+  gradedQuizCategory: CategorySettings
 }
 
 type FormState = { code: string; year: string; semester: string; nameTh: string; nameEn: string; program: string; language: string }
@@ -48,6 +50,11 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
     language: course?.language ?? DEFAULT_LANGUAGE,
   })
   const [features, setFeatures] = useState<CourseFeatures>(course ? course.features : ALL_FEATURES_ON)
+  // The Graded Quiz Category Score setting (#146), typed as text until saved.
+  const [category, setCategory] = useState(() => {
+    const c = course?.gradedQuizCategory ?? DEFAULT_CATEGORY
+    return { scaleTo: String(c.scaleTo), dropLowest: String(c.dropLowest) }
+  })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   // Edit mode: the language is frozen once the course has problems. Until the
@@ -92,7 +99,12 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
       language: form.language,
     }
     const { valid, errors: ve } = validateCourseInput(input)
-    if (!valid) {
+    // Sent only while Graded Quizzes are on — off, the stored setting is kept.
+    const sendCategory = features["graded-quiz"]
+    const gradedQuizCategory = { scaleTo: Number(category.scaleTo), dropLowest: Number(category.dropLowest) }
+    const parsedCategory = parseCategorySettings(gradedQuizCategory, DEFAULT_CATEGORY)
+    if (sendCategory && !parsedCategory.ok) ve.gradedQuizCategory = parsedCategory.error
+    if (!valid || ve.gradedQuizCategory) {
       setErrors(ve)
       return
     }
@@ -104,7 +116,7 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...input, features }),
+        body: JSON.stringify({ ...input, features, ...(sendCategory ? { gradedQuizCategory } : {}) }),
       })
       if (res.ok) {
         notify("success", isEdit ? "บันทึกรายวิชาแล้ว" : "เพิ่มรายวิชาแล้ว")
@@ -225,6 +237,27 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
                             </option>
                           ))}
                         </select>
+                      </Field>
+                    </div>
+                  )}
+                  {/* The Category Score only concerns Graded Quizzes — shown under them (#146). */}
+                  {feature === "graded-quiz" && features["graded-quiz"] && (
+                    <div className="ml-6 mt-2">
+                      <Field
+                        label="คะแนนหมวดแบบทดสอบย่อย"
+                        error={errors.gradedQuizCategory}
+                        hint="แต่ละครั้งคิดเป็นร้อยละ (ขาดสอบ = 0%) ตัดครั้งที่ต่ำสุดออก แล้วแปลงคะแนนดิบที่เหลือเป็นคะแนนเต็มของหมวด"
+                      >
+                        <div className="mt-1 grid grid-cols-2 gap-3">
+                          <label className="text-xs text-slate-500">
+                            คะแนนเต็ม
+                            <Input value={category.scaleTo} onChange={(v) => setCategory((c) => ({ ...c, scaleTo: v }))} error={!!errors.gradedQuizCategory} />
+                          </label>
+                          <label className="text-xs text-slate-500">
+                            ตัดครั้งที่ต่ำสุด (ครั้ง)
+                            <Input value={category.dropLowest} onChange={(v) => setCategory((c) => ({ ...c, dropLowest: v }))} error={!!errors.gradedQuizCategory} />
+                          </label>
+                        </div>
                       </Field>
                     </div>
                   )}

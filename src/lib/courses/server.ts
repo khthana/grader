@@ -10,7 +10,7 @@ import { resolveActiveCourse } from "./access"
 import { resolveCourseAccess, type CourseAccess } from "./course-access"
 import type { UserWithRoles } from "@/lib/users/repository"
 import type { CourseKey } from "./types"
-import { featureAccess, type CourseFeature } from "./features"
+import { featureAccess, type FeatureGate } from "./features"
 
 export interface CourseContext {
   courses: CourseRecord[]
@@ -54,6 +54,6 @@ export function getCourseAccess(key: CourseKey) {
 // The same, for a page of one Course Feature: also null when that Feature is
 // switched off in the course — absent for everyone, Admin included (#124). Every
 // page of a Feature reads its access through this, so none can forget the check.
-export async function getFeatureAccess(key: CourseKey, feature: CourseFeature) {
+export async function getFeatureAccess(key: CourseKey, feature: FeatureGate) {
   return featureAccess(await getCourseAccess(key), feature)
 }

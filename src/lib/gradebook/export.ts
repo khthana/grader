@@ -3,9 +3,12 @@
 // enrollments/export.ts#rosterToSheet.
 
 import type { Gradebook } from "./repository"
+import type { GradedQuizSection } from "@/lib/graded-quizzes/scores"
+import { categoryHeader } from "@/lib/graded-quizzes/category"
 import type { ScorebookStatus } from "./status"
 
-const IDENTITY_HEADERS = ["#", "รหัสนักศึกษา", "คำนำหน้า", "ชื่อ - นามสกุล", "สถานะ"]
+const PERSON_HEADERS = ["#", "รหัสนักศึกษา", "คำนำหน้า", "ชื่อ - นามสกุล"]
+const IDENTITY_HEADERS = [...PERSON_HEADERS, "สถานะ"]
 
 const STATUS_LABEL: Record<ScorebookStatus, string> = {
   complete: "ส่งครบ",
@@ -48,5 +51,24 @@ export function gradebookToSheet(gradebook: Gradebook): string[][] {
     ]
   })
 
+  return [header, ...rows]
+}
+
+// The Graded Quiz section (#146) as its own sheet: a column per released Quiz,
+// then the Category Score. A Quiz with no counted attempt is left blank.
+export function gradedQuizSectionToSheet(section: GradedQuizSection): string[][] {
+  const header = [
+    ...PERSON_HEADERS,
+    ...section.quizzes.map((q) => `${q.title} (/${q.max})`),
+    categoryHeader(section.settings),
+  ]
+  const rows = section.students.map((s, idx) => [
+    String(idx + 1),
+    s.idCode ?? "",
+    s.title ?? "",
+    s.name,
+    ...section.quizzes.map((q) => (s.scores[q.id] == null ? "" : String(s.scores[q.id]))),
+    String(s.category),
+  ])
   return [header, ...rows]
 }

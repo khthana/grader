@@ -1,4 +1,5 @@
 import type { CourseFeatures } from "./features"
+import type { CategorySettings } from "@/lib/graded-quizzes/category"
 
 export interface CourseKey {
   code: string
@@ -12,5 +13,7 @@ export interface CourseRecord extends CourseKey {
   program: string | null
   language: string
   features: CourseFeatures
+  /** The Graded Quiz Category Score setting (#146). */
+  gradedQuizCategory: CategorySettings
   createdAt: string
 }

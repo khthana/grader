@@ -29,15 +29,23 @@ export function isCourseFeature(value: unknown): value is CourseFeature {
   return typeof value === "string" && (COURSE_FEATURES as readonly string[]).includes(value)
 }
 
-export function isFeatureOn(course: { features: CourseFeatures }, feature: CourseFeature): boolean {
-  return course.features[feature]
+// What a page or route needs switched on: one Feature, or a list of which any
+// one will do (the Gradebook and Scorebook — #146).
+export type FeatureGate = CourseFeature | readonly CourseFeature[]
+
+// The Gradebook and Scorebook hold a section per Feature that has scores, so
+// they exist while either is on; each shows only the sections switched on.
+export const SCORES_FEATURES = ["programming", "graded-quiz"] as const satisfies readonly CourseFeature[]
+
+export function isFeatureOn(course: { features: CourseFeatures }, gate: FeatureGate): boolean {
+  return typeof gate === "string" ? course.features[gate] : gate.some((f) => course.features[f])
 }
 
-// A course access — or null — narrowed to one Feature: null when the Feature is
+// A course access — or null — narrowed to a Feature gate: null when it is
 // switched off, so a caller's existing "no access → absent" path covers it (#124).
 export function featureAccess<A extends { course: { features: CourseFeatures } }>(
   access: A | null,
-  feature: CourseFeature
+  feature: FeatureGate
 ): A | null {
   return access && isFeatureOn(access.course, feature) ? access : null
 }
@@ -113,7 +121,8 @@ export function featureChangeDetail(before: CourseFeatures, after: CourseFeature
 
 // Which Feature each course section belongs to (a section = the path segment
 // after the course, e.g. `quizzes`). The Roster (`students`) and the menus not
-// tied to a course belong to none, so they stay whatever is switched off.
+// tied to a course belong to none, so they stay whatever is switched off. The
+// Gradebook and Scorebook are on while any Feature with scores is (#146).
 const SECTION_FEATURE = {
   syllabus: "syllabus",
   materials: "materials",
@@ -121,19 +130,19 @@ const SECTION_FEATURE = {
   "graded-quizzes": "graded-quiz",
   problems: "programming",
   review: "programming",
-  gradebook: "programming",
+  gradebook: SCORES_FEATURES,
   assignments: "programming",
-  scorebook: "programming",
-} satisfies Record<string, CourseFeature>
+  scorebook: SCORES_FEATURES,
+} satisfies Record<string, FeatureGate>
 export type CourseSection = keyof typeof SECTION_FEATURE
 
-function sectionFeature(section: string): CourseFeature | undefined {
-  return (SECTION_FEATURE as Record<string, CourseFeature>)[section]
+function sectionGate(section: string): FeatureGate | undefined {
+  return (SECTION_FEATURE as Record<string, FeatureGate>)[section]
 }
 
 export function isSectionOn(features: CourseFeatures, section: string): boolean {
-  const feature = sectionFeature(section)
-  return feature === undefined || features[feature]
+  const gate = sectionGate(section)
+  return gate === undefined || isFeatureOn({ features }, gate)
 }
 
 // The sidebar: the active role's menu minus the active course's switched-off
@@ -146,7 +155,8 @@ export function courseMenu(role: Role, features: CourseFeatures | null): MenuIte
 
 // Where /dashboard sends the active role (#127). A Student with an active
 // course lands on the first switched-on item of their menu, in sidebar order
-// (Syllabus → Teaching Materials → Assignments → Quizzes → Scorebook); null =
+// (Syllabus → Teaching Materials → Assignments → Quizzes → Graded Quizzes →
+// Scorebook — the Scorebook is on with Programming or Graded Quizzes); null =
 // every Feature is off, so there is nowhere to land. Everyone else — and a
 // Student with no active course — keeps the role's landing.
 export function landingFor(role: Role, features: CourseFeatures | null): string | null {

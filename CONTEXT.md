@@ -315,12 +315,16 @@ A list of terms configured per **Problem** that **must** appear in the student's
 
 ### Gradebook (สมุดคะแนน — มุมมองอาจารย์/Staff)
 The staff-facing matrix of **every** enrolled Student × every **Problem** in a Course,
-each cell holding that student's **Effective Score**. Read by Admin/Instructor/TA. The
+each cell holding that student's **Effective Score**, and — in its own section — every
+released **Graded Quiz** with the **Graded Quiz Category Score**. Each section is there only
+while its **Course Feature** is on. Read by Admin/Instructor/TA. The
 instructor's overview of the whole class. Distinct from **Scorebook**.
 
 ### Scorebook (สมุดคะแนนของฉัน — มุมมองนักศึกษา)
 A single **Student's** own scores across all **Problems** in a Course — one row per
-Problem, plus a course total and progress ring. Read-only and strictly self-scoped: a
+Problem, plus a course total and progress ring — and, in its own section, each released
+**Graded Quiz** with their **Graded Quiz Category Score** (each section only while its
+**Course Feature** is on). Read-only and strictly self-scoped: a
 Student sees only their own **Effective Scores**, never another student's. The
 single-student counterpart to the **Gradebook**.
 
@@ -449,7 +453,9 @@ One number per Student summarising every **released** Graded Quiz of the Course,
 its own section of the **Gradebook** and **Scorebook** beside each Quiz's raw score. Each
 Quiz is taken as a percentage (no counted attempt = 0%); the Course's lowest **N**
 percentages are dropped; the rest are summed as raw points over their full marks and
-scaled to the Course's chosen total (e.g. 10). A Graded Quiz not yet released counts for
+scaled to the Course's chosen total (e.g. 10). Of two equal percentages the one with more
+full marks is dropped first. A short answer still unreviewed when results are released
+counts 0 until it is. A Graded Quiz not yet released counts for
 nothing — it is neither shown to Students nor included. Set per Course, independent of
 the Syllabus's **Assessment Components**.
 

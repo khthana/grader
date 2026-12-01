@@ -1,12 +1,13 @@
 import { describe, it, expect } from "vitest"
 import { ALL_FEATURES_ON } from "@/lib/courses/features"
+import { DEFAULT_CATEGORY } from "@/lib/graded-quizzes/category"
 import { resolveActiveCourse, canManageCourses, isTeachingStaff, canChangeCourseLanguage, isCourseLanguageLocked } from "./access"
 import type { CourseRecord } from "./types"
 
 const courses: CourseRecord[] = [
-  { code: "C1", year: 2567, semester: 1, nameTh: "ก", nameEn: "A", program: null, language: "python", features: ALL_FEATURES_ON, createdAt: "" },
-  { code: "C2", year: 2567, semester: 1, nameTh: "ข", nameEn: "B", program: null, language: "python", features: ALL_FEATURES_ON, createdAt: "" },
-  { code: "C3", year: 2567, semester: 1, nameTh: "ค", nameEn: "C", program: null, language: "python", features: ALL_FEATURES_ON, createdAt: "" },
+  { code: "C1", year: 2567, semester: 1, nameTh: "ก", nameEn: "A", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, createdAt: "" },
+  { code: "C2", year: 2567, semester: 1, nameTh: "ข", nameEn: "B", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, createdAt: "" },
+  { code: "C3", year: 2567, semester: 1, nameTh: "ค", nameEn: "C", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, createdAt: "" },
 ]
 
 describe("resolveActiveCourse", () => {

@@ -1,0 +1,79 @@
+"use client"
+
+// The Graded Quiz section of the Gradebook (#146): a column per released Graded
+// Quiz (the effective total) and the Category Score. Read-only.
+import { scoreTier, type ScoreTier } from "@/lib/gradebook/display"
+import { categoryHeader } from "@/lib/graded-quizzes/category"
+import { fullName } from "@/lib/users/name"
+import type { GradedQuizSection } from "@/lib/graded-quizzes/scores"
+
+const TIER_TEXT: Record<Exclude<ScoreTier, "empty">, string> = {
+  hi: "text-green-700",
+  mid: "text-yellow-700",
+  lo: "text-red-600",
+}
+
+export function GradedQuizGradebook({ section }: { section: GradedQuizSection }) {
+  const { quizzes, students, settings } = section
+  return (
+    <section className="flex flex-col gap-2 font-thai">
+      <h2 className="text-lg font-semibold text-primary">แบบทดสอบย่อย</h2>
+      {quizzes.length === 0 ? (
+        <p className="rounded-xl border border-gray-200 bg-white py-10 text-center text-sm text-slate-400">
+          ยังไม่มีแบบทดสอบย่อยที่ประกาศผล
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-100 text-xs font-semibold text-slate-500">
+              <tr>
+                <th className="sticky left-0 z-20 w-12 bg-slate-100 px-3 py-2 text-center">#</th>
+                <th className="sticky left-12 z-20 w-52 bg-slate-100 px-5 py-2 text-left">รหัส / ชื่อ</th>
+                {quizzes.map((q) => (
+                  <th key={q.id} className="border-l border-slate-200 px-3 py-2 text-center whitespace-nowrap" title={q.title}>
+                    {q.title}
+                    <br />
+                    <span className="font-normal text-slate-400">
+                      {q.weekNo !== null && `สัปดาห์ ${q.weekNo} · `}/{q.max}
+                    </span>
+                  </th>
+                ))}
+                <th className="border-l border-slate-200 bg-blue-50 px-4 py-2 text-right text-primary whitespace-nowrap">
+                  {categoryHeader(settings)}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {students.map((s, idx) => (
+                <tr key={s.userId} className="group hover:bg-slate-50">
+                  <td className="sticky left-0 z-10 w-12 bg-white px-3 py-3 text-center text-slate-400 group-hover:bg-slate-50">
+                    {idx + 1}
+                  </td>
+                  <td className="sticky left-12 z-10 w-52 bg-white px-5 py-3 group-hover:bg-slate-50">
+                    <p className="font-medium text-slate-700">{fullName(s)}</p>
+                    <p className="font-mono text-xs text-slate-400">{s.idCode ?? "–"}</p>
+                  </td>
+                  {quizzes.map((q) => {
+                    const score = s.scores[q.id]
+                    const tier = scoreTier(score, q.max)
+                    return (
+                      <td key={q.id} className="border-l border-slate-100 px-3 py-3 text-center font-mono">
+                        {tier === "empty" ? <span className="text-slate-300">–</span> : <span className={TIER_TEXT[tier]}>{score}</span>}
+                      </td>
+                    )
+                  })}
+                  <td className="border-l border-slate-200 bg-blue-50/40 px-4 py-3 text-right font-semibold text-primary">
+                    {s.category}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-slate-400">
+        ขาดสอบ = 0% · ตัด {settings.dropLowest} ครั้งที่ร้อยละต่ำสุด แล้วแปลงคะแนนดิบที่เหลือเป็น {settings.scaleTo} คะแนน · นับเฉพาะชุดที่ประกาศผลแล้ว
+      </p>
+    </section>
+  )
+}

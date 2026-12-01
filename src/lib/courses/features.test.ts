@@ -129,8 +129,14 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
       disabled: ["materials", "graded-quiz"],
       expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"],
     },
-    { role: "Student", disabled: ["programming"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "แบบทดสอบย่อย"] },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["แบบทดสอบย่อย"] },
+    // The Scorebook stays while Graded Quizzes are on (#146)
+    {
+      role: "Student",
+      disabled: ["programming"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+    },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["แบบทดสอบย่อย", "สมุดคะแนน"] },
+    { role: "Student", disabled: ["programming", "graded-quiz"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
     {
       role: "Student",
       disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"],
@@ -157,15 +163,21 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
       disabled: ["graded-quiz"],
       expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
+    // Problems and Review go with Programming; the Gradebook stays with Graded Quizzes (#146)
     {
       role: "Instructor",
       disabled: ["programming"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
     },
     {
       role: "TA",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+    },
+    {
+      role: "Instructor",
+      disabled: ["programming", "graded-quiz"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"],
     },
     // The Roster and the menus not tied to a course stay whatever is off.
     {

@@ -182,3 +182,30 @@ describe("POST /api/courses — Course Features", () => {
     expect(wrong.status).toBe(400)
   })
 })
+
+describe("POST /api/courses — Graded Quiz Category Score (#146)", () => {
+  let db: Queryable
+  beforeEach(async () => {
+    db = freshDb()
+    setTestDb(db)
+    await seedRole(db, "ins@kmitl.ac.th", "Instructor")
+  })
+  afterEach(() => setTestDb(null))
+
+  it("defaults to 10 points, nothing dropped", async () => {
+    const res = await POST(postReq(newCourse, sessionFor("ins@kmitl.ac.th")))
+    expect((await res.json()).gradedQuizCategory).toEqual({ scaleTo: 10, dropLowest: 0 })
+  })
+
+  it("stores a sent setting", async () => {
+    const res = await POST(postReq({ ...newCourse, gradedQuizCategory: { scaleTo: 15, dropLowest: 1 } }, sessionFor("ins@kmitl.ac.th")))
+    expect(res.status).toBe(201)
+    expect((await res.json()).gradedQuizCategory).toEqual({ scaleTo: 15, dropLowest: 1 })
+  })
+
+  it("rejects a bad one with errors.gradedQuizCategory", async () => {
+    const res = await POST(postReq({ ...newCourse, gradedQuizCategory: { dropLowest: -1 } }, sessionFor("ins@kmitl.ac.th")))
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.gradedQuizCategory).toBeTruthy()
+  })
+})

@@ -91,3 +91,42 @@ describe("Course Features — course GET/PUT and duplication", () => {
     expect(copy?.features).toEqual({ ...allOn, quizzes: false })
   })
 })
+
+// #146 — the Graded Quiz Category Score setting, edited through the same PUT.
+describe("Graded Quiz Category Score — course PUT", () => {
+  let f: CourseFixture
+  const ctx = () => ({
+    params: Promise.resolve({ code: f.course.code, year: String(f.course.year), semester: String(f.course.semester) }),
+  })
+  function put(body: object) {
+    const r = new NextRequest("http://localhost/api/x", { method: "PUT", body: JSON.stringify({ nameTh: "ก", nameEn: "A", ...body }) })
+    r.cookies.set("session", sessionFor(f.ins.email))
+    return PUT(r, ctx())
+  }
+  const stored = async () => (await getCourseByKey(f.db, f.course))?.gradedQuizCategory
+
+  beforeEach(async () => {
+    f = await courseFixture()
+    setTestDb(f.db)
+  })
+  afterEach(() => setTestDb(null))
+
+  it("stores it, logs the change, and keeps it when omitted", async () => {
+    const res = await put({ gradedQuizCategory: { scaleTo: 12.5, dropLowest: 1 } })
+    expect(res.status).toBe(200)
+    expect(await stored()).toEqual({ scaleTo: 12.5, dropLowest: 1 })
+    const { rows } = await f.db.query(`SELECT detail FROM user_logs WHERE action = 'course.update'`)
+    expect(rows[0].detail).toBe("คะแนนหมวด 10 ตัด 0 → 12.5 ตัด 1")
+    await put({})
+    expect(await stored()).toEqual({ scaleTo: 12.5, dropLowest: 1 })
+  })
+
+  it("rejects a bad value, setting unchanged", async () => {
+    for (const bad of [{ scaleTo: 0 }, { scaleTo: 1.234 }, { dropLowest: 2.5 }, "x"]) {
+      const res = await put({ gradedQuizCategory: bad })
+      expect(res.status).toBe(400)
+      expect((await res.json()).errors.gradedQuizCategory).toBeTruthy()
+    }
+    expect(await stored()).toEqual({ scaleTo: 10, dropLowest: 0 })
+  })
+})

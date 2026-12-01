@@ -67,11 +67,23 @@ describe("resolveLegacyRedirect (#81)", () => {
     expect(resolveLegacyRedirect(course, off(["materials"]), { section: "syllabus", requires: "linked" }).kind).toBe("redirect")
   })
 
-  it("404s the five programming shortcuts when Programming Assignments is off (#126)", () => {
+  it("404s the programming shortcuts when Programming Assignments is off (#126)", () => {
     const off = { ...instructor, course: { features: featuresFromDisabled(["programming"]) } }
-    for (const section of ["problems", "review", "gradebook", "assignments", "scorebook"] as const) {
+    for (const section of ["problems", "review", "assignments"] as const) {
       expect(resolveLegacyRedirect(course, off, { section, requires: "linked" }).kind, section).toBe("not-found")
     }
     expect(resolveLegacyRedirect(course, off, { section: "quizzes", requires: "linked" }).kind).toBe("redirect")
+  })
+
+  it("the Gradebook and Scorebook shortcuts follow Programming or Graded Quizzes (#146)", () => {
+    const off = (disabled: string[]) => ({ ...instructor, course: { features: featuresFromDisabled(disabled) } })
+    for (const section of ["gradebook", "scorebook"] as const) {
+      expect(resolveLegacyRedirect(course, off(["programming"]), { section, requires: "linked" }).kind, section).toBe("redirect")
+      expect(resolveLegacyRedirect(course, off(["graded-quiz"]), { section, requires: "linked" }).kind, section).toBe("redirect")
+      expect(
+        resolveLegacyRedirect(course, off(["programming", "graded-quiz"]), { section, requires: "linked" }).kind,
+        section
+      ).toBe("not-found")
+    }
   })
 })
