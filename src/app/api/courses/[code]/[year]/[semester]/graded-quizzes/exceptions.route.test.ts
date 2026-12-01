@@ -10,11 +10,16 @@ import { GET as STUDENT } from "./[gid]/students/[userId]/route"
 import { GET as RESULTS } from "./[gid]/results/route"
 import { GET as GET_RELEASE, PUT as PUT_RELEASE } from "./[gid]/release/route"
 import { PUT as PUT_WINDOWS } from "./[gid]/windows/route"
+import { PUT as SCORE } from "./[gid]/attempts/[aid]/scores/[qid]/route"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
 import { ACCESS_CODE, MINUTE, seedAttempt, seedGradedQuiz, setSittingWindow } from "@/lib/test-support/graded-quiz"
 import { saveAttemptAnswers } from "@/lib/graded-quizzes/attempt-repository"
+import { regradeQuiz, saveShortReview } from "@/lib/graded-quizzes/grading-repository"
+import { addGradedQuizVersion, getGradedQuizForCourse } from "@/lib/graded-quizzes/repository"
+import { PASSED } from "@/lib/test-support/graded-quiz"
+import type { GradedQuizContent } from "@/lib/graded-quizzes/import"
 import { listLogs } from "@/lib/logs"
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
@@ -77,9 +82,8 @@ describe("Graded Quiz Extend, Void and Make-up Sitting (#143)", () => {
       const deadline = new Date(after.attempt.deadlineAt).getTime()
       expect(deadline).toBeGreaterThan(Date.now() + 9 * MINUTE)
       expect(deadline).toBeLessThanOrEqual(Date.now() + 10 * MINUTE)
-      // Not graded any more — it will be when it ends.
-      const { rows } = await f.db.query(`SELECT 1 FROM graded_attempt_scores WHERE attempt_id = $1::int`, [a.id])
-      expect(rows).toHaveLength(0)
+      // Not graded any more — it will be when it ends; staff see no scores meanwhile.
+      expect((await student(s1)).body.attempts[0]).toMatchObject({ status: "in-progress", result: null })
       // The Student saves and submits again.
       expect((await call(SAVE as Handler, "PUT", s1.email, { answer: "A" }, { qid: "B2" })).status).toBe(200)
       expect((await call(SUBMIT as Handler, "POST", s1.email, {})).status).toBe(200)
@@ -113,6 +117,136 @@ describe("Graded Quiz Extend, Void and Make-up Sitting (#143)", () => {
       const res = await extend(aid, { minutes: 5 })
       expect(res.status).toBe(409)
       expect(res.body.error).toMatch(/ประกาศผล/)
+    })
+  })
+
+  // #149: Extend keeps what staff did on a question whose answer the Student
+  // didn't change; a changed one is scored afresh and the cleared review /
+  // override goes to the score history.
+  describe("Extend keeps staff's scores", () => {
+    const score = (aid: number, qid: string, body: unknown) =>
+      call(SCORE as Handler, "PUT", f.ins.email, body, { aid: String(aid), qid })
+    const save = (qid: string, answer: unknown) => call(SAVE as Handler, "PUT", s1.email, { answer }, { qid })
+
+    /** A timed-out attempt (B2 wrong, C3 answered) with an override on B2 and a review of C3, then extended. */
+    async function reviewedThenExtended() {
+      const a = await seedAttempt(f.db, f.course, quizId, s1.id, { startedMinAgo: 30, deadlineInMs: -MINUTE })
+      await saveAttemptAnswers(f.db, a.id, { B2: "B", C3: "ASan ไม่ติดตามค่า" })
+      await sit(s1) // sealed + graded
+      expect((await score(a.id, "B2", { points: 1, reason: "ข้อนี้กำกวม" })).status).toBe(200)
+      expect((await score(a.id, "C3", { rubricIds: ["r1"], comment: "ขาดวิธีแก้" })).status).toBe(200)
+      expect((await extend(a.id, { minutes: 10 })).status).toBe(200)
+      return a
+    }
+    const questions = async () => {
+      const [attempt] = (await student(s1)).body.attempts
+      const byId = new Map<string, Record<string, unknown>>()
+      for (const sec of attempt.result.sections) for (const q of sec.questions) byId.set(q.id, q)
+      return { attempt, byId }
+    }
+
+    it("while reopened, the kept scores are nobody's to read or review", async () => {
+      const a = await reviewedThenExtended()
+      expect((await student(s1)).body.attempts[0].result).toBeNull()
+      expect((await score(a.id, "C3", { rubricIds: ["r1", "r2"] })).status).toBe(409)
+      // nor written past the route's check (a review racing the Extend)
+      const review = { rubricIds: ["r1", "r2"], points: 1, reason: "", comment: "" }
+      expect(await saveShortReview(f.db, { attemptId: a.id, questionId: "C3" }, review, f.ins.id, new Date())).toBe(false)
+    })
+
+    it("the extended deadline passing grades it the same way — no submit needed", async () => {
+      const a = await reviewedThenExtended()
+      expect((await save("C3", "ASan ไม่ติดตามค่า  ")).status).toBe(200) // only trailing spaces
+      await f.db.query(`UPDATE graded_attempts SET deadline_at = $2 WHERE id = $1::int`, [a.id, new Date(Date.now() - MINUTE)])
+      expect((await sit(s1)).body).toMatchObject({ status: "submitted" })
+
+      const { attempt, byId } = await questions()
+      expect(byId.get("B2")).toMatchObject({ earned: 1, overridden: true })
+      expect(byId.get("C3")).toMatchObject({ earned: 0.5, key: { reviewed: true } })
+      expect(attempt.history).toEqual([])
+    })
+
+    it("a fill answer saved again in another key order is the same answer", async () => {
+      const a = await seedAttempt(f.db, f.course, quizId, s1.id, { startedMinAgo: 30, deadlineInMs: -MINUTE })
+      await saveAttemptAnswers(f.db, a.id, { B1b: { w: "-Wshadow", fix: "n*10" } })
+      await sit(s1)
+      expect((await score(a.id, "B1b", { points: 1, reason: "ยอมรับ -Wshadow" })).status).toBe(200)
+      await extend(a.id, { minutes: 10 })
+      expect((await save("B1b", { fix: "n*10", w: "-Wshadow" })).status).toBe(200)
+      expect((await call(SUBMIT as Handler, "POST", s1.email, {})).status).toBe(200)
+
+      const { byId } = await questions()
+      expect(byId.get("B1b")).toMatchObject({ earned: 1, overridden: true })
+    })
+
+    it("a regrade while it is reopened is still in the history when it is graded on the new Version", async () => {
+      const a = await seedAttempt(f.db, f.course, quizId, s1.id, { startedMinAgo: 30, deadlineInMs: -MINUTE })
+      await saveAttemptAnswers(f.db, a.id, { B2: "B" })
+      await sit(s1) // B2 wrong: 0
+      await extend(a.id, { minutes: 10 })
+      // a re-import makes B is the correct choice of B2
+      const quiz = (await getGradedQuizForCourse(f.db, f.course, quizId))!
+      const content = structuredClone(quiz.content) as GradedQuizContent
+      for (const q of content.sections.flatMap((s) => s.questions)) {
+        if (q.id === "B2" && q.type === "mcq") for (const c of q.choices) c.correct = c.id === "B"
+      }
+      const version = await addGradedQuizVersion(f.db, quizId, { weekId: null, content, createdBy: f.ins.id, verification: PASSED })
+      await regradeQuiz(f.db, quizId, { id: version.versionId, content }, f.ins.id, new Date())
+      expect((await call(SUBMIT as Handler, "POST", s1.email, {})).status).toBe(200)
+
+      const { attempt, byId } = await questions()
+      expect(byId.get("B2")).toMatchObject({ earned: 1 })
+      expect(attempt.history).toEqual([
+        expect.objectContaining({ questionId: "B2", cause: "regrade", versionNo: 1, points: 0, review: null, override: null }),
+      ])
+    })
+
+    it("answers unchanged → the override and the review stand, nothing in the history", async () => {
+      await reviewedThenExtended()
+      expect((await call(SUBMIT as Handler, "POST", s1.email, {})).status).toBe(200)
+
+      const { attempt, byId } = await questions()
+      expect(byId.get("B2")).toMatchObject({ earned: 1, overridden: true })
+      expect(byId.get("C3")).toMatchObject({ earned: 0.5, key: { reviewed: true, comment: "ขาดวิธีแก้" } })
+      expect(attempt.history).toEqual([])
+    })
+
+    it("a changed answer is scored afresh; its cleared review / override goes to the history", async () => {
+      await reviewedThenExtended()
+      expect((await save("B2", "C")).status).toBe(200)
+      expect((await save("C3", "ASan ไม่ติดตามค่า ใช้ Valgrind")).status).toBe(200)
+      expect((await call(SUBMIT as Handler, "POST", s1.email, {})).status).toBe(200)
+
+      const { attempt, byId } = await questions()
+      expect(byId.get("B2")).toMatchObject({ earned: 0, overridden: false })
+      expect(byId.get("C3")).toMatchObject({ earned: null, key: { reviewed: false } })
+      expect(attempt.history).toEqual([
+        expect.objectContaining({
+          questionId: "B2",
+          cause: "extend",
+          points: 0,
+          override: { points: 1, reason: "ข้อนี้กำกวม", by: expect.any(String) },
+          review: null,
+        }),
+        expect.objectContaining({
+          questionId: "C3",
+          cause: "extend",
+          points: null,
+          override: null,
+          review: { points: 0.5, rubricIds: ["r1"], reason: "", comment: "ขาดวิธีแก้", by: expect.any(String) },
+        }),
+      ])
+    })
+
+    it("only the changed question loses staff's work", async () => {
+      await reviewedThenExtended()
+      expect((await save("C3", "คำตอบใหม่")).status).toBe(200)
+      expect((await call(SUBMIT as Handler, "POST", s1.email, {})).status).toBe(200)
+
+      const { attempt, byId } = await questions()
+      expect(byId.get("B2")).toMatchObject({ earned: 1, overridden: true })
+      expect(byId.get("C3")).toMatchObject({ earned: null })
+      expect(attempt.history.map((h: { questionId: string }) => h.questionId)).toEqual(["C3"])
     })
   })
 

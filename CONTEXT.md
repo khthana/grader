@@ -419,7 +419,9 @@ One Student's sitting of a **Graded Quiz**: started inside their **Sitting Windo
 **Make-up Sitting**) with the **Access Code**, answers saved as they go, submitted by the
 Student or automatically at their **deadline**. A Student has at most one **counted**
 attempt per Graded Quiz. Staff may **extend** an attempt (move its deadline — same
-attempt, same answers, e.g. a machine died mid-sitting) or **void** it (kept for the
+attempt, same answers, e.g. a machine died mid-sitting; a timed-out one is reopened and
+scored again when it ends, and staff's review or override of a question stands only if
+the Student leaves that answer as it was) or **void** it (kept for the
 record but not counted, e.g. taken ill); only a Student with no counted attempt may be
 given a Make-up Sitting.
 

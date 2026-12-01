@@ -468,10 +468,14 @@ CREATE TABLE IF NOT EXISTS graded_attempt_scores (
   override_reason   TEXT NOT NULL DEFAULT '',
   overridden_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
   overridden_at     TIMESTAMPTZ,
+  -- The answer this row was scored from (#149) — an Extend keeps the review /
+  -- override of a question whose answer is still this one. JSON null = none.
+  graded_answer     JSONB,
   PRIMARY KEY (attempt_id, question_id)
 );
 
--- The automatic score a regrade replaced (#144) — one row per (attempt, question, regrade).
+-- The automatic score a regrade replaced (#144) — one row per (attempt, question, regrade) —
+-- or the review / override an Extend cleared because the Student changed that answer (#149).
 CREATE TABLE IF NOT EXISTS graded_score_history (
   id             SERIAL PRIMARY KEY,
   attempt_id     INTEGER NOT NULL REFERENCES graded_attempts(id) ON DELETE CASCADE,
@@ -481,6 +485,15 @@ CREATE TABLE IF NOT EXISTS graded_score_history (
   max_points     NUMERIC(6,2) NOT NULL,
   detail         JSONB NOT NULL DEFAULT '{}',
   replaced_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  replaced_by    INTEGER REFERENCES users(id) ON DELETE SET NULL
+  replaced_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cause          TEXT NOT NULL DEFAULT 'regrade' CHECK (cause IN ('regrade', 'extend')),
+  review_points  NUMERIC(6,2),
+  review_rubric_ids JSONB NOT NULL DEFAULT '[]',
+  review_reason  TEXT NOT NULL DEFAULT '',
+  review_comment TEXT NOT NULL DEFAULT '',
+  reviewed_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  override_points NUMERIC(6,2),
+  override_reason TEXT NOT NULL DEFAULT '',
+  overridden_by  INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS graded_score_history_attempt ON graded_score_history (attempt_id);

@@ -6,6 +6,7 @@ import { FaArrowLeft, FaBan, FaClock, FaRedoAlt } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import { ATTEMPT_EVENT_LABELS } from "@/lib/graded-quizzes/events"
 import type { RecordAttempt, StudentRecord } from "@/lib/graded-quizzes/student-record"
+import type { ScoreHistoryEntry } from "@/lib/graded-quizzes/grading-repository"
 import type { ResultQuestion } from "@/lib/graded-quizzes/student-view"
 
 import { fullName } from "@/lib/users/name"
@@ -245,19 +246,17 @@ function AttemptCard({
             </button>
           )}
           {canExtend && a.status === "submitted" && (
-            <p className="w-full text-xs text-slate-400">ต่อเวลา attempt ที่หมดเวลาแล้ว: นักศึกษากลับมาทำต่อได้ และคะแนนจะคิดใหม่เมื่อส่ง (ผลตรวจข้อตอบสั้นเดิมหายไป)</p>
+            <p className="w-full text-xs text-slate-400">ต่อเวลา attempt ที่หมดเวลาแล้ว: นักศึกษากลับมาทำต่อได้ และคะแนนจะคิดใหม่เมื่อส่ง — ผลตรวจข้อตอบสั้นและคะแนนที่แก้ไว้ยังอยู่ถ้านักศึกษาไม่เปลี่ยนคำตอบข้อนั้น (เปลี่ยน → ล้าง และเก็บไว้ในประวัติคะแนน)</p>
           )}
         </div>
       )}
 
       {a.history.length > 0 && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-sm text-slate-500">คะแนนก่อน regrade ({a.history.length})</summary>
+          <summary className="cursor-pointer text-sm text-slate-500">ประวัติคะแนน ({a.history.length})</summary>
           <ul className="mt-2 flex flex-col gap-1 text-xs text-slate-500">
             {a.history.map((h, i) => (
-              <li key={i}>
-                ข้อ {h.questionId} · Version {h.versionNo}: {h.points ?? "รอตรวจ"} / {h.max} — แทนที่เมื่อ {formatInstant(h.replacedAt)}
-              </li>
+              <HistoryLine key={i} entry={h} />
             ))}
           </ul>
         </details>
@@ -282,6 +281,38 @@ function AttemptCard({
         </details>
       )}
     </div>
+  )
+}
+
+/** One entry of an attempt's score history: a regrade's replaced score (#144) or what an Extend cleared (#149). */
+function HistoryLine({ entry: h }: { entry: ScoreHistoryEntry }) {
+  const when = formatInstant(h.replacedAt)
+  if (h.cause === "regrade") {
+    return (
+      <li>
+        ข้อ {h.questionId} · regrade จาก Version {h.versionNo}: {h.points ?? "รอตรวจ"} / {h.max} — แทนที่เมื่อ {when}
+      </li>
+    )
+  }
+  const { review, override } = h
+  return (
+    <li>
+      ข้อ {h.questionId} · นักศึกษาเปลี่ยนคำตอบหลังต่อเวลา — ล้างแล้วเมื่อ {when}
+      {review && (
+        <span className="block pl-4">
+          ผลตรวจ {review.points} / {h.max}
+          {review.by && ` โดย ${review.by}`}
+          {review.reason && ` เหตุผล: ${review.reason}`}
+          {review.comment && ` คอมเมนต์: ${review.comment}`}
+        </span>
+      )}
+      {override && (
+        <span className="block pl-4">
+          คะแนนที่แก้ {override.points} / {h.max}
+          {override.by && ` โดย ${override.by}`} เหตุผล: {override.reason}
+        </span>
+      )}
+    </li>
   )
 }
 

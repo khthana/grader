@@ -190,8 +190,9 @@ export async function startAttemptOnce(db: Queryable, data: AttemptStart): Promi
 
 /**
  * Extend (#143): move a counted attempt's deadline. A timed-out attempt is
- * reopened — not submitted, not graded (its scores go; it is graded again
- * when it ends) — with every answer kept. false when it is voided, another
+ * reopened — not submitted, not graded (it is graded again when it ends; its
+ * score rows stay, unread meanwhile, so staff's work on an answer the Student
+ * doesn't change survives — #149) — with every answer kept. false when it is voided, another
  * quiz's or was submitted by the Student or staff (`extendRefusal`).
  */
 export async function extendAttempt(
@@ -207,9 +208,7 @@ export async function extendAttempt(
      RETURNING id`,
     [attemptId, change.deadlineAt, change.at, change.by]
   )
-  if (rows.length === 0) return false
-  await db.query(`DELETE FROM graded_attempt_scores WHERE attempt_id = $1::int`, [attemptId])
-  return true
+  return rows.length > 0
 }
 
 /** Void (#143): the attempt is kept but no longer counted. false when already voided. */

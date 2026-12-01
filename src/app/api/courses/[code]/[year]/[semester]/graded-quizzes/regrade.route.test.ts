@@ -154,7 +154,7 @@ describe("Graded Quiz score override, re-import with a new Version and regrade (
       expect(await listScoreHistory(f.db, a1)).toEqual([expect.objectContaining({ questionId: "B2", versionNo: 1, points: 0 })])
       expect(await listScoreHistory(f.db, a2)).toEqual([expect.objectContaining({ questionId: "B2", versionNo: 1, points: 1 })])
       const record = await call(STUDENT as Handler, "GET", f.ta.email, undefined, { userId: String(s1.id) })
-      expect(record.body.attempts[0].history).toEqual([expect.objectContaining({ questionId: "B2", versionNo: 1, points: 0, max: 1 })])
+      expect(record.body.attempts[0].history).toEqual([expect.objectContaining({ questionId: "B2", cause: "regrade", versionNo: 1, points: 0, max: 1, review: null, override: null })])
 
       const quiz = await getGradedQuizForCourse(f.db, f.course, quizId)
       const { rows } = await f.db.query<{ version_id: number }>(`SELECT DISTINCT version_id FROM graded_attempt_scores`)

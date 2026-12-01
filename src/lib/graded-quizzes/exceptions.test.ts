@@ -4,6 +4,7 @@ import {
   MAX_VOID_REASON_CHARS,
   extendRefusal,
   extendedDeadline,
+  keepsStaffScore,
   mergeMakeup,
   parseExtendMinutes,
   parseVoidReason,
@@ -107,5 +108,30 @@ describe("Make-up Sitting (#143)", () => {
     })
     expect(sittingWindowFor("1", group, null)).toEqual({ source: "window", window: group })
     expect(sittingWindowFor("1", null, null)).toEqual({ source: "window", window: null })
+  })
+})
+
+describe("keepsStaffScore (#149)", () => {
+  it("keeps staff's review / override when the answer graded then is the answer now", () => {
+    expect(keepsStaffScore("B", "B")).toBe(true)
+    expect(keepsStaffScore("ข้อความ", "ข้อความ")).toBe(true)
+    // a fill answer whatever the key order JSONB hands back
+    expect(keepsStaffScore({ b1: "x", b2: "y" }, { b2: "y", b1: "x" })).toBe(true)
+    // unanswered then and now — a text typed and erased is still unanswered
+    expect(keepsStaffScore(null, undefined)).toBe(true)
+    expect(keepsStaffScore(null, "")).toBe(true)
+    expect(keepsStaffScore(null, "   ")).toBe(true)
+    expect(keepsStaffScore(null, { w: "", fix: " " })).toBe(true)
+    // spaces around a text don't change it (scoring trims them too)
+    expect(keepsStaffScore("ข้อความ", "  ข้อความ \n")).toBe(true)
+    expect(keepsStaffScore({ fix: "n*10" }, { fix: " n*10", w: "" })).toBe(true)
+  })
+
+  it("drops it once the answer changed", () => {
+    expect(keepsStaffScore("B", "A")).toBe(false)
+    expect(keepsStaffScore("ข้อความ", "ข้อความ ใหม่")).toBe(false)
+    expect(keepsStaffScore({ b1: "x" }, { b1: "z" })).toBe(false)
+    expect(keepsStaffScore("B", undefined)).toBe(false)
+    expect(keepsStaffScore(null, "B")).toBe(false)
   })
 })

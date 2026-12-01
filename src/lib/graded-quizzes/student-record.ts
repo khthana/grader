@@ -30,7 +30,7 @@ export interface RecordAttempt {
   variants: Record<string, string>
   /** Answers, key and scores (null until graded). */
   result: StudentResult | null
-  /** The automatic scores regrades replaced (#144), oldest first. */
+  /** What regrades (#144) and Extends (#149) replaced, oldest first. */
   history: ScoreHistoryEntry[]
 }
 
