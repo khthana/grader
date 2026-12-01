@@ -4,6 +4,7 @@
 // a comment goes to the Student once results are released. Pure (client-safe)
 // — the route checks a review with it, the review form sums with `rubricSum`.
 import type { GradedQuestion, GradedQuizContent, RubricItem } from "./import"
+import { cents, staffPoints, staffPointsError } from "./scoring"
 
 export type ShortQuestion = Extract<GradedQuestion, { type: "short" }>
 
@@ -27,8 +28,6 @@ export interface ShortReviewDraft {
 
 export const MAX_COMMENT_CHARS = 2000
 
-const cents = (n: number) => Math.round(n * 100) / 100
-const isCents = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-9
 
 export function rubricSum(question: { rubric: readonly RubricItem[] }, rubricIds: readonly string[]): number {
   return cents(question.rubric.filter((r) => rubricIds.includes(r.id)).reduce((n, r) => n + r.points, 0))
@@ -51,10 +50,9 @@ export function parseShortReview(question: ShortQuestion, body: unknown): ShortR
 
   let points = sum
   if (b.points !== undefined && b.points !== null) {
-    const p = b.points
-    if (typeof p !== "number" || !Number.isFinite(p) || p < 0 || p > question.points || !isCents(p)) {
-      errors.points = `คะแนนต้องอยู่ระหว่าง 0 ถึง ${question.points} (ทศนิยมไม่เกิน 2 ตำแหน่ง)`
-    } else points = cents(p)
+    const p = staffPoints(b.points, question.points)
+    if (p === null) errors.points = staffPointsError(question.points)
+    else points = p
   }
 
   if (b.reason !== undefined && b.reason !== null && typeof b.reason !== "string") errors.reason = "เหตุผลต้องเป็นข้อความ"

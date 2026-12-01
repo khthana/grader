@@ -127,6 +127,10 @@ export type ResultQuestion = StudentQuestion & {
   earned: number | null
   feedback: string
   key: ResultKey
+  /** Staff overrode the automatic score (#144) — the reason stays with staff. */
+  overridden: boolean
+  /** Staff only: the automatic score and the override behind `earned`. */
+  staffScore?: { auto: number | null; override: { points: number; reason: string; by: string | null; at: string } | null }
 }
 
 export interface StudentResult {
@@ -135,6 +139,14 @@ export interface StudentResult {
   /** Questions not scored yet (short answers waiting for staff). */
   pending: number
   sections: { id: string; title: string; questions: ResultQuestion[] }[]
+}
+
+function staffScore(score: QuestionScore | undefined): NonNullable<ResultQuestion["staffScore"]> {
+  const o = score?.override ?? null
+  return {
+    auto: score?.auto ?? null,
+    override: o && { points: o.points, reason: o.reason, by: o.by?.name ?? null, at: o.at },
+  }
 }
 
 function resultKey(q: GradedQuestion, score: QuestionScore | undefined): ResultKey {
@@ -202,6 +214,8 @@ export function resultFor(
           earned: score ? score.points : 0,
           feedback: q.feedback,
           key: resultKey(q, score),
+          overridden: Boolean(score?.override),
+          ...(viewer.staff ? { staffScore: staffScore(score) } : {}),
         },
       ]
     }),

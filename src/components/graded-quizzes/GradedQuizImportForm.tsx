@@ -6,6 +6,7 @@ import { FaFileImport, FaEye } from "react-icons/fa"
 import { GradedQuizPreview } from "./GradedQuizPreview"
 import { GradedQuizVerifyReport } from "./GradedQuizVerifyReport"
 import { useToast } from "@/components/shell/ToastProvider"
+import type { RegradeReport } from "@/lib/graded-quizzes/grading-repository"
 import type { GradedQuizContent, GradedQuizImportError } from "@/lib/graded-quizzes/import"
 import type { VerifyReport } from "@/lib/graded-quizzes/verify"
 
@@ -89,7 +90,8 @@ export function GradedQuizImportForm({
         ? await send(`/api/courses/${courseSlug}/graded-quizzes`, "POST", { data, weekId })
         : await send(`/api/courses/${courseSlug}/graded-quizzes/${gradedQuizId}`, "PUT", { data })
     if (!res.ok) {
-      setErrors(body.errors ?? fail(body.error ?? "บันทึกไม่สำเร็จ"))
+      // 409: the quiz is locked and the file changes what a Student was asked (#144) — `errors` names each question.
+      setErrors([...(res.status === 409 || res.status === 422 ? fail(body.error) : []), ...(body.errors ?? fail(body.error ?? "บันทึกไม่สำเร็จ"))])
       return
     }
     if (mode === "create") {
@@ -97,7 +99,12 @@ export function GradedQuizImportForm({
       router.push(`${coursePath}/graded-quizzes/${body.gradedQuiz.id}`)
       router.refresh()
     } else {
-      notify("success", `นำเข้าเป็น Version ${body.gradedQuiz.versionNo} เรียบร้อยแล้ว`)
+      const regrade = body.regrade as RegradeReport | null
+      notify(
+        "success",
+        `นำเข้าเป็น Version ${body.gradedQuiz.versionNo} เรียบร้อยแล้ว` +
+          (regrade ? ` — regrade ${regrade.attempts} attempt เปลี่ยน ${regrade.changes.length} คะแนน` : "")
+      )
       setRaw("")
       setPreview(null)
       onSaved?.()

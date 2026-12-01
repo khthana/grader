@@ -8,7 +8,7 @@ import type { CourseKey } from "@/lib/courses/types"
 import { fullName } from "@/lib/users/name"
 import { listStudentAttempts, type GradedAttempt } from "./attempt-repository"
 import { listStudentEvents, type StoredAttemptEvent } from "./event-repository"
-import { listAttemptScores, settleAttempt } from "./grading-repository"
+import { listAttemptScores, listScoreHistory, settleAttempt, type ScoreHistoryEntry } from "./grading-repository"
 import { listLiveRoster, liveStudent, type LiveStudent } from "./live"
 import { getMakeup } from "./makeup-repository"
 import { getVersionContent, type GradedQuizDetail } from "./repository"
@@ -30,6 +30,8 @@ export interface RecordAttempt {
   variants: Record<string, string>
   /** Answers, key and scores (null until graded). */
   result: StudentResult | null
+  /** The automatic scores regrades replaced (#144), oldest first. */
+  history: ScoreHistoryEntry[]
 }
 
 export interface StudentRecord {
@@ -60,6 +62,7 @@ async function recordAttempt(db: Queryable, quiz: GradedQuizDetail, stored: Grad
     voided: a.voidedAt ? { at: a.voidedAt.toISOString(), reason: a.voidReason ?? "" } : null,
     variants: a.variantMap,
     result: content && resultFor({ staff: true }, quiz, content, a, scores),
+    history: await listScoreHistory(db, a.id),
   }
 }
 

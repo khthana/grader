@@ -112,7 +112,7 @@ describe("Graded Quiz short-answer review by rubric (#142)", () => {
     expect(res.body.score.points).toBe(0.75)
   })
 
-  it("only course staff: a Student 403, another course's staff 403, a non-short question or unknown attempt 404", async () => {
+  it("only course staff: a Student 403, another course's staff 403, an unknown question or attempt 404", async () => {
     expect((await queue(s1.email)).status).toBe(403)
     expect((await review(s1, { rubricIds: [] }, s1.email)).status).toBe(403)
     const outsider = await createUser(f.db, { email: "other-ins@kmitl.ac.th", name: "Other" })
@@ -120,7 +120,9 @@ describe("Graded Quiz short-answer review by rubric (#142)", () => {
     const other = await createCourse(f.db, { code: "C02", year: 2567, semester: 1, nameTh: "อื่น", nameEn: "Other" })
     await assignInstructor(f.db, other, outsider.id)
     expect((await review(s1, { rubricIds: [] }, outsider.email)).status).toBe(403)
-    expect((await review(s1, { rubricIds: [] }, f.ins.email, "B1a")).status).toBe(404)
+    expect((await review(s1, { rubricIds: [] }, f.ins.email, "Z9")).status).toBe(404)
+    // An automatically scored question takes an override (#144), not a review body.
+    expect((await review(s1, { rubricIds: [] }, f.ins.email, "B1a")).status).toBe(400)
     expect((await call(REVIEW as Handler, "PUT", f.ins.email, { rubricIds: [] }, { aid: "99999", qid: "C3" })).status).toBe(404)
     expect((await call(QUEUE as Handler, "GET", f.ins.email, undefined, { qid: "B1a" })).status).toBe(404)
   })

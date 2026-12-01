@@ -75,6 +75,15 @@ const toAttempt = (r: AttemptRow): GradedAttempt => ({
 const COLS = `id, graded_quiz_id, user_id, version_id, started_at, deadline_at, submitted_at, submit_reason,
   variant_map, choice_order, question_order, answers, source, graded_at, extended_at, voided_at, void_reason`
 
+/**
+ * A Graded Quiz is **locked** once any attempt exists — voided ones too
+ * (ADR 0014): a re-import may then change grading only (`shape.ts`, #144).
+ */
+export async function isGradedQuizLocked(db: Queryable, gradedQuizId: number): Promise<boolean> {
+  const { rows } = await db.query(`SELECT 1 FROM graded_attempts WHERE graded_quiz_id = $1::int LIMIT 1`, [gradedQuizId])
+  return rows.length > 0
+}
+
 /** The Student's counted (not voided) attempt, or null. */
 export async function getCountedAttempt(db: Queryable, gradedQuizId: number, userId: number) {
   const { rows } = await db.query<AttemptRow>(

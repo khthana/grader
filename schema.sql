@@ -459,5 +459,26 @@ CREATE TABLE IF NOT EXISTS graded_attempt_scores (
   review_comment    TEXT NOT NULL DEFAULT '',
   reviewed_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
   reviewed_at       TIMESTAMPTZ,
+  -- Staff's override of an automatically scored question (#144): the points
+  -- that count from then on, why, and who. overridden_at null = none. A
+  -- regrade never touches it.
+  override_points   NUMERIC(6,2),
+  override_reason   TEXT NOT NULL DEFAULT '',
+  overridden_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  overridden_at     TIMESTAMPTZ,
   PRIMARY KEY (attempt_id, question_id)
 );
+
+-- The automatic score a regrade replaced (#144) — one row per (attempt, question, regrade).
+CREATE TABLE IF NOT EXISTS graded_score_history (
+  id             SERIAL PRIMARY KEY,
+  attempt_id     INTEGER NOT NULL REFERENCES graded_attempts(id) ON DELETE CASCADE,
+  question_id    TEXT NOT NULL,
+  version_id     INTEGER NOT NULL REFERENCES graded_quiz_versions(id) ON DELETE CASCADE,
+  auto_points    NUMERIC(6,2),
+  max_points     NUMERIC(6,2) NOT NULL,
+  detail         JSONB NOT NULL DEFAULT '{}',
+  replaced_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  replaced_by    INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS graded_score_history_attempt ON graded_score_history (attempt_id);

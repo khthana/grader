@@ -172,13 +172,15 @@ const verificationColumns = (r: VerifyReport) => [
   r.toolchain?.imageDigest ?? null,
 ]
 
-async function insertVersion(db: Queryable, quizId: number, versionNo: number, data: GradedQuizWrite) {
-  await db.query(
+async function insertVersion(db: Queryable, quizId: number, versionNo: number, data: GradedQuizWrite): Promise<number> {
+  const { rows } = await db.query<{ id: number }>(
     `INSERT INTO graded_quiz_versions
        (graded_quiz_id, version_no, content, max_score, created_by, verify_status, verify_report, compiler_version, image_digest)
-     VALUES ($1::int, $2::int, $3::jsonb, $4, $5::int, $6, $7::jsonb, $8, $9)`,
+     VALUES ($1::int, $2::int, $3::jsonb, $4, $5::int, $6, $7::jsonb, $8, $9)
+     RETURNING id`,
     [quizId, versionNo, JSON.stringify(data.content), data.content.maxScore, data.createdBy, ...verificationColumns(data.verification)]
   )
+  return rows[0].id
 }
 
 /** "verify ใหม่": a Version's report replaced by a fresh one. */
@@ -206,7 +208,11 @@ export async function createGradedQuiz(db: Queryable, key: CourseKey, data: Grad
 }
 
 /** Re-import: the next Version, and the Graded Quiz follows its file. Run inside a transaction. */
-export async function addGradedQuizVersion(db: Queryable, id: number, data: GradedQuizWrite): Promise<number> {
+export async function addGradedQuizVersion(
+  db: Queryable,
+  id: number,
+  data: GradedQuizWrite
+): Promise<{ versionNo: number; versionId: number }> {
   const { content } = data
   const { rows } = await db.query<{ n: number | null }>(
     `SELECT MAX(version_no) AS n FROM graded_quiz_versions WHERE graded_quiz_id = $1::int`,
@@ -219,8 +225,8 @@ export async function addGradedQuizVersion(db: Queryable, id: number, data: Grad
      WHERE id = $1::int`,
     [id, data.weekId, content.title, content.description, content.timeLimitMin]
   )
-  await insertVersion(db, id, versionNo, data)
-  return versionNo
+  const versionId = await insertVersion(db, id, versionNo, data)
+  return { versionNo, versionId }
 }
 
 export async function isGradedQuizKeyTaken(db: Queryable, key: CourseKey, quizKey: string): Promise<boolean> {

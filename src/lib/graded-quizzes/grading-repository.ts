@@ -3,11 +3,16 @@
 // submit, or the first read after the deadline (theirs, or staff's) —
 // claimed by `graded_at` inside one transaction so two requests never both
 // write it. What an answer is worth is `scoring.ts`; nothing here takes a
-// score from the client.
+// score from the client. A re-import that changes only grading regrades every
+// counted attempt onto the new Version (`regradeQuiz`, #144) — the scores it
+// replaces go to `graded_score_history`; staff's overrides and reviews stay.
 import { withTransaction, type Queryable } from "@/lib/db"
 import { getCountedAttempt, listQuizCountedAttempts, sealIfTimedOut, type GradedAttempt } from "./attempt-repository"
 import { getVersionContent, jsonColumn } from "./repository"
-import { effectivePoints, gradeAttempt, type QuestionScore, type ScoreDetail, type ScoreReview } from "./scoring"
+import { canonicalJson } from "./shape"
+import type { GradedQuizContent } from "./import"
+import type { ScoreOverrideDraft } from "./override"
+import { effectivePoints, gradeAttempt, type AnswerScore, type QuestionScore, type ScoreDetail, type ScoreOverride, type ScoreReview } from "./scoring"
 import type { ShortReviewDraft } from "./rubric"
 import { fullName } from "@/lib/users/name"
 
@@ -25,13 +30,21 @@ interface ScoreRow {
   reviewer_title: string | null
   reviewer_name: string | null
   reviewed_at: Date | string | null
+  override_points: number | string | null
+  override_reason: string
+  overridden_by: number | null
+  overrider_title: string | null
+  overrider_name: string | null
+  overridden_at: Date | string | null
 }
 
-/** A score row with its review and the reviewer's Full Name. */
+/** A score row with its review, its override and the Full Names of who made them. */
 const SCORE_SELECT = `SELECT s.attempt_id, s.question_id, s.auto_points, s.max_points, s.detail,
        s.review_points, s.review_rubric_ids, s.review_reason, s.review_comment, s.reviewed_by, s.reviewed_at,
-       u.title_th AS reviewer_title, u.name AS reviewer_name
-     FROM graded_attempt_scores s LEFT JOIN users u ON u.id = s.reviewed_by`
+       u.title_th AS reviewer_title, u.name AS reviewer_name,
+       s.override_points, s.override_reason, s.overridden_by, s.overridden_at,
+       o.title_th AS overrider_title, o.name AS overrider_name
+     FROM graded_attempt_scores s LEFT JOIN users u ON u.id = s.reviewed_by LEFT JOIN users o ON o.id = s.overridden_by`
 
 function toReview(r: ScoreRow): ScoreReview | null {
   if (r.reviewed_at === null || r.review_points === null) return null
@@ -46,35 +59,61 @@ function toReview(r: ScoreRow): ScoreReview | null {
   }
 }
 
+function toOverride(r: ScoreRow): ScoreOverride | null {
+  if (r.overridden_at === null || r.override_points === null) return null
+  return {
+    points: Number(r.override_points),
+    reason: r.override_reason,
+    by: r.overridden_by === null ? null : { id: r.overridden_by, name: fullName({ title: r.overrider_title, name: r.overrider_name ?? "" }) },
+    at: new Date(r.overridden_at).toISOString(),
+  }
+}
+
+const numberOrNull = (v: number | string | null) => (v === null ? null : Number(v))
+
 function toScore(r: ScoreRow): QuestionScore {
   const review = toReview(r)
+  const override = toOverride(r)
+  const auto = numberOrNull(r.auto_points)
+  const max = Number(r.max_points)
+  const points = effectivePoints(auto, review, override)
   return {
     questionId: r.question_id,
-    points: effectivePoints(r.auto_points === null ? null : Number(r.auto_points), review),
-    max: Number(r.max_points),
+    // A regrade (#144) may lower a question's points below an earlier override / review — never above the max.
+    points: points === null ? null : Math.min(points, max),
+    max,
     detail: jsonColumn(r.detail),
     review,
+    override,
+    auto,
   }
+}
+
+/** Write one question's automatic score for an attempt on a Version. */
+async function insertScore(db: Queryable, attemptId: number, versionId: number, s: AnswerScore & { questionId: string }, now: Date) {
+  await db.query(
+    `INSERT INTO graded_attempt_scores (attempt_id, question_id, version_id, auto_points, max_points, detail, scored_at)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+    [attemptId, s.questionId, versionId, s.points, s.max, JSON.stringify(s.detail), now]
+  )
 }
 
 /** Grade a submitted attempt if nobody has yet — in its own transaction (`withTransaction`). true when this call wrote its scores. */
 async function gradeOnce(attempt: GradedAttempt, now: Date): Promise<boolean> {
   return withTransaction(async (tx) => {
-    const { rows } = await tx.query(
+    // The Version as stored now — a regrade (#144) may have moved the attempt onto a newer one.
+    const { rows } = await tx.query<{ version_id: number }>(
       `UPDATE graded_attempts SET graded_at = $2
-       WHERE id = $1::int AND graded_at IS NULL AND submitted_at IS NOT NULL RETURNING id`,
+       WHERE id = $1::int AND graded_at IS NULL AND submitted_at IS NOT NULL RETURNING version_id`,
       [attempt.id, now]
     )
     if (rows.length === 0) return false
-    const content = await getVersionContent(tx, attempt.versionId)
-    if (!content) throw new Error(`Version ${attempt.versionId} has no content`)
+    const versionId = rows[0].version_id
+    const content = await getVersionContent(tx, versionId)
+    if (!content) throw new Error(`Version ${versionId} has no content`)
     await tx.query(`DELETE FROM graded_attempt_scores WHERE attempt_id = $1::int`, [attempt.id])
     for (const s of gradeAttempt(content, attempt)) {
-      await tx.query(
-        `INSERT INTO graded_attempt_scores (attempt_id, question_id, version_id, auto_points, max_points, detail, scored_at)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
-        [attempt.id, s.questionId, attempt.versionId, s.points, s.max, JSON.stringify(s.detail), now]
-      )
+      await insertScore(tx, attempt.id, versionId, s, now)
     }
     return true
   })
@@ -137,4 +176,139 @@ export async function saveShortReview(
     [at.attemptId, at.questionId, review.points, JSON.stringify(review.rubricIds), review.reason, review.comment, reviewerId, now]
   )
   return rows.length > 0
+}
+
+/**
+ * Staff's override of one automatically scored answer (#144) — its points
+ * count from then on, over the automatic score, through every regrade; null
+ * clears it. false when the attempt has no score row for that question.
+ */
+export async function saveScoreOverride(
+  db: Queryable,
+  at: { attemptId: number; questionId: string },
+  override: ScoreOverrideDraft | null,
+  byId: number,
+  now: Date
+): Promise<boolean> {
+  const { rows } = await db.query(
+    `UPDATE graded_attempt_scores
+     SET override_points = $3, override_reason = $4, overridden_by = $5, overridden_at = $6
+     WHERE attempt_id = $1::int AND question_id = $2 RETURNING attempt_id`,
+    override
+      ? [at.attemptId, at.questionId, override.points, override.reason, byId, now]
+      : [at.attemptId, at.questionId, null, "", null, null]
+  )
+  return rows.length > 0
+}
+
+/** JSON with object keys sorted — JSONB hands keys back in its own order. */
+
+export interface RegradeChange {
+  attemptId: number
+  userId: number
+  questionId: string
+  from: number | null
+  to: number | null
+}
+
+export interface RegradeReport {
+  /** Graded counted attempts scored again. */
+  attempts: number
+  /** Automatic scores (or a question's points) that changed. */
+  changes: RegradeChange[]
+}
+
+/**
+ * Regrade (#144): every counted attempt moves onto the new Version (one still
+ * running is graded on it when it ends) and every graded one is scored again.
+ * Only a question whose automatic score, points or detail changed is written
+ * — the score it replaces goes to `graded_score_history`; staff's override and
+ * review on the row are never touched. Run inside the transaction that saves
+ * the Version.
+ */
+export async function regradeQuiz(
+  tx: Queryable,
+  gradedQuizId: number,
+  version: { id: number; content: GradedQuizContent },
+  byId: number,
+  now: Date
+): Promise<RegradeReport> {
+  await tx.query(`UPDATE graded_attempts SET version_id = $2::int WHERE graded_quiz_id = $1::int AND voided_at IS NULL`, [
+    gradedQuizId,
+    version.id,
+  ])
+  const graded = (await listQuizCountedAttempts(tx, gradedQuizId)).filter((a) => a.gradedAt !== null)
+  const changes: RegradeChange[] = []
+  for (const attempt of graded) {
+    const { rows } = await tx.query<{
+      question_id: string
+      version_id: number
+      auto_points: number | string | null
+      max_points: number | string
+      detail: ScoreDetail | string
+    }>(`SELECT question_id, version_id, auto_points, max_points, detail FROM graded_attempt_scores WHERE attempt_id = $1::int`, [
+      attempt.id,
+    ])
+    const stored = new Map(rows.map((r) => [r.question_id, r]))
+    for (const s of gradeAttempt(version.content, attempt)) {
+      const old = stored.get(s.questionId)
+      if (!old) {
+        await insertScore(tx, attempt.id, version.id, s, now)
+        continue
+      }
+      const before = numberOrNull(old.auto_points)
+      const scoreChanged = before !== s.points || Number(old.max_points) !== s.max
+      if (!scoreChanged && canonicalJson(jsonColumn(old.detail)) === canonicalJson(s.detail)) {
+        await tx.query(`UPDATE graded_attempt_scores SET version_id = $3::int WHERE attempt_id = $1::int AND question_id = $2`, [
+          attempt.id,
+          s.questionId,
+          version.id,
+        ])
+        continue
+      }
+      await tx.query(
+        `INSERT INTO graded_score_history (attempt_id, question_id, version_id, auto_points, max_points, detail, replaced_at, replaced_by)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
+        [attempt.id, s.questionId, old.version_id, before, Number(old.max_points), JSON.stringify(jsonColumn(old.detail)), now, byId]
+      )
+      await tx.query(
+        `UPDATE graded_attempt_scores SET version_id = $3::int, auto_points = $4, max_points = $5, detail = $6::jsonb, scored_at = $7
+         WHERE attempt_id = $1::int AND question_id = $2`,
+        [attempt.id, s.questionId, version.id, s.points, s.max, JSON.stringify(s.detail), now]
+      )
+      if (scoreChanged) changes.push({ attemptId: attempt.id, userId: attempt.userId, questionId: s.questionId, from: before, to: s.points })
+    }
+  }
+  return { attempts: graded.length, changes }
+}
+
+export interface ScoreHistoryEntry {
+  questionId: string
+  versionNo: number
+  points: number | null
+  max: number
+  replacedAt: string
+}
+
+/** The automatic scores regrades replaced for one attempt, oldest first (#144). */
+export async function listScoreHistory(db: Queryable, attemptId: number): Promise<ScoreHistoryEntry[]> {
+  const { rows } = await db.query<{
+    question_id: string
+    version_no: number
+    auto_points: number | string | null
+    max_points: number | string
+    replaced_at: Date | string
+  }>(
+    `SELECT h.question_id, v.version_no, h.auto_points, h.max_points, h.replaced_at
+     FROM graded_score_history h JOIN graded_quiz_versions v ON v.id = h.version_id
+     WHERE h.attempt_id = $1::int ORDER BY h.id`,
+    [attemptId]
+  )
+  return rows.map((r) => ({
+    questionId: r.question_id,
+    versionNo: r.version_no,
+    points: numberOrNull(r.auto_points),
+    max: Number(r.max_points),
+    replacedAt: new Date(r.replaced_at).toISOString(),
+  }))
 }

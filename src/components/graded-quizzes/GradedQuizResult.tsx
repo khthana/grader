@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { FaCheck, FaTimes } from "react-icons/fa"
 import type { ResultQuestion, StudentResult } from "@/lib/graded-quizzes/student-view"
 import { TraceDiff } from "./TraceDiff"
@@ -6,8 +7,9 @@ import { TraceDiff } from "./TraceDiff"
  * One graded attempt (#140) — the total, then per question the score, the
  * answer given, the key and the feedback. Renders only what the server's
  * `resultFor` sent: a Student gets it after Result Release, staff any time.
+ * `tools` adds staff controls under a question (the override form — #144).
  */
-export function GradedQuizResult({ result }: { result: StudentResult }) {
+export function GradedQuizResult({ result, tools }: { result: StudentResult; tools?: (q: ResultQuestion) => ReactNode }) {
   let no = 0
   return (
     <div className="flex flex-col gap-4 font-thai">
@@ -24,7 +26,7 @@ export function GradedQuizResult({ result }: { result: StudentResult }) {
         <div key={s.id} className="flex flex-col gap-3">
           {s.title && <h3 className="text-sm font-semibold text-slate-600">{s.title}</h3>}
           {s.questions.map((q) => (
-            <ResultCard key={q.id} q={q} no={++no} />
+            <ResultCard key={q.id} q={q} no={++no} tools={tools?.(q)} />
           ))}
         </div>
       ))}
@@ -32,7 +34,7 @@ export function GradedQuizResult({ result }: { result: StudentResult }) {
   )
 }
 
-function ResultCard({ q, no }: { q: ResultQuestion; no: number }) {
+function ResultCard({ q, no, tools }: { q: ResultQuestion; no: number; tools?: ReactNode }) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5">
       <div className="flex items-start justify-between gap-3">
@@ -61,6 +63,14 @@ function ResultCard({ q, no }: { q: ResultQuestion; no: number }) {
       {q.feedback && (
         <p className="mt-3 whitespace-pre-line rounded-lg bg-blue-50 p-3 text-sm text-slate-700">{q.feedback}</p>
       )}
+      {q.overridden && (
+        <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+          ผู้สอนปรับคะแนนข้อนี้
+          {q.staffScore?.override &&
+            ` — คะแนนอัตโนมัติ ${q.staffScore.auto ?? "-"} · ${q.staffScore.override.by ?? ""} เหตุผล: ${q.staffScore.override.reason}`}
+        </p>
+      )}
+      {tools}
     </div>
   )
 }

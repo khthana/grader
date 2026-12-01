@@ -6,9 +6,14 @@ import { FaArrowLeft, FaBan, FaClock, FaRedoAlt } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import { ATTEMPT_EVENT_LABELS } from "@/lib/graded-quizzes/events"
 import type { RecordAttempt, StudentRecord } from "@/lib/graded-quizzes/student-record"
+import type { ResultQuestion } from "@/lib/graded-quizzes/student-view"
+
 import { fullName } from "@/lib/users/name"
 import { GradedQuizResult } from "./GradedQuizResult"
 import { formatInstant, fromLocalInput, toLocalInput } from "./local-time"
+
+/** A score override, or `{ points: null }` to go back to the automatic score (#144). */
+type OverrideBody = { points: number | null; reason?: string }
 
 const STATE_LABEL = { "not-open": "ยังไม่ถึงเวลา", open: "เปิดอยู่", closed: "ปิดแล้ว" } as const
 const REASON_LABEL = { user: "ส่งเอง", timeout: "หมดเวลา", instructor: "ผู้สอนส่ง" } as const
@@ -65,10 +70,12 @@ export function GradedQuizStudent({
     const payload = await res.json().catch(() => ({}))
     setBusy(false)
     if (!res.ok) {
-      notify("error", payload.error ?? "บันทึกไม่สำเร็จ")
+      notify("error", Object.values((payload.errors ?? {}) as Record<string, string>)[0] ?? payload.error ?? "บันทึกไม่สำเร็จ")
       return false
     }
-    setRecord(payload)
+    // Extend / Void / Make-up answer with the record; a score override doesn't, so reload it.
+    if (Array.isArray(payload.attempts)) setRecord(payload)
+    else await load()
     notify("success", success)
     return true
   }
@@ -110,6 +117,14 @@ export function GradedQuizStudent({
             busy={busy}
             onExtend={(minutes) => act(`${api}/attempts/${a.id}/extend`, "POST", { minutes }, `ต่อเวลา ${minutes} นาทีแล้ว`)}
             onVoid={(reason) => act(`${api}/attempts/${a.id}/void`, "POST", { reason }, "ยกเลิก attempt แล้ว")}
+            onOverride={(qid, body) =>
+              act(
+                `${api}/attempts/${a.id}/scores/${encodeURIComponent(qid)}`,
+                "PUT",
+                body,
+                body.points === null ? "กลับไปใช้คะแนนอัตโนมัติแล้ว" : "แก้คะแนนแล้ว"
+              )
+            }
           />
         ))}
       </section>
@@ -145,12 +160,14 @@ function AttemptCard({
   busy,
   onExtend,
   onVoid,
+  onOverride,
 }: {
   attempt: RecordAttempt
   canManage: boolean
   busy: boolean
   onExtend: (minutes: number) => Promise<boolean>
   onVoid: (reason: string) => Promise<boolean>
+  onOverride: (questionId: string, body: OverrideBody) => Promise<boolean>
 }) {
   const [minutes, setMinutes] = useState(10)
   const [voidReason, setVoidReason] = useState("")
@@ -233,6 +250,19 @@ function AttemptCard({
         </div>
       )}
 
+      {a.history.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-slate-500">คะแนนก่อน regrade ({a.history.length})</summary>
+          <ul className="mt-2 flex flex-col gap-1 text-xs text-slate-500">
+            {a.history.map((h, i) => (
+              <li key={i}>
+                ข้อ {h.questionId} · Version {h.versionNo}: {h.points ?? "รอตรวจ"} / {h.max} — แทนที่เมื่อ {formatInstant(h.replacedAt)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {a.result && (
         <details className="mt-3">
           <summary className="cursor-pointer text-sm text-secondary">
@@ -240,7 +270,14 @@ function AttemptCard({
             {a.result.pending > 0 && ` (รอตรวจ ${a.result.pending})`}
           </summary>
           <div className="mt-3">
-            <GradedQuizResult result={a.result} />
+            <GradedQuizResult
+              result={a.result}
+              tools={
+                canManage && a.counted
+                  ? (q) => (q.type === "short" ? null : <OverrideForm q={q} busy={busy} onSave={(body) => onOverride(q.id, body)} />)
+                  : undefined
+              }
+            />
           </div>
         </details>
       )}
@@ -335,5 +372,67 @@ function MakeupCard({
         </div>
       )}
     </section>
+  )
+}
+
+/** A manager overrides one automatically scored answer (#144): points + a reason, or back to the automatic score. */
+function OverrideForm({
+  q,
+  busy,
+  onSave,
+}: {
+  q: ResultQuestion
+  busy: boolean
+  onSave: (body: OverrideBody) => Promise<boolean>
+}) {
+  const [open, setOpen] = useState(false)
+  const [points, setPoints] = useState(String(q.earned ?? 0))
+  const [reason, setReason] = useState("")
+  const overridden = q.staffScore?.override != null
+
+  if (!open) {
+    return (
+      <div className="mt-3 flex gap-2">
+        <button onClick={() => setOpen(true)} className={button}>
+          แก้คะแนน
+        </button>
+        {overridden && (
+          <button disabled={busy} onClick={() => void onSave({ points: null })} className={button}>
+            กลับไปใช้คะแนนอัตโนมัติ
+          </button>
+        )}
+      </div>
+    )
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+      <input
+        type="number"
+        min={0}
+        max={q.points}
+        step={0.25}
+        value={points}
+        onChange={(e) => setPoints(e.target.value)}
+        className={`${input} w-20`}
+        aria-label="คะแนน"
+      />
+      <span className="text-sm text-slate-500">/ {q.points}</span>
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="เหตุผล (เช่น คำตอบถูกแต่เครื่องไม่รับ)"
+        className={`${input} min-w-[220px] flex-1`}
+      />
+      <button
+        disabled={busy || reason.trim() === "" || points === ""}
+        onClick={() => void onSave({ points: Number(points), reason }).then((ok) => ok && setOpen(false))}
+        className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white transition hover:bg-primary-hover disabled:opacity-50"
+      >
+        บันทึก
+      </button>
+      <button onClick={() => setOpen(false)} className={button}>
+        ยกเลิก
+      </button>
+    </div>
   )
 }

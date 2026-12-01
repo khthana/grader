@@ -31,7 +31,15 @@ export interface AnswerScore {
 }
 
 /** Points are kept to 2 decimals — `NUMERIC(6,2)` — so 0.1 + 0.2 never shows up. */
-const cents = (n: number) => Math.round(n * 100) / 100
+export const cents = (n: number) => Math.round(n * 100) / 100
+const isCents = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-9
+
+/** The one rule for points staff give a question (review #142, override #144): 0 … `max`, ≤ 2 decimals → the points, else null. */
+export function staffPoints(p: unknown, max: number): number | null {
+  return typeof p === "number" && Number.isFinite(p) && p >= 0 && p <= max && isCents(p) ? cents(p) : null
+}
+
+export const staffPointsError = (max: number) => `คะแนนต้องอยู่ระหว่าง 0 ถึง ${max} (ทศนิยมไม่เกิน 2 ตำแหน่ง)`
 
 /** quiz.md §5.1: `\r\n` → `\n`, each line trimmed with runs of spaces / tabs made one, blank lines dropped. */
 export function normalizeOutput(text: string): string[] {
@@ -133,14 +141,35 @@ export interface ScoreReview {
   reviewedAt: string
 }
 
+/** Staff's override of an automatically scored question for one Student (#144) — always with a reason. */
+export interface ScoreOverride {
+  points: number
+  reason: string
+  by: { id: number; name: string } | null
+  at: string
+}
+
 export interface QuestionScore extends AnswerScore {
   questionId: string
   /** Present once staff reviewed it; `points` is then `effectivePoints`. */
   review?: ScoreReview | null
+  /** Present while staff's override stands (#144); `points` is then `effectivePoints`. */
+  override?: ScoreOverride | null
+  /** The automatic score itself (null = pending) — `points` is the score that counts. */
+  auto?: number | null
 }
 
-/** The one rule for a question's score: staff's review when there is one, else the automatic score (null = pending). */
-export function effectivePoints(auto: number | null, review: { points: number } | null | undefined): number | null {
+/**
+ * The one rule for a question's score: staff's override when there is one
+ * (#144), else staff's review of a short answer (#142), else the automatic
+ * score (null = pending).
+ */
+export function effectivePoints(
+  auto: number | null,
+  review: { points: number } | null | undefined,
+  override?: { points: number } | null
+): number | null {
+  if (override) return override.points
   return review ? review.points : auto
 }
 
