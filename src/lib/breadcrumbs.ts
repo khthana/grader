@@ -1,6 +1,7 @@
 import { MATERIAL_KINDS, materialKindLabel } from "./materials/kinds"
 import { buildCoursePath, parseCourseSlug } from "./courses/slug"
 import type { CourseKey } from "./courses/types"
+import { QUIZ_ROUND_LABEL, isQuizRound } from "./quizzes/round-window"
 
 export interface Crumb {
   label: string
@@ -27,6 +28,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   review: "ตรวจงาน",
   gradebook: "สมุดคะแนน",
   assignments: "งานที่ได้มอบหมาย",
+  scorebook: "สมุดคะแนน",
 }
 
 function labelFor(segment: string): string {
@@ -71,25 +73,57 @@ export const COURSE_PAGES = [
 
 const COURSE_PAGE_PATTERNS = COURSE_PAGES.map((page) => page.split("/"))
 
-function isCoursePage(segments: string[]): boolean {
-  return COURSE_PAGE_PATTERNS.some(
+/** The COURSE_PAGES pattern a course path is, split — undefined when it has no page. */
+function coursePagePattern(segments: string[]): readonly string[] | undefined {
+  return COURSE_PAGE_PATTERNS.find(
     (pattern) =>
       pattern.length === segments.length &&
       pattern.every((part, i) => part.startsWith("[") || part === segments[i])
   )
 }
 
+// Labels inside a Course, by the part of the page pattern a segment fills — no
+// DB read (#156). A placeholder not named here is an id (a Quiz, a Graded
+// Quiz, a user) and shows as it is; `[kind]` reads via SEGMENT_LABELS.
+const PLACEHOLDER_LABELS: Record<string, (segment: string) => string> = {
+  "[week]": (week) => `สัปดาห์ ${week}`,
+  "[no]": (no) => `ข้อ ${no}`,
+  "[round]": (round) => (isQuizRound(round) ? QUIZ_ROUND_LABEL[round] : round),
+}
+
+// Fixed segments named only inside a Course.
+const COURSE_SEGMENT_LABELS: Record<string, string> = {
+  edit: "แก้ไข",
+  submissions: "การส่งงาน",
+  projector: "หน้าฉายรหัส",
+}
+
+// A section's `new` page, named for what it makes.
+const NEW_PAGE_LABELS: Record<string, string> = {
+  problems: "สร้างโจทย์",
+  quizzes: "นำเข้าแบบทดสอบ",
+  "graded-quizzes": "นำเข้าแบบทดสอบย่อย",
+}
+
+function courseSegmentLabel(section: string, segment: string, part: string | undefined): string {
+  if (part && PLACEHOLDER_LABELS[part]) return PLACEHOLDER_LABELS[part](segment)
+  if (part === "new" && NEW_PAGE_LABELS[section]) return NEW_PAGE_LABELS[section]
+  return COURSE_SEGMENT_LABELS[segment] ?? labelFor(segment)
+}
+
 // A course path's crumbs: one for the course code (never its year or semester —
 // they change every Term), linking to `courseHome` (null = text), then one per
-// segment after it, linked only where that path has a page (#154).
+// segment after it, labelled by the page it is on (#156) and linked only where
+// its own path has a page (#154).
 function courseCrumbs(course: CourseKey, rest: string[], courseHome: string | null): Crumb[] {
   const base = buildCoursePath(course)
+  const page = coursePagePattern(rest)
   const crumbs: Crumb[] = [{ label: labelFor(course.code), href: courseHome }]
   rest.forEach((segment, i) => {
     const inCourse = rest.slice(0, i + 1)
     crumbs.push({
-      label: labelFor(segment),
-      href: isCoursePage(inCourse) ? `${base}/${inCourse.join("/")}` : null,
+      label: courseSegmentLabel(rest[0], segment, page?.[i]),
+      href: coursePagePattern(inCourse) ? `${base}/${inCourse.join("/")}` : null,
     })
   })
   return crumbs

@@ -107,13 +107,13 @@ describe("deriveBreadcrumbs — course paths (#154)", () => {
   it("a crumb whose path has no page is text", () => {
     expect(deriveBreadcrumbs(`${base}/problems/3/2/edit`, { courseHome: null }).slice(2)).toEqual([
       { label: "โจทย์ปัญหา", href: `${base}/problems` },
-      { label: "3", href: null },
-      { label: "2", href: `${base}/problems/3/2` },
-      { label: "edit", href: `${base}/problems/3/2/edit` },
+      { label: "สัปดาห์ 3", href: null },
+      { label: "ข้อ 2", href: `${base}/problems/3/2` },
+      { label: "แก้ไข", href: `${base}/problems/3/2/edit` },
     ])
     expect(deriveBreadcrumbs(`${base}/materials/3/lab`, { courseHome: null }).slice(2)).toEqual([
       { label: "เอกสารการสอน", href: `${base}/materials` },
-      { label: "3", href: null },
+      { label: "สัปดาห์ 3", href: null },
       { label: "ใบงานปฏิบัติการ", href: `${base}/materials/3/lab` },
     ])
   })
@@ -131,5 +131,54 @@ describe("deriveBreadcrumbs — course paths (#154)", () => {
       expect(deriveBreadcrumbs(path, { courseHome: "/x" }).every((c) => c.href !== null)).toBe(true)
     }
     expect(deriveBreadcrumbs("/courses")).toEqual([home, { label: "courses", href: "/courses" }])
+  })
+})
+
+describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
+  const base = "/courses/01076021/2569/2"
+  const labels = (path: string) => deriveBreadcrumbs(`${base}/${path}`).slice(2).map((c) => c.label)
+
+  it("a Problem reads สัปดาห์ N / ข้อ N, then its page", () => {
+    expect(labels("problems/3/2")).toEqual(["โจทย์ปัญหา", "สัปดาห์ 3", "ข้อ 2"])
+    expect(labels("problems/3/2/edit")).toEqual(["โจทย์ปัญหา", "สัปดาห์ 3", "ข้อ 2", "แก้ไข"])
+    expect(labels("problems/3/2/submissions")).toEqual(["โจทย์ปัญหา", "สัปดาห์ 3", "ข้อ 2", "การส่งงาน"])
+  })
+
+  it("a Teaching Material reads สัปดาห์ N / its Kind", () => {
+    expect(labels("materials/3/slides")).toEqual(["เอกสารการสอน", "สัปดาห์ 3", "สไลด์"])
+    expect(labels("materials/12/handout")).toEqual(["เอกสารการสอน", "สัปดาห์ 12", "เอกสารประกอบ"])
+  })
+
+  it("each new page is named for what it makes", () => {
+    expect(labels("problems/new")).toEqual(["โจทย์ปัญหา", "สร้างโจทย์"])
+    expect(labels("quizzes/new")).toEqual(["แบบทดสอบ", "นำเข้าแบบทดสอบ"])
+    expect(labels("graded-quizzes/new")).toEqual(["แบบทดสอบย่อย", "นำเข้าแบบทดสอบย่อย"])
+  })
+
+  it("a Quiz round reads Pre-test / Post-test; the Quiz id stays", () => {
+    expect(labels("quizzes/17/pre")).toEqual(["แบบทดสอบ", "17", "Pre-test"])
+    expect(labels("quizzes/17/post")).toEqual(["แบบทดสอบ", "17", "Post-test"])
+  })
+
+  it("Graded Quiz pages are in Thai; Graded Quiz and user ids stay", () => {
+    expect(labels("graded-quizzes/5/projector")).toEqual(["แบบทดสอบย่อย", "5", "หน้าฉายรหัส"])
+    expect(labels("graded-quizzes/5/grading")).toEqual(["แบบทดสอบย่อย", "5", "ตรวจข้อตอบสั้น"])
+    expect(labels("graded-quizzes/5/report")).toEqual(["แบบทดสอบย่อย", "5", "รายงาน"])
+    expect(labels("graded-quizzes/5/students/42")).toEqual(["แบบทดสอบย่อย", "5", "รายชื่อนักศึกษา", "42"])
+  })
+
+  it("sections read in Thai", () => {
+    expect(labels("scorebook")).toEqual(["สมุดคะแนน"])
+    expect(labels("graded-quizzes/5/students")).toEqual(["แบบทดสอบย่อย", "5", "รายชื่อนักศึกษา"])
+  })
+
+  it("course-only labels leave non-course paths alone", () => {
+    expect(deriveBreadcrumbs("/problems/123/edit").map((c) => c.label)).toEqual(["หน้าหลัก", "โจทย์ปัญหา", "123", "edit"])
+  })
+
+  it("a segment only means something in its own place", () => {
+    // "pre" is a round only after a Quiz id; a week/number only under problems.
+    expect(labels("graded-quizzes/pre")).toEqual(["แบบทดสอบย่อย", "pre"])
+    expect(labels("quizzes/7")).toEqual(["แบบทดสอบ", "7"])
   })
 })
