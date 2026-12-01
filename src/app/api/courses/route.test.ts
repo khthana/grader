@@ -96,6 +96,13 @@ describe("POST /api/courses", () => {
     expect(res.status).toBe(400)
   })
 
+  it("returns 400 for semester 3 — a Term is semester 1 or 2 (#153)", async () => {
+    await seedRole(db, "ins@kmitl.ac.th", "Instructor")
+    const res = await POST(postReq({ ...newCourse, semester: 3 }, sessionFor("ins@kmitl.ac.th")))
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.semester).toBe("ภาคการศึกษาต้องเป็น 1 หรือ 2")
+  })
+
   it("creates the course, assigns the creator, and logs course.create", async () => {
     const ins = await seedRole(db, "ins@kmitl.ac.th", "Instructor")
 

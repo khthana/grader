@@ -1,6 +1,7 @@
 // Pure validation for a course (create + edit form). program is optional.
 
 import { isSupportedLanguage } from "@/lib/languages"
+import { isSemester } from "./term"
 
 export interface CourseInput {
   code: string
@@ -22,13 +23,13 @@ function isBlank(value: string | undefined): boolean {
 }
 
 // Validate the (year, semester) that identify a course offering. Shared by
-// course create/edit and by course duplication's target key.
+// course create and by course duplication's target key. A stored Course is
+// never re-validated — see validateCourseInput's `isNew` (#153).
 export function validateCourseOffering(year: number, semester: number): ValidationResult {
   const errors: Record<string, string> = {}
   if (!Number.isInteger(year) || year < 2500 || year > 2700)
     errors.year = "ปีการศึกษาไม่ถูกต้อง (พ.ศ. 2500–2700)"
-  if (![1, 2, 3].includes(semester))
-    errors.semester = "ภาคการศึกษาต้องเป็น 1, 2 หรือ 3"
+  if (!isSemester(semester)) errors.semester = "ภาคการศึกษาต้องเป็น 1 หรือ 2"
   return { valid: Object.keys(errors).length === 0, errors }
 }
 
@@ -39,10 +40,12 @@ export function validateCourseLanguage(language: string | undefined): string | u
   return undefined
 }
 
-export function validateCourseInput(input: CourseInput): ValidationResult {
-  const errors: Record<string, string> = {
-    ...validateCourseOffering(input.year, input.semester).errors,
-  }
+// `isNew: false` = editing a stored Course: its key (year/semester) can't
+// change, so it isn't checked — a stored semester-3 Course stays editable (#153).
+export function validateCourseInput(input: CourseInput, { isNew = true }: { isNew?: boolean } = {}): ValidationResult {
+  const errors: Record<string, string> = isNew
+    ? { ...validateCourseOffering(input.year, input.semester).errors }
+    : {}
 
   if (isBlank(input.code)) errors.code = "กรุณากรอกรหัสวิชา"
   if (isBlank(input.nameTh)) errors.nameTh = "กรุณากรอกชื่อวิชา (ภาษาไทย)"

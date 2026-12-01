@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { NextRequest } from "next/server"
 import { PUT } from "./route"
-import { getCourseByKey, updateCourse } from "@/lib/courses/repository"
+import { assignInstructor, createCourse, getCourseByKey, updateCourse } from "@/lib/courses/repository"
 import { createProblem } from "@/lib/problems/repository"
 import { listWeeks } from "@/lib/weeks/repository"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
@@ -82,5 +82,13 @@ describe("PUT /api/courses/[code]/[year]/[semester] — language lock", () => {
     const course = await getCourseByKey(f.db, f.course)
     expect(course?.nameTh).toBe("ชื่อใหม่")
     expect(course?.language).toBe("c")
+  })
+
+  it("still edits a stored semester-3 Course — the key is never re-validated (#153)", async () => {
+    f.course = await createCourse(f.db, { code: "C03", year: 2566, semester: 3, nameTh: "เก่า", nameEn: "Old" })
+    await assignInstructor(f.db, f.course, f.ins.id)
+    const res = await PUT(req({ nameTh: "แก้แล้ว", nameEn: "Edited" }), ctx())
+    expect(res.status).toBe(200)
+    expect((await getCourseByKey(f.db, f.course))?.nameTh).toBe("แก้แล้ว")
   })
 })

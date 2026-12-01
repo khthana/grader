@@ -4,7 +4,7 @@ import { POST } from "./route"
 import { createUser, assignRole } from "@/lib/users/repository"
 import { createEnrollment } from "@/lib/enrollments/repository"
 import { listWeeks } from "@/lib/weeks/repository"
-import { listCourseInstructors, createCourse, updateCourse } from "@/lib/courses/repository"
+import { listCourseInstructors, createCourse, getCourseByKey, updateCourse, assignInstructor } from "@/lib/courses/repository"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { PoolLike } from "@/lib/db"
 import type { CourseFixture, Queryable } from "@/lib/test-support/db"
@@ -93,9 +93,20 @@ describe("POST /api/courses/[code]/[year]/[semester]/duplicate", () => {
     expect(res.status).toBe(409)
   })
 
-  it("returns 400 for an invalid target semester", async () => {
-    const res = await POST(req({ year: f.course.year, semester: 5 }, sessionFor(f.ins.email)), ctx())
-    expect(res.status).toBe(400)
+  it("duplicates from a stored semester-3 Course to semester 1 or 2 (#153)", async () => {
+    f.course = await createCourse(f.db, { code: "C03", year: 2566, semester: 3, nameTh: "เก่า", nameEn: "Old" })
+    await assignInstructor(f.db, f.course, f.ins.id)
+    const res = await POST(req({ year: 2567, semester: 1 }, sessionFor(f.ins.email)), ctx())
+    expect(res.status).toBe(201)
+    expect(await getCourseByKey(f.db, { code: "C03", year: 2567, semester: 1 })).not.toBeNull()
+  })
+
+  it("returns 400 for an invalid target semester — semester 3 included (#153)", async () => {
+    for (const semester of [5, 3]) {
+      const res = await POST(req({ year: f.course.year, semester }, sessionFor(f.ins.email)), ctx())
+      expect(res.status).toBe(400)
+      expect(await getCourseByKey(f.db, { code: f.course.code, year: f.course.year, semester })).toBeNull()
+    }
   })
 
   it("returns 400 when the target equals the source", async () => {

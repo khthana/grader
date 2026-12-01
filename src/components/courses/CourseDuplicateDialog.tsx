@@ -4,7 +4,7 @@ import { useState } from "react"
 import { FaTimes } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import type { CourseValue } from "./CourseFormDialog"
-import { formatTerm } from "@/lib/courses/term"
+import { formatTerm, nextTerm, semesterOptions } from "@/lib/courses/term"
 
 interface Props {
   source: CourseValue
@@ -14,8 +14,9 @@ interface Props {
 
 export function CourseDuplicateDialog({ source, onClose, onSaved }: Props) {
   const { notify } = useToast()
-  const [year, setYear] = useState(String(source.year))
-  const [semester, setSemester] = useState(String((source.semester % 3) + 1))
+  const suggested = nextTerm(source)
+  const [year, setYear] = useState(String(suggested.year))
+  const [semester, setSemester] = useState(String(suggested.semester))
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -82,9 +83,11 @@ export function CourseDuplicateDialog({ source, onClose, onSaved }: Props) {
               onChange={(e) => setSemester(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
+              {semesterOptions().map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
             </select>
           </div>
         </div>

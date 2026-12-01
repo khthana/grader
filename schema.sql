@@ -55,7 +55,7 @@ ON CONFLICT (name) DO NOTHING;
 CREATE TABLE IF NOT EXISTS courses (
   code       TEXT    NOT NULL,
   year       INTEGER NOT NULL,          -- Thai Buddhist year, e.g. 2567
-  semester   INTEGER NOT NULL,          -- 1, 2, or 3
+  semester   INTEGER NOT NULL,          -- 1 or 2 (#153; older rows may hold 3)
   name_th    TEXT    NOT NULL,
   name_en    TEXT    NOT NULL,
   program    TEXT,                       -- default program for new enrollments

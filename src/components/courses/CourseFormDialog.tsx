@@ -5,6 +5,7 @@ import { FaTimes } from "react-icons/fa"
 import { validateCourseInput } from "@/lib/courses/validation"
 import { isCourseLanguageLocked } from "@/lib/courses/access"
 import { courseSlugString } from "@/lib/courses/slug"
+import { semesterOptions } from "@/lib/courses/term"
 import { DEFAULT_LANGUAGE, LANGUAGE_OPTIONS } from "@/lib/languages"
 import { DEFAULT_CATEGORY, parseCategorySettings, type CategorySettings } from "@/lib/graded-quizzes/category"
 import { useToast } from "@/components/shell/ToastProvider"
@@ -98,13 +99,13 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
       program: form.program.trim() || undefined,
       language: form.language,
     }
-    const { valid, errors: ve } = validateCourseInput(input)
+    const { errors: ve } = validateCourseInput(input, { isNew: !isEdit })
     // Sent only while Graded Quizzes are on — off, the stored setting is kept.
     const sendCategory = features["graded-quiz"]
     const gradedQuizCategory = { scaleTo: Number(category.scaleTo), dropLowest: Number(category.dropLowest) }
     const parsedCategory = parseCategorySettings(gradedQuizCategory, DEFAULT_CATEGORY)
     if (sendCategory && !parsedCategory.ok) ve.gradedQuizCategory = parsedCategory.error
-    if (!valid || ve.gradedQuizCategory) {
+    if (Object.keys(ve).length > 0) {
       setErrors(ve)
       return
     }
@@ -175,9 +176,11 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
                     errors.semester ? "border-red-300 focus:ring-red-400" : "border-slate-200 focus:ring-blue-500"
                   } disabled:cursor-not-allowed disabled:opacity-60`}
                 >
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
+                  {semesterOptions(course?.semester).map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
                 </select>
               </Field>
             </div>
