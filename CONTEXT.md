@@ -18,8 +18,9 @@ distinct Teacher role.)
 ### Nickname
 An optional display name a **User** sets for themselves on `/profile`. Stored in
 `users.nickname`. When set, the navbar shows nickname instead of the official `name`.
-Clearing it reverts to `name`. Only the user can edit their own nickname; `name` is
-managed by Admin only.
+Clearing it reverts to `name`. Only the user can edit their own nickname; the official
+`name` is managed by staff — an Admin in User Management, or a Course's Instructor from
+its **Roster** (one name per User, so a change shows in every Course).
 
 ### Title (คำนำหน้า)
 A **User**'s Thai name prefix — นาย, นางสาว, ผศ.ดร., … Kept apart from the official
@@ -35,6 +36,22 @@ so the file can be sorted or imported back.
 ### Student
 A **User** who carries the Student role. There is no separate roster-only student
 record — a roster entry *is* a User. A Student logs in to submit code.
+A Student's account is normally created by adding them to a Course's **Roster** (one
+at a time or from the registrar's file) — the Roster finds the User by student ID or
+creates one. User Management is for staff accounts and exceptions, not the usual way
+a Student comes into the system.
+
+### Student ID (รหัสนักศึกษา)
+The ID the university gives a **Student** (`id_code`), and the one thing that says which
+**User** a roster row is. No two Users share one; a User without one (most staff) simply
+has none. A Roster row whose Student ID already belongs to a User reuses that User — the
+name the row carries is not written over the stored one, it is reported as a **Name
+Mismatch** when it differs.
+_Avoid_: sid as a separate key, matching students by email
+
+### Name Mismatch (ชื่อไม่ตรง)
+A Roster row whose first or last name differs from the stored **User**'s, compared after
+trimming and collapsing spaces; the **Title** is not compared. Reported, never applied.
 
 ### Course
 One subject taught in one **Term** (e.g. `01076021 · โครงสร้างข้อมูลและอัลกอริทึม`

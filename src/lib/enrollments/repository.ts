@@ -40,8 +40,13 @@ export interface ListEnrollmentsParams {
   pageSize: number
 }
 
+export interface RosterListItem extends EnrollmentListItem {
+  /** How many other Courses this Student is enrolled in — their name is shared with them. */
+  otherCourses: number
+}
+
 export interface EnrollmentListPage {
-  enrollments: EnrollmentListItem[]
+  enrollments: RosterListItem[]
   total: number
 }
 
@@ -237,7 +242,32 @@ export async function listEnrollments(
     [...params, pageSize, (page - 1) * pageSize]
   )
 
-  return { enrollments: rows.map(toListItem), total }
+  const others = await countOtherEnrollments(db, courseKey, rows.map((r) => r.user_id))
+  return {
+    enrollments: rows.map((r) => ({ ...toListItem(r), otherCourses: others.get(r.user_id) ?? 0 })),
+    total,
+  }
+}
+
+/** userId → how many Courses besides `key` the User is enrolled in (absent = none). */
+export async function countOtherEnrollments(
+  db: Queryable,
+  key: CourseKey,
+  userIds: number[]
+): Promise<Map<number, number>> {
+  const counts = new Map<number, number>()
+  if (userIds.length === 0) return counts
+  const placeholders = userIds.map((_, i) => `$${i + 4}::int`).join(", ")
+  const { rows } = await db.query<{ user_id: number; count: number }>(
+    `SELECT user_id, COUNT(*)::int AS count
+     FROM enrollments
+     WHERE user_id IN (${placeholders})
+       AND NOT (course_code = $1 AND course_year = $2::int AND course_semester = $3::int)
+     GROUP BY user_id`,
+    [key.code, key.year, key.semester, ...userIds]
+  )
+  for (const r of rows) counts.set(r.user_id, Number(r.count))
+  return counts
 }
 
 export async function listAllEnrollments(

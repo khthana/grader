@@ -81,5 +81,8 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
     targetId: result.userId,
   })
 
-  return NextResponse.json({ ok: true, created: result.created }, { status: 201 })
+  return NextResponse.json(
+    { ok: true, created: result.created, nameMismatch: result.nameMismatch },
+    { status: 201 }
+  )
 })

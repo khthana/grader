@@ -5,8 +5,10 @@ import { getCourseByKey } from "@/lib/courses/repository"
 import {
   createUser,
   findUserByIdCode,
+  getUserById,
   assignRole,
 } from "@/lib/users/repository"
+import { nameMismatch as compareNames, type NameMismatch } from "./name-mismatch"
 
 export interface EnrollInput {
   idCode: string
@@ -20,7 +22,7 @@ export interface EnrollInput {
 }
 
 export type EnrollResult =
-  | { ok: true; created: boolean; userId: number }
+  | { ok: true; created: boolean; userId: number; nameMismatch: NameMismatch | null }
   | { ok: false; reason: "duplicate" }
 
 function blank(value: string | null | undefined): boolean {
@@ -37,6 +39,7 @@ export async function enrollStudent(
   const existing = await findUserByIdCode(db, input.idCode)
   let userId: number
   let created: boolean
+  let mismatch: NameMismatch | null = null
 
   if (existing) {
     if (await findEnrollment(db, courseKey, existing.id)) {
@@ -44,6 +47,9 @@ export async function enrollStudent(
     }
     userId = existing.id
     created = false
+    // The stored name stays; a different one in the row is only reported.
+    const detail = await getUserById(db, existing.id)
+    if (detail) mismatch = compareNames(detail, input)
   } else {
     const email = blank(input.email)
       ? `${input.idCode.trim()}@kmitl.ac.th`
@@ -74,5 +80,5 @@ export async function enrollStudent(
     year: input.year ?? null,
   })
 
-  return { ok: true, created, userId }
+  return { ok: true, created, userId, nameMismatch: mismatch }
 }

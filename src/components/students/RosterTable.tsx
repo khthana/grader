@@ -27,6 +27,7 @@ interface RosterRow {
   program: string | null
   studyGroup: string | null
   year: string | null
+  otherCourses: number
 }
 
 interface ListResponse {

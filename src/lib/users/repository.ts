@@ -89,6 +89,13 @@ interface UserRow {
   is_active: boolean
 }
 
+// A Student ID is stored trimmed, and a blank one as none (NULL) — the unique
+// index allows any number of Users without one (CONTEXT.md: Student ID).
+function normalizeIdCode(idCode: string | null | undefined): string | null {
+  const trimmed = (idCode ?? "").trim()
+  return trimmed === "" ? null : trimmed
+}
+
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }
@@ -118,7 +125,7 @@ export async function createUser(db: Queryable, input: NewUser): Promise<UserRec
       input.name,
       input.passwordHash ?? null,
       input.picture ?? null,
-      input.idCode ?? null,
+      normalizeIdCode(input.idCode),
       input.titleTh ?? null,
       input.firstNameTh ?? null,
       input.lastNameTh ?? null,
@@ -219,7 +226,7 @@ export async function updateUser(
       id,
       normalizeEmail(input.email),
       input.name,
-      input.idCode ?? null,
+      normalizeIdCode(input.idCode),
       input.phone ?? null,
       input.titleTh ?? null,
       input.firstNameTh ?? null,

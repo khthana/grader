@@ -52,6 +52,7 @@ function toUserInput(raw: RawImportRow): UserInput {
 
 export function validateImportRows(rows: RawImportRow[]): ImportRowResult[] {
   const seenEmails = new Set<string>()
+  const seenIdCodes = new Set<string>()
 
   return rows.map((raw, index) => {
     const input = toUserInput(raw)
@@ -64,6 +65,16 @@ export function validateImportRows(rows: RawImportRow[]): ImportRowResult[] {
         errors.email = "อีเมลซ้ำกับแถวก่อนหน้าในไฟล์"
       } else {
         seenEmails.add(emailKey)
+      }
+    }
+
+    // Within-sheet duplicate Student ID, the same way.
+    const idKey = input.idCode
+    if (idKey && !errors.idCode) {
+      if (seenIdCodes.has(idKey)) {
+        errors.idCode = "รหัสซ้ำกับแถวก่อนหน้าในไฟล์"
+      } else {
+        seenIdCodes.add(idKey)
       }
     }
 

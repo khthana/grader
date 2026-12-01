@@ -103,6 +103,18 @@ describe("/api/users/[id]", () => {
     expect(res.status).toBe(409)
   })
 
+  it("PUT returns 409 when the Student ID belongs to another user", async () => {
+    await createUser(db, { email: "taken@kmitl.ac.th", name: "T", idCode: "64010002" })
+    const res = await PUT(reqWithBody("PUT", { ...editBody, idCode: "64010002" }, admin()), ctx(targetId))
+    expect(res.status).toBe(409)
+    expect((await res.json()).errors.idCode).toBeDefined()
+  })
+
+  it("PUT allows keeping the same Student ID", async () => {
+    const res = await PUT(reqWithBody("PUT", { ...editBody, idCode: "64010001" }, admin()), ctx(targetId))
+    expect(res.status).toBe(200)
+  })
+
   it("PUT allows keeping the same email", async () => {
     const res = await PUT(reqWithBody("PUT", { ...editBody, email: "old@kmitl.ac.th" }, admin()), ctx(targetId))
     expect(res.status).toBe(200)

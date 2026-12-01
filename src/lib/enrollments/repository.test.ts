@@ -97,6 +97,24 @@ describe("listEnrollments", () => {
     expect(result.enrollments.map((e) => e.userId)).toEqual([s1.id])
   })
 
+  it("counts the other Courses each Student is enrolled in", async () => {
+    await seedCourse(db, KEY)
+    await seedCourse(db, KEY2)
+    const KEY3: CourseKey = { code: "C03", year: 2568, semester: 2 }
+    await seedCourse(db, KEY3)
+    const shared = await seedStudent(db, { name: "ก แชร์" })
+    const only = await seedStudent(db, { name: "ข เดียว" })
+    await enroll(db, KEY, shared.id)
+    await enroll(db, KEY2, shared.id)
+    await enroll(db, KEY3, shared.id)
+    await enroll(db, KEY, only.id)
+
+    const { enrollments } = await listEnrollments(db, { courseKey: KEY, search: "", group: "", page: 1, pageSize: 10 })
+    const byId = new Map(enrollments.map((e) => [e.userId, e.otherCourses]))
+    expect(byId.get(shared.id)).toBe(2)
+    expect(byId.get(only.id)).toBe(0)
+  })
+
   it("matches search against student id or name (case-insensitive)", async () => {
     await seedCourse(db)
     const alice = await seedStudent(db, { name: "Alice Wonder", idCode: "64010001" })

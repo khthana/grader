@@ -9,6 +9,17 @@ import {
 import { validateEnrollInput } from "@/lib/enrollments/validation"
 import { updateUserName, getUserById } from "@/lib/users/repository"
 import { safeLog } from "@/lib/logs"
+import { fullName } from "@/lib/users/name"
+
+function nameChangeDetail(
+  before: { titleTh: string | null; name: string } | null,
+  after: { title: string | null; name: string }
+): string | null {
+  if (!before) return null
+  const from = fullName({ title: before.titleTh, name: before.name })
+  const to = fullName(after)
+  return from === to ? null : `ชื่อ: ${from} → ${to}`
+}
 
 export const PUT = courseRoute<{ code: string; year: string; semester: string; userId: string }>(
   { mutate: true },
@@ -51,6 +62,7 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; u
       year: body.year ?? null,
     })
 
+    const before = await getUserById(db, targetUserId)
     const name = `${(body.firstNameTh ?? "").trim()} ${(body.lastNameTh ?? "").trim()}`.trim()
     await updateUserName(db, targetUserId, {
       name,
@@ -64,6 +76,9 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; u
       actorEmail: user.email,
       action: "enrollment.update",
       targetId: targetUserId,
+      targetEmail: before?.email ?? null,
+      // One name per User — a change shows in every Course, so say what it was.
+      detail: nameChangeDetail(before, { title: body.titleTh ?? null, name }),
     })
 
     return NextResponse.json({ ok: true })

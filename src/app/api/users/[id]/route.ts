@@ -3,12 +3,13 @@ import { requireAdmin } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
 import {
   findUserByEmail,
+  findUserByIdCode,
   getUserById,
   updateUser,
   deleteUser,
   setUserActive,
 } from "@/lib/users/repository"
-import { validateUserInput, type UserInput } from "@/lib/users/validation"
+import { validateUserInput, ID_CODE_TAKEN, type UserInput } from "@/lib/users/validation"
 import { safeLog } from "@/lib/logs"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -67,6 +68,10 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   const emailOwner = await findUserByEmail(db, input.email)
   if (emailOwner && emailOwner.id !== id) {
     return NextResponse.json({ errors: { email: "อีเมลนี้ถูกใช้งานแล้ว" } }, { status: 409 })
+  }
+  const idCodeOwner = await findUserByIdCode(db, input.idCode)
+  if (idCodeOwner && idCodeOwner.id !== id) {
+    return NextResponse.json({ errors: { idCode: ID_CODE_TAKEN } }, { status: 409 })
   }
 
   const updated = await updateUser(db, id, {

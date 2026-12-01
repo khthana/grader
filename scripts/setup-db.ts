@@ -10,6 +10,7 @@ import { hashPassword } from "../src/lib/password"
 import { createUser, findUserByEmail, assignRole } from "../src/lib/users/repository"
 import { createCourse, getCourseByKey, assignInstructor } from "../src/lib/courses/repository"
 import { seedWeeks, DEFAULT_WEEKS } from "../src/lib/weeks/repository"
+import { prepareUniqueStudentIds } from "../src/lib/users/student-id-check"
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@kmitl.ac.th"
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "Password123!"
@@ -36,6 +37,18 @@ async function main() {
       fileURLToPath(new URL("../schema.sql", import.meta.url)),
       "utf8"
     )
+    // The schema's unique Student ID index can't be added while two Users share
+    // one — stop with the list (merge them by hand) rather than fail mid-schema.
+    const shared = await prepareUniqueStudentIds(pool)
+    if (shared.length > 0) {
+      const lines = shared.map(
+        (s) => `  ${s.idCode}: ${s.users.map((u) => `${u.email} (id ${u.id})`).join(", ")}`
+      )
+      throw new Error(
+        `Student IDs shared by more than one User — merge them first:\n${lines.join("\n")}`
+      )
+    }
+
     await pool.query(schema)
     console.log("✔ schema applied")
 

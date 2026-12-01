@@ -86,6 +86,9 @@ export function validatePasswordChange(input: PasswordChangeInput): ValidationRe
   return { valid: Object.keys(errors).length === 0, errors }
 }
 
+/** Another User already has this Student ID (CONTEXT.md: Student ID). */
+export const ID_CODE_TAKEN = "รหัสนี้ถูกใช้งานแล้ว"
+
 export function validateUserInput(input: UserInput): ValidationResult {
   const errors: Record<string, string> = {}
 

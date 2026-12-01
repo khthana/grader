@@ -37,6 +37,7 @@ export interface RosterRowValue {
   program: string | null
   studyGroup: string | null
   year: string | null
+  otherCourses?: number
 }
 
 function splitName(name: string): { firstNameTh: string; lastNameTh: string } {
@@ -112,6 +113,17 @@ export function StudentFormDialog({ courseSlug, enrollment, onClose, onSaved }: 
       )
       if (res.ok) {
         notify("success", isEdit ? "บันทึกข้อมูลสำเร็จ" : "เพิ่มนักศึกษาสำเร็จ")
+        if (!isEdit) {
+          const body = (await res.json().catch(() => ({}))) as {
+            nameMismatch?: { stored: string; given: string } | null
+          }
+          if (body.nameMismatch) {
+            notify(
+              "info",
+              `รหัสนี้มีในระบบแล้วในชื่อ ${body.nameMismatch.stored} (ไม่ตรงกับที่กรอก) — ใช้ชื่อในระบบ`
+            )
+          }
+        }
         onSaved()
         onClose()
         return
@@ -186,6 +198,13 @@ export function StudentFormDialog({ courseSlug, enrollment, onClose, onSaved }: 
             </Field>
           )}
         </div>
+
+        {isEdit && (enrollment?.otherCourses ?? 0) > 0 && (
+          <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            ชื่อนี้ใช้ในทุกวิชาที่นักศึกษาลงทะเบียน — นักศึกษาคนนี้อยู่ในอีก{" "}
+            {enrollment!.otherCourses} วิชา การแก้ชื่อจะเปลี่ยนในวิชาเหล่านั้นด้วย
+          </p>
+        )}
 
         <div className="mt-6 flex justify-end gap-3">
           <button

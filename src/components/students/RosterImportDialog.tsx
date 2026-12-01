@@ -11,6 +11,7 @@ interface RowResult {
   status: "created" | "enrolled" | "skipped" | "error"
   idCode: string
   errors?: Record<string, string>
+  nameMismatch?: { stored: string; given: string }
 }
 
 interface ImportResponse {
@@ -19,6 +20,7 @@ interface ImportResponse {
   enrolled: number
   skipped: number
   failed: number
+  nameMismatches: number
 }
 
 interface Props {
@@ -97,6 +99,9 @@ export function RosterImportDialog({ courseSlug, onClose, onImported }: Props) {
         onImported()
       }
       if (body.failed > 0) notify("error", `มี ${body.failed} แถวที่ไม่สำเร็จ`)
+      if (body.nameMismatches > 0) {
+        notify("info", `มี ${body.nameMismatches} รายชื่อที่ชื่อไม่ตรงกับในระบบ`)
+      }
     } catch {
       notify("error", "นำเข้าไม่สำเร็จ")
     } finally {
@@ -189,6 +194,21 @@ export function RosterImportDialog({ courseSlug, onClose, onImported }: Props) {
                   .map((r) => (
                     <div key={r.row} className="py-0.5 text-red-700">
                       แถว {r.row} {r.idCode && `(${r.idCode})`}: {Object.values(r.errors ?? {}).join(", ")}
+                    </div>
+                  ))}
+              </div>
+            )}
+            {results.nameMismatches > 0 && (
+              <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                <p className="mb-1 font-medium">
+                  ชื่อไม่ตรงกับในระบบ — ใช้ชื่อในระบบต่อไป ถ้าชื่อในระบบผิดให้กดแก้ไขในรายชื่อ
+                </p>
+                {results.results
+                  .filter((r) => r.nameMismatch)
+                  .map((r) => (
+                    <div key={r.row} className="py-0.5">
+                      แถว {r.row} ({r.idCode}): ในระบบ {r.nameMismatch!.stored} · ในไฟล์{" "}
+                      {r.nameMismatch!.given}
                     </div>
                   ))}
               </div>

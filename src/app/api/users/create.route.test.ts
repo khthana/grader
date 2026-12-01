@@ -86,4 +86,13 @@ describe("POST /api/users", () => {
     const body = await res.json()
     expect(body.errors.email).toBeDefined()
   })
+
+  it("returns 409 when the Student ID belongs to another User", async () => {
+    await createUser(db, { email: "other@kmitl.ac.th", name: "Other", idCode: "64010001" })
+    const res = await POST(postReq(validBody, adminSession()))
+    expect(res.status).toBe(409)
+    const body = await res.json()
+    expect(body.errors.idCode).toBe("รหัสนี้ถูกใช้งานแล้ว")
+    expect(await findUserByEmail(db, "somchai@kmitl.ac.th")).toBeNull()
+  })
 })

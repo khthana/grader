@@ -75,4 +75,21 @@ describe("POST /api/users/import", () => {
     expect(body.results.find((r: { row: number }) => r.row === 1).errors.email).toBeDefined()
     expect(await findUserByEmail(db, "fresh@kmitl.ac.th")).not.toBeNull()
   })
+
+  it("flags a Student ID already in the database or earlier in the file", async () => {
+    await createUser(db, { email: "taken@kmitl.ac.th", name: "Taken", idCode: "9" })
+    const rows = [
+      { firstNameTh: "ก", lastNameTh: "ข", email: "a@kmitl.ac.th", idCode: "9" },
+      { firstNameTh: "ง", lastNameTh: "จ", email: "b@kmitl.ac.th", idCode: "2" },
+      { firstNameTh: "ฉ", lastNameTh: "ช", email: "c@kmitl.ac.th", idCode: "2" },
+    ]
+    const body = await (await POST(importReq(rows, admin()))).json()
+
+    expect(body.created).toBe(1)
+    const errorOf = (row: number) =>
+      body.results.find((r: { row: number }) => r.row === row).errors?.idCode
+    expect(errorOf(1)).toBe("รหัสนี้ถูกใช้งานแล้ว")
+    expect(errorOf(3)).toBe("รหัสซ้ำกับแถวก่อนหน้าในไฟล์")
+    expect(await findUserByEmail(db, "a@kmitl.ac.th")).toBeNull()
+  })
 })

@@ -4,6 +4,7 @@ import { courseRoute } from "@/lib/courses/route"
 import { validateRosterRows, type RawRosterRow } from "@/lib/enrollments/import"
 import { enrollStudent } from "@/lib/enrollments/enroll"
 import { safeLog } from "@/lib/logs"
+import type { NameMismatch } from "@/lib/enrollments/name-mismatch"
 
 type RowStatus = "created" | "enrolled" | "skipped" | "error"
 
@@ -12,6 +13,8 @@ interface RowResult {
   status: RowStatus
   idCode: string
   errors?: Record<string, string>
+  /** An existing User whose stored name differs — kept, only reported. */
+  nameMismatch?: NameMismatch
 }
 
 export const POST = courseRoute({ mutate: true }, async (request, auth) => {
@@ -43,6 +46,7 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
         row: r.row,
         status: outcome.created ? "created" : "enrolled",
         idCode: r.input.idCode,
+        ...(outcome.nameMismatch ? { nameMismatch: outcome.nameMismatch } : {}),
       })
     }
   }
@@ -60,5 +64,6 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
     enrolled: count("enrolled"),
     skipped: count("skipped"),
     failed: count("error"),
+    nameMismatches: results.filter((r) => r.nameMismatch).length,
   })
 })

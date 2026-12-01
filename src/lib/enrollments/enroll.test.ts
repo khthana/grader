@@ -70,6 +70,30 @@ describe("enrollStudent", () => {
 
     const withRoles = await getUserWithRoles(db, u.id)
     expect(withRoles?.name).toBe("ชื่อเดิม นามสกุลเดิม")
+    expect(result.nameMismatch).toEqual({
+      stored: "ชื่อเดิม นามสกุลเดิม",
+      given: "นายชื่อใหม่ นามสกุลใหม่",
+    })
+  })
+
+  it("reports no Name Mismatch when the row's name matches the stored one", async () => {
+    await seedCourse(db)
+    await createUser(db, {
+      email: "s@kmitl.ac.th",
+      name: `${student.firstNameTh} ${student.lastNameTh}`,
+      idCode: student.idCode,
+      firstNameTh: student.firstNameTh,
+      lastNameTh: student.lastNameTh,
+    })
+
+    const result = await enrollStudent(db, KEY, { ...student, titleTh: "นางสาว" })
+    expect(result.ok && result.nameMismatch).toBeNull()
+  })
+
+  it("reports no Name Mismatch for a User it just created", async () => {
+    await seedCourse(db)
+    const result = await enrollStudent(db, KEY, student)
+    expect(result.ok && result.nameMismatch).toBeNull()
   })
 
   it("ensures the Student role on an existing user, keeping their other roles", async () => {

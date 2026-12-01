@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A Student ID belongs to one User; Users without one (most staff) are NULL.
+-- Existing DBs: scripts/migrate-027-unique-student-id.sql (checks for duplicates first).
+CREATE UNIQUE INDEX IF NOT EXISTS users_id_code_unique ON users (id_code) WHERE id_code IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS user_roles (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,

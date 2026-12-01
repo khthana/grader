@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
-import { createUser, findUserByEmail, assignRole } from "@/lib/users/repository"
+import {
+  createUser,
+  findUserByEmail,
+  findUserByIdCode,
+  assignRole,
+} from "@/lib/users/repository"
+import { ID_CODE_TAKEN } from "@/lib/users/validation"
 import { validateImportRows, type RawImportRow } from "@/lib/users/import"
 import { hashPassword } from "@/lib/password"
 import { safeLog } from "@/lib/logs"
@@ -42,6 +48,15 @@ export async function POST(request: NextRequest) {
         status: "error",
         email: input.email,
         errors: { email: "อีเมลนี้ถูกใช้งานแล้วในระบบ" },
+      })
+      continue
+    }
+    if (await findUserByIdCode(db, input.idCode)) {
+      results.push({
+        row: r.row,
+        status: "error",
+        email: input.email,
+        errors: { idCode: ID_CODE_TAKEN },
       })
       continue
     }

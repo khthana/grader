@@ -5,10 +5,11 @@ import {
   listUsers,
   createUser,
   findUserByEmail,
+  findUserByIdCode,
   getUserById,
   assignRole,
 } from "@/lib/users/repository"
-import { validateUserInput, type UserInput } from "@/lib/users/validation"
+import { validateUserInput, ID_CODE_TAKEN, type UserInput } from "@/lib/users/validation"
 import { hashPassword } from "@/lib/password"
 import { safeLog } from "@/lib/logs"
 
@@ -63,6 +64,9 @@ export async function POST(request: NextRequest) {
   const db = getDb()
   if (await findUserByEmail(db, input.email)) {
     return NextResponse.json({ errors: { email: "อีเมลนี้ถูกใช้งานแล้ว" } }, { status: 409 })
+  }
+  if (await findUserByIdCode(db, input.idCode)) {
+    return NextResponse.json({ errors: { idCode: ID_CODE_TAKEN } }, { status: 409 })
   }
 
   const passwordHash = input.password ? await hashPassword(input.password) : null
