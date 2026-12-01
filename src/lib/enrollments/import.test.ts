@@ -7,7 +7,6 @@ const goodRow: RawRosterRow = {
   firstNameTh: "ประพาฬพงษ์",
   lastNameTh: "ธรรมาวาดานันท์",
   studyGroup: "1",
-  year: "2565",
   program: "วิศวกรรมคอมพิวเตอร์",
 }
 

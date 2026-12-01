@@ -13,7 +13,6 @@ export interface RawRosterRow {
   firstNameTh?: string
   lastNameTh?: string
   studyGroup?: string
-  year?: string
   program?: string
   email?: string
 }
@@ -36,7 +35,6 @@ function toEnrollInput(raw: RawRosterRow): EnrollInput {
     firstNameTh: clean(raw.firstNameTh),
     lastNameTh: clean(raw.lastNameTh),
     studyGroup: clean(raw.studyGroup) || undefined,
-    year: clean(raw.year) || undefined,
     program: clean(raw.program) || undefined,
     email: clean(raw.email) || undefined,
   }

@@ -41,7 +41,6 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; u
       lastNameTh?: string
       studyGroup?: string
       program?: string
-      year?: string
     }
 
     const { valid, errors } = validateEnrollInput({
@@ -59,7 +58,6 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; u
     await updateEnrollment(db, course, targetUserId, {
       studyGroup: body.studyGroup ?? null,
       program: body.program ?? null,
-      year: body.year ?? null,
     })
 
     const before = await getUserById(db, targetUserId)

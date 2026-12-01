@@ -13,7 +13,6 @@ type FormState = {
   firstNameTh: string
   lastNameTh: string
   studyGroup: string
-  year: string
   program: string
   email: string
 }
@@ -24,7 +23,6 @@ const EMPTY: FormState = {
   firstNameTh: "",
   lastNameTh: "",
   studyGroup: "",
-  year: "",
   program: "",
   email: "",
 }
@@ -36,7 +34,6 @@ export interface RosterRowValue {
   name: string
   program: string | null
   studyGroup: string | null
-  year: string | null
   otherCourses?: number
 }
 
@@ -54,7 +51,6 @@ function initialForm(enrollment?: RosterRowValue): FormState {
     firstNameTh,
     lastNameTh,
     studyGroup: enrollment.studyGroup ?? "",
-    year: enrollment.year ?? "",
     program: enrollment.program ?? "",
     email: "",
   }
@@ -105,7 +101,6 @@ export function StudentFormDialog({ courseSlug, enrollment, onClose, onSaved }: 
             firstNameTh: form.firstNameTh,
             lastNameTh: form.lastNameTh,
             studyGroup: form.studyGroup || undefined,
-            year: form.year || undefined,
             program: form.program || undefined,
             email: isEdit ? undefined : form.email || undefined,
           }),
@@ -185,9 +180,6 @@ export function StudentFormDialog({ courseSlug, enrollment, onClose, onSaved }: 
           </Field>
           <Field label="กลุ่มเรียน">
             <Input value={form.studyGroup} onChange={(v) => set("studyGroup", v)} />
-          </Field>
-          <Field label="ปีการศึกษา">
-            <Input value={form.year} onChange={(v) => set("year", v)} />
           </Field>
           <Field label="หลักสูตร (ถ้าเว้นว่างจะใช้ค่าของรายวิชา)">
             <Input value={form.program} onChange={(v) => set("program", v)} />

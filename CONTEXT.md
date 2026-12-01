@@ -96,7 +96,7 @@ _Avoid_: module, service, page (a Feature may span several pages)
 
 ### Enrollment
 The link between a **Student** and a **Course** — i.e. membership in a course's
-roster. Carries all course-local attributes: **Group**, **Program**, and **Year**.
+roster. Carries all course-local attributes: **Group** and **Program**.
 Adding a student to a course's รายชื่อนักศึกษา creates an Enrollment (finding-or-
 creating the User first). A User's identity (sid/`id_code`, prefix, first/last name)
 stays on the User; everything shown in the roster *besides* the name lives here.
@@ -219,10 +219,6 @@ not of the Student — the same Student could be in different groups in differen
 ### Program (หลักสูตร)
 A student's degree program (e.g. วิศวกรรมคอมพิวเตอร์), as recorded for a course. An
 attribute of the **Enrollment** — captured per course rather than globally on the User.
-
-### Year (ปีการศึกษา)
-The student's admission/cohort year in the Buddhist calendar (e.g. 2565), as recorded
-for a course. An attribute of the **Enrollment**.
 
 ### Week (สัปดาห์)
 A numbered weekly unit within a **Course** (e.g. Week 1 · "พื้นฐาน Python และ I/O").

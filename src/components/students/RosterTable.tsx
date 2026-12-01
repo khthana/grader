@@ -26,7 +26,6 @@ interface RosterRow {
   name: string
   program: string | null
   studyGroup: string | null
-  year: string | null
   otherCourses: number
 }
 
@@ -150,7 +149,7 @@ export function RosterTable({
 
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
   const filtering = debounced.trim() !== "" || group !== ""
-  const colCount = canMutate ? 7 : 6
+  const colCount = canMutate ? 6 : 5
 
   return (
     <div className="font-thai">
@@ -213,7 +212,6 @@ export function RosterTable({
               <th className="px-4 py-3 text-left font-medium">ชื่อ - นามสกุล</th>
               <th className="px-4 py-3 text-left font-medium">หลักสูตร</th>
               <th className="px-4 py-3 text-left font-medium">กลุ่ม</th>
-              <th className="px-4 py-3 text-left font-medium">ปีการศึกษา</th>
               {canMutate && <th className="px-4 py-3 text-center font-medium">จัดการ</th>}
             </tr>
           </thead>
@@ -246,7 +244,6 @@ export function RosterTable({
                       <span className="text-slate-300">—</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-slate-400">{e.year ?? "—"}</td>
                   {canMutate && (
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-center gap-2">

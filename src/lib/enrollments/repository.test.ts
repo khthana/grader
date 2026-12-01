@@ -38,7 +38,7 @@ async function enroll(
   db: Queryable,
   key: CourseKey,
   userId: number,
-  fields: { studyGroup?: string; program?: string; year?: string } = {}
+  fields: { studyGroup?: string; program?: string } = {}
 ) {
   return createEnrollment(db, {
     courseCode: key.code,
@@ -62,7 +62,7 @@ describe("listEnrollments", () => {
       idCode: "65010100",
       titleTh: "นาย",
     })
-    await enroll(db, KEY, user.id, { studyGroup: "1", program: "วิศวกรรมคอมพิวเตอร์", year: "2565" })
+    await enroll(db, KEY, user.id, { studyGroup: "1", program: "วิศวกรรมคอมพิวเตอร์" })
 
     const { enrollments, total } = await listEnrollments(db, {
       courseKey: KEY,
@@ -81,7 +81,6 @@ describe("listEnrollments", () => {
     expect(row.name).toBe("ประพาฬพงษ์ ธรรมาวาดานันท์")
     expect(row.studyGroup).toBe("1")
     expect(row.program).toBe("วิศวกรรมคอมพิวเตอร์")
-    expect(row.year).toBe("2565")
   })
 
   it("returns only the requested course's enrollments", async () => {
@@ -224,21 +223,19 @@ describe("updateEnrollment", () => {
   let db: Queryable
   beforeEach(() => { db = freshDb() })
 
-  it("updates group, program, and year", async () => {
+  it("updates group and program", async () => {
     await seedCourse(db)
     const s = await seedStudent(db)
-    await enroll(db, KEY, s.id, { studyGroup: "1", program: "เดิม", year: "2565" })
+    await enroll(db, KEY, s.id, { studyGroup: "1", program: "เดิม" })
 
     const updated = await updateEnrollment(db, KEY, s.id, {
       studyGroup: "2",
       program: "ใหม่",
-      year: "2566",
     })
 
     expect(updated).not.toBeNull()
     expect(updated?.studyGroup).toBe("2")
     expect(updated?.program).toBe("ใหม่")
-    expect(updated?.year).toBe("2566")
   })
 
   it("returns null for an unknown enrollment", async () => {

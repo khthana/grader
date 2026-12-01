@@ -93,7 +93,6 @@ CREATE TABLE IF NOT EXISTS enrollments (
   user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   study_group     TEXT,
   program         TEXT,
-  year            TEXT,                  -- student cohort year (distinct from course_year)
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (course_code, course_year, course_semester, user_id),
   FOREIGN KEY (course_code, course_year, course_semester)

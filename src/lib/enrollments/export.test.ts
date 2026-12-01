@@ -10,7 +10,6 @@ const row = (over: Partial<EnrollmentListItem> = {}): EnrollmentListItem => ({
   name: "ประพาฬพงษ์ ธรรมาวาดานันท์",
   program: "วิศวกรรมคอมพิวเตอร์",
   studyGroup: "1",
-  year: "2565",
   ...over,
 })
 
@@ -24,7 +23,6 @@ describe("rosterToSheet", () => {
       "ชื่อ - นามสกุล",
       "หลักสูตร",
       "กลุ่ม",
-      "ปีการศึกษา",
     ])
     expect(sheet[1]).toEqual([
       "65010100",
@@ -32,15 +30,14 @@ describe("rosterToSheet", () => {
       "ประพาฬพงษ์ ธรรมาวาดานันท์",
       "วิศวกรรมคอมพิวเตอร์",
       "1",
-      "2565",
     ])
   })
 
   it("renders null fields as empty strings", () => {
     const sheet = rosterToSheet([
-      row({ sid: null, prefix: null, program: null, studyGroup: null, year: null }),
+      row({ sid: null, prefix: null, program: null, studyGroup: null }),
     ])
-    expect(sheet[1]).toEqual(["", "", "ประพาฬพงษ์ ธรรมาวาดานันท์", "", "", ""])
+    expect(sheet[1]).toEqual(["", "", "ประพาฬพงษ์ ธรรมาวาดานันท์", "", ""])
   })
 
   it("returns only the header row for an empty roster", () => {

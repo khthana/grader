@@ -18,7 +18,6 @@ export interface EnrollInput {
   email?: string | null
   studyGroup?: string | null
   program?: string | null
-  year?: string | null
 }
 
 export type EnrollResult =
@@ -77,7 +76,6 @@ export async function enrollStudent(
     userId,
     studyGroup: input.studyGroup ?? null,
     program,
-    year: input.year ?? null,
   })
 
   return { ok: true, created, userId, nameMismatch: mismatch }

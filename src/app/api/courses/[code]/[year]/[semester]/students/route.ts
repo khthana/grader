@@ -47,7 +47,6 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
     email?: string
     studyGroup?: string
     program?: string
-    year?: string
   }
 
   const { valid, errors } = validateEnrollInput({
@@ -67,7 +66,6 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
     email: body.email,
     studyGroup: body.studyGroup,
     program: body.program,
-    year: body.year,
   })
 
   if (!result.ok) {

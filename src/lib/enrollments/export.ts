@@ -9,7 +9,6 @@ const HEADERS = [
   "ชื่อ - นามสกุล",
   "หลักสูตร",
   "กลุ่ม",
-  "ปีการศึกษา",
 ]
 
 export function rosterToSheet(rows: EnrollmentListItem[]): string[][] {
@@ -21,7 +20,6 @@ export function rosterToSheet(rows: EnrollmentListItem[]): string[][] {
       r.name,
       r.program ?? "",
       r.studyGroup ?? "",
-      r.year ?? "",
     ]),
   ]
 }

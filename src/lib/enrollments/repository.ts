@@ -9,7 +9,6 @@ export interface NewEnrollment {
   userId: number
   studyGroup?: string | null
   program?: string | null
-  year?: string | null
 }
 
 export interface EnrollmentRecord {
@@ -19,7 +18,6 @@ export interface EnrollmentRecord {
   userId: number
   studyGroup: string | null
   program: string | null
-  year: string | null
 }
 
 export interface EnrollmentListItem {
@@ -29,7 +27,6 @@ export interface EnrollmentListItem {
   name: string
   program: string | null
   studyGroup: string | null
-  year: string | null
 }
 
 export interface ListEnrollmentsParams {
@@ -57,7 +54,6 @@ interface EnrollmentRow {
   user_id: number
   study_group: string | null
   program: string | null
-  year: string | null
 }
 
 function toRecord(row: EnrollmentRow): EnrollmentRecord {
@@ -68,20 +64,19 @@ function toRecord(row: EnrollmentRow): EnrollmentRecord {
     userId: row.user_id,
     studyGroup: row.study_group,
     program: row.program,
-    year: row.year,
   }
 }
 
 const RECORD_COLS =
-  `course_code, course_year, course_semester, user_id, study_group, program, year`
+  `course_code, course_year, course_semester, user_id, study_group, program`
 
 export async function createEnrollment(
   db: Queryable,
   input: NewEnrollment
 ): Promise<EnrollmentRecord> {
   const { rows } = await db.query<EnrollmentRow>(
-    `INSERT INTO enrollments (course_code, course_year, course_semester, user_id, study_group, program, year)
-     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7)
+    `INSERT INTO enrollments (course_code, course_year, course_semester, user_id, study_group, program)
+     VALUES ($1, $2::int, $3::int, $4::int, $5, $6)
      RETURNING ${RECORD_COLS}`,
     [
       input.courseCode,
@@ -90,7 +85,6 @@ export async function createEnrollment(
       input.userId,
       input.studyGroup ?? null,
       input.program ?? null,
-      input.year ?? null,
     ]
   )
   return toRecord(rows[0])
@@ -136,7 +130,6 @@ export async function deleteEnrollment(
 export interface UpdateEnrollment {
   studyGroup?: string | null
   program?: string | null
-  year?: string | null
 }
 
 export async function updateEnrollment(
@@ -147,9 +140,9 @@ export async function updateEnrollment(
 ): Promise<EnrollmentRecord | null> {
   const { rows } = await db.query<EnrollmentRow>(
     `UPDATE enrollments
-     SET study_group = $4, program = $5, year = $6
+     SET study_group = $4, program = $5
      WHERE course_code = $1 AND course_year = $2::int AND course_semester = $3::int
-       AND user_id = $7::int
+       AND user_id = $6::int
      RETURNING ${RECORD_COLS}`,
     [
       key.code,
@@ -157,7 +150,6 @@ export async function updateEnrollment(
       key.semester,
       input.studyGroup ?? null,
       input.program ?? null,
-      input.year ?? null,
       userId,
     ]
   )
@@ -171,11 +163,10 @@ interface EnrollmentListRow {
   name: string
   program: string | null
   study_group: string | null
-  year: string | null
 }
 
 const LIST_COLUMNS =
-  `e.user_id, u.id_code AS sid, u.title_th AS prefix, u.name, e.program, e.study_group, e.year`
+  `e.user_id, u.id_code AS sid, u.title_th AS prefix, u.name, e.program, e.study_group`
 
 export interface RosterFilter {
   courseKey: CourseKey
@@ -213,7 +204,6 @@ function toListItem(r: EnrollmentListRow): EnrollmentListItem {
     name: r.name,
     program: r.program,
     studyGroup: r.study_group,
-    year: r.year,
   }
 }
 
