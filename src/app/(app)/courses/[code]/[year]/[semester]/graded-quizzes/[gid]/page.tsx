@@ -1,3 +1,4 @@
+import { CrumbLabels } from "@/components/shell/CrumbNames"
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
@@ -30,6 +31,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
     if (!sitting) notFound()
     return (
       <div className="font-thai">
+        <CrumbLabels names={{ "[gid]": sitting.quiz.title }} />
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-primary">{sitting.quiz.title}</h1>
           <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
@@ -49,6 +51,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
 
   return (
     <div className="font-thai">
+      <CrumbLabels names={{ "[gid]": gradedQuiz.title }} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">{gradedQuiz.title}</h1>
         <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>

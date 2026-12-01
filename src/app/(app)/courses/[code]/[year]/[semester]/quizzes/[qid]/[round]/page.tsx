@@ -1,3 +1,4 @@
+import { CrumbLabels } from "@/components/shell/CrumbNames"
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
@@ -31,6 +32,7 @@ export default async function QuizRoundPage({ params }: PageProps) {
   const coursePath = buildCoursePath(slug)
   return (
     <div className="font-thai">
+      <CrumbLabels names={{ "[qid]": quiz.title }} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">{quiz.title}</h1>
         <p className="mt-0.5 text-sm text-slate-500">{quiz.questions.length} ข้อ · ไม่นับคะแนน</p>

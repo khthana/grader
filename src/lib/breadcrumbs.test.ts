@@ -182,3 +182,38 @@ describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
     expect(labels("quizzes/7")).toEqual(["แบบทดสอบ", "7"])
   })
 })
+
+describe("deriveBreadcrumbs — names a page passes for its ids (#151)", () => {
+  const base = "/courses/01076021/2569/2"
+  const labels = (path: string, names: Record<string, string>) =>
+    deriveBreadcrumbs(`${base}/${path}`, { names }).slice(2).map((c) => c.label)
+
+  it("replaces each id crumb with the name for its placeholder", () => {
+    expect(labels("graded-quizzes/5/students/42", { "[gid]": "W03 Quiz", "[userId]": "นายสมชาย ใจดี" })).toEqual([
+      "แบบทดสอบย่อย",
+      "W03 Quiz",
+      "รายชื่อนักศึกษา",
+      "นายสมชาย ใจดี",
+    ])
+    expect(labels("quizzes/17/pre", { "[qid]": "Pre/Post W1" })).toEqual(["แบบทดสอบ", "Pre/Post W1", "Pre-test"])
+  })
+
+  it("keys by place, so equal ids don't collide", () => {
+    expect(labels("graded-quizzes/5/students/5", { "[gid]": "Q", "[userId]": "S" })).toEqual([
+      "แบบทดสอบย่อย",
+      "Q",
+      "รายชื่อนักศึกษา",
+      "S",
+    ])
+  })
+
+  it("an id without a name stays as it is; links are unchanged", () => {
+    expect(labels("graded-quizzes/5/report", {})).toEqual(["แบบทดสอบย่อย", "5", "รายงาน"])
+    const crumb = deriveBreadcrumbs(`${base}/graded-quizzes/5`, { names: { "[gid]": "Q" } })[3]
+    expect(crumb).toEqual({ label: "Q", href: `${base}/graded-quizzes/5` })
+  })
+
+  it("never names a fixed or positional part", () => {
+    expect(labels("problems/3/2", { "[week]": "x", "[no]": "y" })).toEqual(["โจทย์ปัญหา", "สัปดาห์ 3", "ข้อ 2"])
+  })
+})

@@ -105,8 +105,16 @@ const NEW_PAGE_LABELS: Record<string, string> = {
   "graded-quizzes": "นำเข้าแบบทดสอบย่อย",
 }
 
-function courseSegmentLabel(section: string, segment: string, part: string | undefined): string {
+/**
+ * Names a page passes for its id crumbs (#151), keyed by placeholder —
+ * `{ "[gid]": quiz.title, "[userId]": fullName(student) }`. They come from the
+ * page's own data, already past its access check; the breadcrumb reads no DB.
+ */
+export type CrumbNames = Record<string, string>
+
+function courseSegmentLabel(section: string, segment: string, part: string | undefined, names: CrumbNames): string {
   if (part && PLACEHOLDER_LABELS[part]) return PLACEHOLDER_LABELS[part](segment)
+  if (part && names[part]) return names[part]
   if (part === "new" && NEW_PAGE_LABELS[section]) return NEW_PAGE_LABELS[section]
   return COURSE_SEGMENT_LABELS[segment] ?? labelFor(segment)
 }
@@ -115,14 +123,14 @@ function courseSegmentLabel(section: string, segment: string, part: string | und
 // they change every Term), linking to `courseHome` (null = text), then one per
 // segment after it, labelled by the page it is on (#156) and linked only where
 // its own path has a page (#154).
-function courseCrumbs(course: CourseKey, rest: string[], courseHome: string | null): Crumb[] {
+function courseCrumbs(course: CourseKey, rest: string[], courseHome: string | null, names: CrumbNames): Crumb[] {
   const base = buildCoursePath(course)
   const page = coursePagePattern(rest)
   const crumbs: Crumb[] = [{ label: labelFor(course.code), href: courseHome }]
   rest.forEach((segment, i) => {
     const inCourse = rest.slice(0, i + 1)
     crumbs.push({
-      label: courseSegmentLabel(rest[0], segment, page?.[i]),
+      label: courseSegmentLabel(rest[0], segment, page?.[i], names),
       href: coursePagePattern(inCourse) ? `${base}/${inCourse.join("/")}` : null,
     })
   })
@@ -131,12 +139,12 @@ function courseCrumbs(course: CourseKey, rest: string[], courseHome: string | nu
 
 export function deriveBreadcrumbs(
   pathname: string,
-  { courseHome = null }: { courseHome?: string | null } = {}
+  { courseHome = null, names = {} }: { courseHome?: string | null; names?: CrumbNames } = {}
 ): Crumb[] {
   const segments = pathname.split("/").filter(Boolean)
   const [first, code, year, semester, ...rest] = segments
   const course = first === "courses" && semester !== undefined ? parseCourseSlug(code, year, semester) : null
-  if (course) return [HOME, ...courseCrumbs(course, rest, courseHome)]
+  if (course) return [HOME, ...courseCrumbs(course, rest, courseHome, names)]
 
   const crumbs: Crumb[] = [HOME]
   let href = ""

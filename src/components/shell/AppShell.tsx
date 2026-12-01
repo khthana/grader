@@ -10,6 +10,7 @@ import { Breadcrumbs } from "./Breadcrumbs"
 import { ToastProvider } from "./ToastProvider"
 import { ImpersonationBanner } from "./ImpersonationBanner"
 import { NavigationGuardProvider } from "./NavigationGuard"
+import { CrumbNamesProvider } from "./CrumbNames"
 
 export interface CourseOption {
   code: string
@@ -73,6 +74,7 @@ export function AppShell({
   return (
     <ToastProvider>
       <NavigationGuardProvider>
+        <CrumbNamesProvider>
         <Navbar
           name={name}
           picture={picture}
@@ -93,6 +95,7 @@ export function AppShell({
             </main>
           </div>
         </div>
+        </CrumbNamesProvider>
       </NavigationGuardProvider>
     </ToastProvider>
   )
