@@ -368,8 +368,8 @@ CREATE TABLE IF NOT EXISTS graded_quiz_windows (
 
 -- A Student's sitting. deadline_at = min(start + time per person, window close),
 -- set at start. Submitted = submitted_at set, or derived once past deadline_at.
--- At most one counted attempt (voided_at IS NULL) per (quiz, user) — enforced
--- by the repository inside a transaction (pg-mem has no partial unique index).
+-- At most one counted attempt (voided_at IS NULL) per (quiz, user) — the
+-- partial unique index below, checked first by the repository.
 CREATE TABLE IF NOT EXISTS graded_attempts (
   id              SERIAL PRIMARY KEY,
   graded_quiz_id  INTEGER NOT NULL REFERENCES graded_quizzes(id) ON DELETE CASCADE,
@@ -389,9 +389,28 @@ CREATE TABLE IF NOT EXISTS graded_attempts (
   source          TEXT NOT NULL DEFAULT 'window' CHECK (source IN ('window', 'makeup')),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- When the automatic scores were written (#140); null = not yet.
-  graded_at       TIMESTAMPTZ
+  graded_at       TIMESTAMPTZ,
+  -- Staff moved its deadline (#143); a window's close no longer clamps it.
+  extended_at     TIMESTAMPTZ,
+  extended_by     INTEGER REFERENCES users(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS graded_attempts_quiz_user ON graded_attempts (graded_quiz_id, user_id);
+-- At most one counted attempt per (Graded Quiz × Student) (#143).
+CREATE UNIQUE INDEX IF NOT EXISTS graded_attempts_one_counted ON graded_attempts (graded_quiz_id, user_id) WHERE voided_at IS NULL;
+
+-- A Student's Make-up Sitting (#143): their own window and Access Code,
+-- replacing their Group's. Only for a Student with no counted attempt.
+CREATE TABLE IF NOT EXISTS graded_quiz_makeups (
+  graded_quiz_id INTEGER NOT NULL REFERENCES graded_quizzes(id) ON DELETE CASCADE,
+  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  opens_at       TIMESTAMPTZ NOT NULL,
+  closes_at      TIMESTAMPTZ NOT NULL,
+  access_code    TEXT NOT NULL,
+  reason         TEXT NOT NULL,
+  granted_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  granted_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (graded_quiz_id, user_id)
+);
 
 -- Wrong Access Codes per (Graded Quiz × Student), counted against the code they
 -- were typed at — a window opening again draws a new code, so the count starts

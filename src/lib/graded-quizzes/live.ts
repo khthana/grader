@@ -13,7 +13,9 @@ import { tallyEvents, type AttemptEventKind, type EventCounts } from "./events"
 import { codeTries } from "./lockout"
 import { listCodeLockouts, type StoredCodeLockout } from "./lockout-repository"
 import { attemptStatus, sittingState, type AttemptTimes, type SittingState } from "./sitting"
+import { sittingWindowFor } from "./exceptions"
 import { listSittingWindows, type SittingWindow } from "./windows"
+import { listMakeups, type StoredMakeup } from "./makeup-repository"
 
 export interface LiveRosterEntry {
   userId: number
@@ -52,7 +54,7 @@ export interface LiveEvents extends LiveStudent {
 
 export interface SittingLive {
   groups: LiveGroup[]
-  /** Students locked out of their Group's window while it is open. */
+  /** Students locked out of their window (their Make-up's or their Group's) while it is open. */
   lockouts: LiveLockout[]
   /** Students with any Attempt Event, each with a count per kind (#139). */
   events: LiveEvents[]
@@ -70,6 +72,8 @@ export function sittingLive(
     attempts: (AttemptTimes & { userId: number })[]
     lockouts: StoredCodeLockout[]
     events: { userId: number; kind: AttemptEventKind }[]
+    /** Make-up Sittings — a Student's replaces their Group's window (#143). */
+    makeups?: StoredMakeup[]
   },
   now: Date
 ): SittingLive {
@@ -93,10 +97,15 @@ export function sittingLive(
       submitted,
     }
   })
-  const openCode = new Map(groups.map((g) => [g.groupKey, g.accessCode]))
+  const makeupOf = new Map((input.makeups ?? []).map((m) => [m.userId, m]))
+  /** The code a Student types now — of the window they sit in (`sittingWindowFor`), while open. */
+  const codeFor = (r: LiveRosterEntry) => {
+    const { window } = sittingWindowFor(r.groupKey, windowOf.get(r.groupKey) ?? null, makeupOf.get(r.userId) ?? null)
+    return window && sittingState(window, now) === "open" ? window.accessCode : null
+  }
   const lockouts = input.roster.flatMap((r): LiveLockout[] => {
     const stored = input.lockouts.find((l) => l.userId === r.userId) ?? null
-    const tries = codeTries(stored, openCode.get(r.groupKey) ?? null)
+    const tries = codeTries(stored, codeFor(r))
     return tries.locked ? [{ ...liveStudent(r), wrongCount: tries.wrongCount }] : []
   })
   const tally = tallyEvents(input.events)
@@ -146,6 +155,7 @@ export async function loadSittingLive(
       attempts: await listQuizCountedAttempts(db, gradedQuizId),
       lockouts: await listCodeLockouts(db, gradedQuizId),
       events: await listEventKinds(db, gradedQuizId),
+      makeups: await listMakeups(db, gradedQuizId),
     },
     now
   )

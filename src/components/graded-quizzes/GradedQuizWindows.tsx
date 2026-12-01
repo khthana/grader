@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/components/shell/ToastProvider"
 import { RoundStateBadge } from "@/components/quizzes/RoundStateBadge"
 import type { SittingWindowRow } from "@/lib/graded-quizzes/windows"
+import { fromLocalInput, toLocalInput } from "./local-time"
 
 type Draft = { opensAt: string; closesAt: string }
 type WindowChange = { groupKey: string; opensAt?: string | null; closesAt?: string | null }
@@ -15,15 +16,6 @@ interface WindowsBody {
   fileTimeLimitMin: number
   timeLimitOverrideMin: number | null
 }
-
-/** ISO instant → the browser-local value a datetime-local input shows. */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return ""
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-const fromLocalInput = (local: string): string | null => (local ? new Date(local).toISOString() : null)
 
 const button =
   "rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"

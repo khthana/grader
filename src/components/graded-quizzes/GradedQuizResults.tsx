@@ -8,6 +8,7 @@ import type { ReleaseState } from "@/lib/graded-quizzes/release"
 import type { QuizResults, ResultRow } from "@/lib/graded-quizzes/results"
 import type { StudentResult } from "@/lib/graded-quizzes/student-view"
 import { fullName } from "@/lib/users/name"
+import Link from "next/link"
 import { GradedQuizResult } from "./GradedQuizResult"
 
 const STATUS_LABEL: Record<ResultRow["status"], string> = {
@@ -163,6 +164,13 @@ export function GradedQuizResults({
                 <td className="py-2 pr-3 text-slate-700">
                   {r.idCode && <span className="mr-2 font-mono text-slate-500">{r.idCode}</span>}
                   {fullName(r)} <span className="text-xs text-slate-400">· {r.groupLabel}</span>
+                  <Link
+                    href={`/courses/${courseSlug}/graded-quizzes/${gradedQuizId}/students/${r.userId}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="ml-2 text-xs text-secondary hover:underline"
+                  >
+                    รายละเอียด
+                  </Link>
                 </td>
                 <td className="px-3 py-2 text-slate-600">
                   {STATUS_LABEL[r.status]}
@@ -192,7 +200,9 @@ export function GradedQuizResults({
         </table>
       </div>
       {results.rows.some((r) => r.earned !== null) && (
-        <p className="mt-2 text-xs text-slate-400">คลิกแถวเพื่อดูคำตอบและผลรายข้อของนักศึกษาคนนั้น</p>
+        <p className="mt-2 text-xs text-slate-400">
+          คลิกแถวเพื่อดูคำตอบและผลรายข้อของนักศึกษาคนนั้น · “รายละเอียด” = ทุก attempt, เหตุการณ์, ต่อเวลา / ยกเลิก / สอบย้อนหลัง
+        </p>
       )}
 
       {open && (

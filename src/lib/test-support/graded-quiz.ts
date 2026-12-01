@@ -97,6 +97,7 @@ export async function seedAttempt(
     startedAt: new Date(Date.now() - opts.startedMinAgo * MINUTE),
     deadlineAt: new Date(Date.now() + opts.deadlineInMs),
     draw: fileOrderDraw(quiz.content),
+    source: "window",
   })
   return attempt
 }

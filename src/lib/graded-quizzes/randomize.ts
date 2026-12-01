@@ -32,15 +32,43 @@ function shuffled<T>(items: readonly T[], rng: Rng): T[] {
 
 const pick = <T,>(items: readonly T[], rng: Rng): T => items[Math.floor(rng() * items.length)]
 
-/** Draw everything one attempt is given, as the file's `shuffle` settings allow. */
-export function drawAttempt(content: GradedQuizContent, rng: Rng = Math.random): AttemptDraw {
+/** questionId → Variant id → how many counted attempts were given it. */
+export type VariantUse = Record<string, Record<string, number>>
+
+/** How often each trace Variant of `content` was given among `variantMaps` (the counted attempts'). */
+export function variantUse(content: GradedQuizContent, variantMaps: readonly VariantMap[]): VariantUse {
+  const use: VariantUse = {}
+  for (const s of content.sections) {
+    for (const q of s.questions) {
+      if (q.type !== "trace" || q.variants.length === 0) continue
+      const counts: Record<string, number> = Object.fromEntries(q.variants.map((v) => [v.id, 0]))
+      for (const m of variantMaps) if (m[q.id] in counts) counts[m[q.id]]++
+      use[q.id] = counts
+    }
+  }
+  return use
+}
+
+/**
+ * Draw everything one attempt is given, as the file's `shuffle` settings
+ * allow. With `variantUse` (a Make-up Sitting — #143) each trace gets one of
+ * its least-used Variants, a tie broken by the RNG — a late sitter can have
+ * learnt the others from classmates.
+ */
+export function drawAttempt(content: GradedQuizContent, rng: Rng = Math.random, opts: { variantUse?: VariantUse } = {}): AttemptDraw {
   const draw: AttemptDraw = { variantMap: {}, choiceOrder: {}, questionOrder: {} }
+  const candidates = (qid: string, variants: { id: string }[]) => {
+    const counts = opts.variantUse?.[qid]
+    if (!counts) return variants
+    const fewest = Math.min(...variants.map((v) => counts[v.id] ?? 0))
+    return variants.filter((v) => (counts[v.id] ?? 0) === fewest)
+  }
   for (const s of content.sections) {
     if (content.shuffle.questions && s.questions.length > 1) {
       draw.questionOrder[s.id] = shuffled(s.questions.map((q) => q.id), rng)
     }
     for (const q of s.questions) {
-      if (q.type === "trace" && q.variants.length > 0) draw.variantMap[q.id] = pick(q.variants, rng).id
+      if (q.type === "trace" && q.variants.length > 0) draw.variantMap[q.id] = pick(candidates(q.id, q.variants), rng).id
       if (q.type === "mcq" && content.shuffle.choices) {
         draw.choiceOrder[q.id] = shuffled(q.choices.map((c) => c.id), rng)
       }

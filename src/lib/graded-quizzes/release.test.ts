@@ -24,4 +24,17 @@ describe("releaseWarnings — what staff are told before releasing (never a bloc
       "ยังมีคำตอบข้อตอบสั้นที่ยังไม่ตรวจ 4 คำตอบ",
     ])
   })
+
+  it("warns of a Make-up Sitting still open or scheduled, by the Student's name (#143)", () => {
+    const makeup = (name: string, opensAt: Date, closesAt: Date) => ({ name, opensAt, closesAt })
+    const warnings = releaseWarnings(
+      {
+        windows: [],
+        makeups: [makeup("นายก", at(-60), at(-10)), makeup("นายข", at(-5), at(30)), makeup("นางค", at(60), at(90))],
+        pendingShort: 0,
+      },
+      now
+    )
+    expect(warnings).toEqual(["สอบย้อนหลังของ นายข ยังเปิดอยู่", "สอบย้อนหลังของ นางค นัดไว้แล้ว แต่ยังไม่ถึงเวลา"])
+  })
 })

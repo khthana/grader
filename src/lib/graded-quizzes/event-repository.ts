@@ -33,3 +33,25 @@ export async function listEventKinds(
   )
   return rows.map((r) => ({ userId: r.user_id, kind: r.kind }))
 }
+
+export interface StoredAttemptEvent {
+  attemptId: number | null
+  kind: AttemptEventKind
+  at: string
+  detail: Record<string, unknown>
+}
+
+/** One Student's events of a Graded Quiz, oldest first (the staff page of one Student, #143). */
+export async function listStudentEvents(db: Queryable, gradedQuizId: number, userId: number): Promise<StoredAttemptEvent[]> {
+  const { rows } = await db.query<{ attempt_id: number | null; kind: AttemptEventKind; at: Date | string; detail: unknown }>(
+    `SELECT attempt_id, kind, at, detail FROM graded_attempt_events
+     WHERE graded_quiz_id = $1::int AND user_id = $2::int ORDER BY at, id`,
+    [gradedQuizId, userId]
+  )
+  return rows.map((r) => ({
+    attemptId: r.attempt_id,
+    kind: r.kind,
+    at: new Date(r.at).toISOString(),
+    detail: (typeof r.detail === "string" ? JSON.parse(r.detail) : r.detail) as Record<string, unknown>,
+  }))
+}

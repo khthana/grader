@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { parseGradedQuizImport, type GradedQuizContent } from "./import"
-import { drawAttempt, fileOrderDraw } from "./randomize"
+import { drawAttempt, fileOrderDraw, variantUse } from "./randomize"
 import w03 from "./fixtures/w03-quiz.json"
 
 function content(shuffle?: { sections: boolean; questions: boolean; choices: boolean }): GradedQuizContent {
@@ -52,5 +52,26 @@ describe("drawAttempt — what one attempt is given at its start (#138)", () => 
 describe("fileOrderDraw", () => {
   it("is every trace on its first Variant, nothing shuffled", () => {
     expect(fileOrderDraw(content())).toEqual({ variantMap: { A1: "v1" }, choiceOrder: {}, questionOrder: {} })
+  })
+})
+
+describe("Make-up draws the Variant fewest counted attempts used (#143)", () => {
+  it("counts each trace question's Variants over the counted attempts — unused ones as 0", () => {
+    expect(variantUse(content(), [{ A1: "v1" }, { A1: "v1" }, { A1: "v2" }])).toEqual({ A1: { v1: 2, v2: 1 } })
+    expect(variantUse(content(), [])).toEqual({ A1: { v1: 0, v2: 0 } })
+    // A Variant the Version no longer has isn't counted.
+    expect(variantUse(content(), [{ A1: "gone" }])).toEqual({ A1: { v1: 0, v2: 0 } })
+  })
+
+  it("picks the least-used Variant whatever the RNG says", () => {
+    const use = { A1: { v1: 2, v2: 1 } }
+    expect(drawAttempt(content(), seq(0), { variantUse: use }).variantMap).toEqual({ A1: "v2" })
+    expect(drawAttempt(content(), seq(0.99), { variantUse: use }).variantMap).toEqual({ A1: "v2" })
+  })
+
+  it("breaks a tie at random among the least used", () => {
+    const use = { A1: { v1: 1, v2: 1 } }
+    expect(drawAttempt(content(), seq(0), { variantUse: use }).variantMap).toEqual({ A1: "v1" })
+    expect(drawAttempt(content(), seq(0.99), { variantUse: use }).variantMap).toEqual({ A1: "v2" })
   })
 })

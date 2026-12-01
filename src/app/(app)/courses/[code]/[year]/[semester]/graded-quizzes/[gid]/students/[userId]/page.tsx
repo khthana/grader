@@ -1,0 +1,39 @@
+import { notFound } from "next/navigation"
+import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
+import { getFeatureAccess } from "@/lib/courses/server"
+import { getDb } from "@/lib/db"
+import { parseId } from "@/lib/quizzes/route-helpers"
+import { findGradedQuizForCourse } from "@/lib/graded-quizzes/route-helpers"
+import { GradedQuizStudent } from "@/components/graded-quizzes/GradedQuizStudent"
+
+interface PageProps {
+  params: Promise<{ code: string; year: string; semester: string; gid: string; userId: string }>
+}
+
+// Staff: one Student on one Graded Quiz — attempts, answers, events; managers Extend / Void / Make-up (#143).
+export default async function GradedQuizStudentPage({ params }: PageProps) {
+  const { code, year, semester, gid, userId } = await params
+  const slug = parseCourseSlug(code, year, semester)
+  if (!slug) notFound()
+  const access = await getFeatureAccess(slug, "graded-quiz")
+  if (!access?.staff) notFound()
+  const quiz = await findGradedQuizForCourse(getDb(), slug, gid)
+  const id = parseId(userId)
+  if (!quiz || id === null) notFound()
+
+  return (
+    <div className="font-thai">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold text-primary">รายบุคคล · {quiz.title}</h1>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {year}/{semester} · แบบทดสอบย่อย</p>
+      </div>
+      <GradedQuizStudent
+        courseSlug={courseSlugString(slug)}
+        gradedQuizId={quiz.id}
+        userId={id}
+        canManage={access.manager}
+        backPath={`${buildCoursePath(slug)}/graded-quizzes/${quiz.id}`}
+      />
+    </div>
+  )
+}
