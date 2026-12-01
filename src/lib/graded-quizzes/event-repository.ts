@@ -22,13 +22,19 @@ export async function recordAttemptEvent(
   )
 }
 
-/** Every event of a Graded Quiz as (Student, kind) — enough to count them. */
+/**
+ * Every event of a Graded Quiz as (Student, kind) — enough to count them.
+ * `countedOnly` leaves out the events of a voided attempt (the report, #145).
+ */
 export async function listEventKinds(
   db: Queryable,
-  gradedQuizId: number
+  gradedQuizId: number,
+  opts: { countedOnly?: boolean } = {}
 ): Promise<{ userId: number; kind: AttemptEventKind }[]> {
   const { rows } = await db.query<{ user_id: number; kind: AttemptEventKind }>(
-    `SELECT user_id, kind FROM graded_attempt_events WHERE graded_quiz_id = $1::int`,
+    `SELECT e.user_id, e.kind FROM graded_attempt_events e
+     LEFT JOIN graded_attempts a ON a.id = e.attempt_id
+     WHERE e.graded_quiz_id = $1::int${opts.countedOnly ? " AND a.voided_at IS NULL" : ""}`,
     [gradedQuizId]
   )
   return rows.map((r) => ({ userId: r.user_id, kind: r.kind }))

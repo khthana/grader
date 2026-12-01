@@ -64,20 +64,17 @@ export function quizResults(
   return { questions, rows }
 }
 
+/** What the score table is built from — every counted attempt settled first (the report reuses it, #145). */
+export async function loadResultInputs(db: Queryable, course: CourseKey, quizId: number, now: Date) {
+  const attempts = await settleQuiz(db, quizId, now)
+  return { attempts, scores: await listQuizScores(db, quizId), roster: await listLiveRoster(db, course) }
+}
+
 export async function loadQuizResults(
   db: Queryable,
   course: CourseKey,
   quiz: { id: number; content: GradedQuizContent },
   now: Date
 ): Promise<QuizResults> {
-  const attempts = await settleQuiz(db, quiz.id, now)
-  return quizResults(
-    {
-      content: quiz.content,
-      roster: await listLiveRoster(db, course),
-      attempts,
-      scores: await listQuizScores(db, quiz.id),
-    },
-    now
-  )
+  return quizResults({ content: quiz.content, ...(await loadResultInputs(db, course, quiz.id, now)) }, now)
 }

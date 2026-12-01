@@ -9,6 +9,7 @@ import type { RecordAttempt, StudentRecord } from "@/lib/graded-quizzes/student-
 import type { ResultQuestion } from "@/lib/graded-quizzes/student-view"
 
 import { fullName } from "@/lib/users/name"
+import { SUBMIT_REASON_LABELS } from "@/lib/graded-quizzes/labels"
 import { GradedQuizResult } from "./GradedQuizResult"
 import { formatInstant, fromLocalInput, toLocalInput } from "./local-time"
 
@@ -16,7 +17,6 @@ import { formatInstant, fromLocalInput, toLocalInput } from "./local-time"
 type OverrideBody = { points: number | null; reason?: string }
 
 const STATE_LABEL = { "not-open": "ยังไม่ถึงเวลา", open: "เปิดอยู่", closed: "ปิดแล้ว" } as const
-const REASON_LABEL = { user: "ส่งเอง", timeout: "หมดเวลา", instructor: "ผู้สอนส่ง" } as const
 
 const input = "rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm focus:border-secondary focus:outline-none"
 const button =
@@ -187,7 +187,7 @@ function AttemptCard({
         {a.source === "makeup" && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">สอบย้อนหลัง</span>}
         {a.extendedAt && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">ต่อเวลาแล้ว</span>}
         <span className="text-slate-500">
-          {a.status === "in-progress" ? "กำลังทำ" : `ส่งแล้ว (${a.submitReason ? REASON_LABEL[a.submitReason] : "-"})`}
+          {a.status === "in-progress" ? "กำลังทำ" : `ส่งแล้ว (${a.submitReason ? SUBMIT_REASON_LABELS[a.submitReason] : "-"})`}
         </span>
       </div>
       <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-3">

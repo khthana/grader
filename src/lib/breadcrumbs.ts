@@ -15,6 +15,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   quizzes: "แบบทดสอบ",
   "graded-quizzes": "แบบทดสอบย่อย",
   grading: "ตรวจข้อตอบสั้น",
+  report: "รายงาน",
   syllabus: "ประมวลรายวิชา",
   materials: "เอกสารการสอน",
   // A Teaching Material page ends in its Kind (…/materials/3/slides).

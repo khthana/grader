@@ -278,3 +278,12 @@ export async function getVersionContent(db: Queryable, versionId: number): Promi
 export async function setGradedQuizReleased(db: Queryable, id: number, at: Date | null): Promise<void> {
   await db.query(`UPDATE graded_quizzes SET released_at = $2, updated_at = now() WHERE id = $1::int`, [id, at])
 }
+
+/** Each Version of a Graded Quiz: id → its number. */
+export async function listVersionNos(db: Queryable, gradedQuizId: number): Promise<Map<number, number>> {
+  const { rows } = await db.query<{ id: number; version_no: number }>(
+    `SELECT id, version_no FROM graded_quiz_versions WHERE graded_quiz_id = $1::int`,
+    [gradedQuizId]
+  )
+  return new Map(rows.map((r) => [r.id, r.version_no]))
+}

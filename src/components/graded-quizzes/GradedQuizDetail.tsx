@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { FaClipboardCheck, FaFileImport, FaTrash } from "react-icons/fa"
+import { FaChartBar, FaClipboardCheck, FaFileImport, FaTrash } from "react-icons/fa"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
 import { GradedQuizImportForm, type WeekOption } from "./GradedQuizImportForm"
@@ -86,6 +86,13 @@ export function GradedQuizDetail({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link
+              href={`${coursePath}/graded-quizzes/${q.id}/report`}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50"
+            >
+              <FaChartBar className="h-3.5 w-3.5" />
+              รายงาน
+            </Link>
             {hasShort && (
               <Link
                 href={`${coursePath}/graded-quizzes/${q.id}/grading`}

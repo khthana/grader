@@ -37,7 +37,7 @@ export function parseStudentEvent(body: unknown): { ok: true; event: StudentEven
 
 export type EventCounts = Record<AttemptEventKind, number>
 
-const noEvents = () => Object.fromEntries(ATTEMPT_EVENT_KINDS.map((k) => [k, 0])) as EventCounts
+export const noEvents = () => Object.fromEntries(ATTEMPT_EVENT_KINDS.map((k) => [k, 0])) as EventCounts
 
 /** userId → count per kind; a Student with no events has no entry. */
 export function tallyEvents(events: { userId: number; kind: AttemptEventKind }[]): Map<number, EventCounts> {
