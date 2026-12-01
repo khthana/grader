@@ -8,7 +8,7 @@ import type { Role } from "@/lib/roles"
 import { isSectionOn } from "@/lib/courses/features"
 import { canManageCourses } from "@/lib/courses/access"
 import { isCourseScopedPath } from "@/lib/courses/scope"
-import { formatTerm } from "@/lib/courses/term"
+import { formatTerm, isEarlierTerm } from "@/lib/courses/term"
 import type { CourseOption } from "./AppShell"
 import { useConfirmLeave } from "./NavigationGuard"
 import { BrandMark } from "@/components/ui/BrandMark"
@@ -45,6 +45,29 @@ function courseSlug(c: CourseOption) {
 
 function coursePath(c: CourseOption) {
   return `/courses/${c.code}/${c.year}/${c.semester}`
+}
+
+// A Course's Term as the switcher writes it: `2/2569`, and — when the viewer
+// can reach the same code in a later Term (#155) — amber with "ภาคเก่า".
+// `onDark` = on the navbar button, else on the white dropdown (where a Term
+// that isn't earlier keeps the line's own colour).
+function TermLabel({
+  course,
+  reachable,
+  onDark,
+}: {
+  course: CourseOption
+  reachable: CourseOption[]
+  onDark: boolean
+}) {
+  const earlier = isEarlierTerm(course, reachable)
+  const tone = earlier ? (onDark ? "font-medium text-amber-300" : "font-medium text-amber-600") : onDark ? "text-white/90" : undefined
+  return (
+    <span className={tone}>
+      {formatTerm(course)}
+      {earlier && <span className="ml-1 rounded bg-amber-100 px-1 text-[11px] font-medium text-amber-700">ภาคเก่า</span>}
+    </span>
+  )
 }
 
 function CourseSwitcher({
@@ -99,12 +122,14 @@ function CourseSwitcher({
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 font-thai text-sm text-white hover:bg-white/20"
+        className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-white/10 px-3 py-1.5 font-thai text-sm text-white hover:bg-white/20"
       >
         <FaBook className="h-3.5 w-3.5" />
         <span className="font-medium">{active.code}</span>
+        <span className="text-white/40">·</span>
+        <TermLabel course={active} reachable={courses} onDark />
         <span className="hidden max-w-[280px] truncate text-white/70 md:inline">
-          {active.nameTh}
+          · {active.nameTh}
         </span>
         <FaChevronDown className="h-3 w-3" />
       </button>
@@ -120,7 +145,7 @@ function CourseSwitcher({
             >
               <span className="font-medium">{c.code}</span>
               <span className="truncate text-xs text-slate-400">
-                {formatTerm(c)} · {c.nameTh}
+                <TermLabel course={c} reachable={courses} onDark={false} /> · {c.nameTh}
               </span>
             </button>
           ))}

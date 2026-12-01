@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { SEMESTERS, newestTermFirst, formatTerm, nextTerm, semesterOptions } from "./term"
+import { SEMESTERS, newestTermFirst, formatTerm, nextTerm, semesterOptions, isEarlierTerm } from "./term"
 
 const c = (code: string, year: number, semester: number) => ({ code, year, semester })
 
@@ -46,5 +46,33 @@ describe("newestTermFirst", () => {
       "B 2/2569",
       "A 1/2569",
     ])
+  })
+})
+
+describe("isEarlierTerm — ภาคเก่า, judged from the Courses the viewer can reach (#155)", () => {
+  const old = c("01076021", 2569, 2)
+
+  it("is earlier when the same code is reachable in a later Term", () => {
+    expect(isEarlierTerm(old, [old, c("01076021", 2570, 2)])).toBe(true)
+  })
+
+  it("is not earlier when it is the only one reachable", () => {
+    expect(isEarlierTerm(old, [old])).toBe(false)
+  })
+
+  it("a later Term of a different code doesn't count", () => {
+    expect(isEarlierTerm(old, [old, c("01076022", 2570, 1)])).toBe(false)
+  })
+
+  it("semester 1 is earlier than semester 2 of the same year", () => {
+    const s1 = c("01076021", 2570, 1)
+    const s2 = c("01076021", 2570, 2)
+    expect(isEarlierTerm(s1, [s1, s2])).toBe(true)
+    expect(isEarlierTerm(s2, [s1, s2])).toBe(false)
+  })
+
+  it("the newest of several is not earlier; every other one is", () => {
+    const all = [c("01076021", 2568, 2), old, c("01076021", 2570, 2)]
+    expect(all.map((each) => isEarlierTerm(each, all))).toEqual([true, true, false])
   })
 })

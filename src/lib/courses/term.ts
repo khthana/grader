@@ -1,5 +1,6 @@
 // The Term (ภาคการศึกษา) of a Course — the one rule for writing it and for
-// ordering Courses by it (#152), and for which semesters exist (#153). A Term is written semester first, `2/2569`,
+// ordering Courses by it (#152), for which semesters exist (#153) and for
+// Earlier Term / ภาคเก่า (#155). A Term is written semester first, `2/2569`,
 // as the faculty's documents write it; lists put the newest Term first, then
 // the code — the repository's course listings sort with `newestTermFirst`, so
 // every screen listing Courses inherits it. Pure and client-safe.
@@ -31,8 +32,22 @@ export function formatTerm(term: Term): string {
   return `${term.semester}/${term.year}`
 }
 
+/** > 0 when Term `a` is after Term `b`, < 0 before, 0 the same Term. */
+function compareTerms(a: Term, b: Term): number {
+  return a.year - b.year || a.semester - b.semester
+}
+
 /** Newest Term first (year, then semester, descending), then code — for `Array.prototype.sort`. */
 export function newestTermFirst(a: CourseKey, b: CourseKey): number {
-  return b.year - a.year || b.semester - a.semester || a.code.localeCompare(b.code)
+  return compareTerms(b, a) || a.code.localeCompare(b.code)
+}
+
+/**
+ * An Earlier Term (ภาคเก่า) for this viewer: another Course they can reach
+ * (`reachable` — e.g. the course switcher's list) has the same code in a later
+ * Term. Judged per viewer — there is no system-wide "current Term".
+ */
+export function isEarlierTerm(course: CourseKey, reachable: readonly CourseKey[]): boolean {
+  return reachable.some((other) => other.code === course.code && compareTerms(other, course) > 0)
 }
 
