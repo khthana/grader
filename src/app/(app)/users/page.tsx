@@ -1,11 +1,12 @@
 import { PageTitle } from "@/components/shell/ComingSoon"
 import { UsersTable } from "@/components/users/UsersTable"
 import { getCurrentUser } from "@/lib/session"
+import { isImpersonationEnabled } from "@/lib/users/impersonation"
 
 export default async function UsersPage() {
   const user = await getCurrentUser()
-  // Impersonation is a dev-only testing aid; never offered in production.
-  const allowImpersonation = process.env.NODE_ENV !== "production"
+  // On in development; in production only with ALLOW_IMPERSONATION=true.
+  const allowImpersonation = isImpersonationEnabled()
 
   return (
     <div className="flex flex-col gap-6">

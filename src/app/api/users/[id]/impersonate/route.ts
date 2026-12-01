@@ -3,12 +3,12 @@ import { requireAdmin } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
 import { getUserById } from "@/lib/users/repository"
 import { createSessionToken, SESSION_COOKIE_OPTIONS } from "@/lib/auth"
-import { canImpersonate } from "@/lib/users/impersonation"
+import { canImpersonate, isImpersonationEnabled } from "@/lib/users/impersonation"
 import { safeLog } from "@/lib/logs"
 
 type RouteContext = { params: Promise<{ id: string }> }
 
-// Begin impersonating a user (dev-only). Saves the Admin's current session into
+// Begin impersonating a user (dev, or production with ALLOW_IMPERSONATION=true). Saves the Admin's current session into
 // an `impersonator` cookie and swaps `session` to a token for the target user,
 // so the whole shell reflects that user. Clears active_role / active_course so
 // the impersonated user resolves to their own defaults.
@@ -24,11 +24,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
     actorRoles: guard.user.roles,
     actorId: guard.user.id,
     targetId: id,
-    isProduction: process.env.NODE_ENV === "production",
+    enabled: isImpersonationEnabled(),
   })
   if (!check.ok) {
-    // In production the feature does not exist; self is a bad request.
-    const status = check.reason === "production" ? 404 : 400
+    // Switched off (production without ALLOW_IMPERSONATION) the feature does
+    // not exist; self is a bad request.
+    const status = check.reason === "disabled" ? 404 : 400
     return NextResponse.json({ error: check.reason }, { status })
   }
 

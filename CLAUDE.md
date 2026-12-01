@@ -9,7 +9,7 @@ CE-CodeClass (formerly CE-Grader; the repo/folder and Docker project keep the na
 
 All pages are live — no ComingSoon stubs remain. Delivered features:
 - **Auth + shell:** Postgres-backed login (email/password + Google OAuth), role-based shell, navbar course switcher.
-- **Admin:** User Management (`/users` — CRUD + bulk xlsx import + role assignment), Activity Logs (`/logs`), **dev-only impersonation** (enter another user's session to test their view; persistent banner + one-click exit).
+- **Admin:** User Management (`/users` — CRUD + bulk xlsx import + role assignment), Activity Logs (`/logs`), **impersonation** (enter another user's session to test their view; persistent banner + one-click exit — on in dev, in production only with `ALLOW_IMPERSONATION=true`).
 - **Course management:** รายวิชา (`/courses` — CRUD + staff assignment, Admin/Instructor).
 - **Roster:** รายชื่อนักศึกษา — accessible via `/courses/[code]/[year]/[semester]/students`.
 - **Problems:** `/courses/[code]/[year]/[semester]/problems` — Instructor CRUD; `/courses/.../problems/[week]/[no]` — student view with `mode:run` / `mode:submit`; `…/edit`, `…/submissions`.
@@ -286,8 +286,9 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 - UI: `src/components/profile/ProfileForm.tsx` (avatar canvas resize 256×256), `src/components/profile/PasswordForm.tsx`.
 - Add `/profile` to `src/proxy.ts` matcher.
 
-### Admin impersonation (dev-only — never offered in production)
-- **Pure gate** `src/lib/users/impersonation.ts#canImpersonate({ actorRoles, actorId, targetId, isProduction })` → refuses production / not-admin / self.
+### Admin impersonation (dev; production only when opted in)
+- **Switch** `src/lib/users/impersonation.ts#isImpersonationEnabled(env)` — on unless `NODE_ENV=production`; in production only with `ALLOW_IMPERSONATION=true` (Compose `.env`, default `false` — lets instructors see what a Student sees). Read by the `/users` page (shows the button) and the enter route.
+- **Pure gate** `canImpersonate({ actorRoles, actorId, targetId, enabled })` → refuses disabled (route 404) / not-admin / self. Impersonating a Student acts **as them** — opening an open Pre/Post round starts their attempt, a Graded Quiz start uses their sitting, a submit is their Submission.
 - **Enter:** `POST /api/users/[id]/impersonate` (`requireAdmin`) — saves Admin token in `impersonator` cookie, swaps `session` to target, clears `active_role`/`active_course`; logs `user.impersonate`.
 - **Exit:** `POST /api/users/impersonate/exit` — cookie-driven, no `requireAdmin`; moves `impersonator` back into `session`, safe no-op when not impersonating.
 - **Shell wiring:** `isImpersonating()` (`src/lib/session.ts`) detects `impersonator` cookie; `ImpersonationBanner` renders in `AppShell`.
@@ -303,7 +304,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 5. `GradeResult = { pointsEarned, pointsMax, totalTests, passedTests, results[], feedback }` returned to client.
 
 ## Testing
-- **Vitest** (node environment, `@` alias in `vitest.config.ts`); tests are `src/**/*.test.ts`. **1534 tests / 136 files** as of 2026-11-30. Tests use pg-mem — **no Docker required** (independent of the Compose stack).
+- **Vitest** (node environment, `@` alias in `vitest.config.ts`); tests are `src/**/*.test.ts`. **1537 tests / 136 files** as of 2026-12-01. Tests use pg-mem — **no Docker required** (independent of the Compose stack).
 - Pure modules are unit-tested directly (session, password, roles, breadcrumbs, validation, import, name).
 - Repository + route handlers are integration-tested against **pg-mem** (in-memory Postgres, no Docker): build a pool with `newDb()` + `mem.public.none(schema.sql)` + `mem.adapters.createPg()`, inject via `setTestDb`, seed through the repository. Route handlers are imported and called with a `NextRequest`; auth is exercised with real `createSessionToken` cookies.
 - **pg-mem gotchas:** BEGIN/ROLLBACK are accepted but **don't undo writes** (test atomicity by asserting writes run on the transaction connection — see the duplicate route test); no `trim()`; no correlated subqueries; weak `ON CONFLICT` (use DELETE + INSERT); explicit casts (`$1::int`); no `STRING_AGG` (use second query + JS); no `DISTINCT ON` (use subquery with `MAX(submitted_at)` + inner join); schema path `../` count must match test file depth exactly.
@@ -334,7 +335,7 @@ PISTON_URL=              # e.g. http://localhost:2000/api/v2
 ATTACHMENTS_DIR=         # optional; Teaching Material Attachments (default local/attachments)
 VERIFIER_URL=            # optional; Graded Quiz Verifier (default http://localhost:2100 — none runs unless you start one)
 ```
-`.env` (Docker Compose) keys: `SESSION_SECRET` (required), `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `APP_PORT` (host port, default 3000).
+`.env` (Docker Compose) keys: `SESSION_SECRET` (required), `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `APP_PORT` (host port, default 3000), `ALLOW_IMPERSONATION` (`true` = Admin impersonation in the production build; default off).
 
 Google redirect URI to register: `{NEXTAUTH_URL}/api/auth/callback/google`. Seeded Admin defaults: `admin@kmitl.ac.th` / `Password123!`.
 

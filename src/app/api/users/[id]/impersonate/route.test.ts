@@ -91,4 +91,15 @@ describe("POST /api/users/[id]/impersonate", () => {
       vi.unstubAllEnvs()
     }
   })
+
+  it("works in production when ALLOW_IMPERSONATION=true", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("ALLOW_IMPERSONATION", "true")
+    try {
+      const res = await POST(req(studentId, sessionFor("admin@kmitl.ac.th")), makeCtx(studentId))
+      expect(res.status).toBe(200)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })

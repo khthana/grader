@@ -110,6 +110,8 @@ services:
       ANTHROPIC_API_KEY:    ${ANTHROPIC_API_KEY:-}
       ATTACHMENTS_DIR:      /data/attachments
       VERIFIER_URL:         http://verifier:8080
+      # Admin impersonation in this production build ("true" = on; logged).
+      ALLOW_IMPERSONATION:  ${ALLOW_IMPERSONATION:-false}
     volumes:
       # Teaching Material Attachments (ADR 0013) — back up together with the DB.
       - grader-attachments:/data/attachments
