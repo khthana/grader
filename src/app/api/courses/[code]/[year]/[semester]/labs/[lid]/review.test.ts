@@ -302,7 +302,8 @@ describe("Lab review — class table, manual scores, reuse, bulk (#162)", () => 
     expect((await call(LOG as Handler, f.ins.email, { params: { sid: String(sid), log: "nope" } })).status).toBe(404)
   })
 
-  it("a Student's own view never carries the manual points", async () => {
+  // Before Result Release (#163 — release.test.ts covers after): "รอผู้สอนตรวจ" only.
+  it("a Student's own view doesn't carry the manual points before release", async () => {
     const sid = await submit(ann, CLEAN)
     await check()
     await score(f.ins.email, sid, { scores: { R5: 2 }, comment: "ลับ" })
@@ -311,5 +312,6 @@ describe("Lab review — class table, manual scores, reuse, bulk (#162)", () => 
     const text = JSON.stringify(res.body)
     expect(text).not.toContain("ลับ")
     expect(text).not.toContain("given")
+    expect(res.body.submission.manual).toEqual({ released: false })
   })
 })

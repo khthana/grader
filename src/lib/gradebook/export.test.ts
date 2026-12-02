@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { gradebookToSheet, gradedQuizSectionToSheet } from "./export"
+import { gradebookToSheet, categorySectionToSheet } from "./export"
 import type { Gradebook } from "./repository"
 
 function gb(overrides: Partial<Gradebook> = {}): Gradebook {
@@ -95,9 +95,9 @@ describe("gradebookToSheet", () => {
   })
 })
 
-describe("gradedQuizSectionToSheet (#146)", () => {
+describe("categorySectionToSheet (#146)", () => {
   it("identity, a column per released quiz with its full marks, then the Category Score", () => {
-    const sheet = gradedQuizSectionToSheet({
+    const sheet = categorySectionToSheet({
       settings: { scaleTo: 10, dropLowest: 1 },
       quizzes: [
         { id: 7, title: "Quiz 1", weekNo: 2, max: 6 },

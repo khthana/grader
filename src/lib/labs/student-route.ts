@@ -5,6 +5,7 @@ import { NextResponse } from "next/server"
 import type { Queryable } from "@/lib/db"
 import { parseId } from "@/lib/quizzes/route-helpers"
 import type { LabPack } from "./pack"
+import type { LabDetail } from "./repository"
 import { findLabForCourse, forbidden, labNotFound, type LabAuth } from "./route-helpers"
 import { labViewer, resolveStudentLab, studentLabWindow, type StudentLab } from "./student-access"
 import { getLabSubmission, type LabSubmissionRecord } from "./submissions"
@@ -38,7 +39,7 @@ export async function resolveSubmissionFor(
   auth: LabAuth,
   params: { lid: string; sid: string },
   now: Date
-): Promise<{ pack: LabPack; submission: LabSubmissionRecord } | NextResponse> {
+): Promise<{ lab: LabDetail; pack: LabPack; submission: LabSubmissionRecord } | NextResponse> {
   const viewer = labViewer(auth)
   if (viewer === null) return forbidden("ผู้ช่วยสอนยังดูงาน Lab ไม่ได้")
   const lab = viewer === "manager"
@@ -49,5 +50,5 @@ export async function resolveSubmissionFor(
   const submission = await getLabSubmission(db, lab.id, id)
   if (!submission || (viewer === "student" && submission.userId !== auth.user.id)) return labNotFound()
   const version = lab.versions.find((v) => v.id === submission.versionId)
-  return version ? { pack: version.pack, submission } : labNotFound()
+  return version ? { lab, pack: version.pack, submission } : labNotFound()
 }

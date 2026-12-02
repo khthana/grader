@@ -8,9 +8,14 @@
 //   sanitizer / Valgrind: clean, or each visible case that reported with its first 10 lines;
 //   a hidden case: label + pass / fail only;
 //   hints only when the pack shows them to both; the automatic score and the
-//   rubric items waiting for the instructor.
+//   rubric items waiting for the instructor;
+//   the manual points + comment only once the Lab's results are released (#163)
+//   — before that "รอผู้สอนตรวจ"; never who scored it or when.
 // Staff get the same view plus the raw result, logs and error. Pure.
 import { caseRunId, casesOf, stepTimeoutS, type LabResult, type LabStepLog } from "./check"
+import { canScore, manualItems } from "./manual"
+import { labSubmissionScore } from "./scores"
+import type { ManualReview } from "./manual-repository"
 import type { LabPack, LabStep } from "./pack"
 import type { KilledReason, StepOutcome } from "./rubric"
 import type { LabSubmissionRecord, LabSubmissionStatus, LabSubmissionSummary } from "./submissions"
@@ -99,6 +104,8 @@ export interface LabSubmissionView {
   files: string[]
   /** Null until checked. */
   result: StudentLabResult | null
+  /** The instructor's review (#163); null when unchecked or no release was given. */
+  manual: StudentManualView | null
   /** Staff only: the raw result, every step's full output and why a check failed. */
   staff?: { result: LabResult | null; logs: LabStepLog[] | null; error: string | null }
 }
@@ -216,8 +223,44 @@ export function studentLabResult(pack: LabPack, result: LabResult, logs: LabStep
   }
 }
 
-/** One submission as `viewer` may see it, checked against the pack of the Version it was submitted to. */
-export function labSubmissionFor(viewer: { staff: boolean }, pack: LabPack, sub: LabSubmissionRecord): LabSubmissionView {
+/** What a Student sees of the instructor's review: waiting until released, then the points and comment. */
+export type StudentManualView =
+  | { released: false }
+  | {
+      released: true
+      /** Each rubric item with a manual part; `earned` null = not scored. */
+      items: { id: string; label: string; points: number; earned: number | null }[]
+      comment: string
+      /** Automatic + manual points of this submission. */
+      total: number
+    }
+
+/** The Lab's Result Release and this submission's review, for `labSubmissionFor`. */
+export interface ManualRelease {
+  releasedAt: string | null
+  review: ManualReview
+}
+
+function manualView(pack: LabPack, sub: LabSubmissionRecord, release: ManualRelease): StudentManualView | null {
+  if (!canScore(sub) || manualItems(pack).length === 0) return null
+  if (release.releasedAt === null) return { released: false }
+  const { scores, comment } = release.review
+  const items = manualItems(pack).map((i) => ({ id: i.id, label: i.label, points: i.points, earned: scores[i.id] ?? null }))
+  const { earned } = labSubmissionScore({ status: sub.status, autoTotal: sub.autoTotal, pack, scores })
+  return { released: true, items, comment, total: earned ?? 0 }
+}
+
+/**
+ * One submission as `viewer` may see it, checked against the pack of the Version
+ * it was submitted to. `release` adds the instructor's review as a Student may see
+ * it (#163); the reviewer's own page leaves it out (it has the review itself).
+ */
+export function labSubmissionFor(
+  viewer: { staff: boolean },
+  pack: LabPack,
+  sub: LabSubmissionRecord,
+  release?: ManualRelease
+): LabSubmissionView {
   return {
     id: sub.id,
     submittedAt: sub.submittedAt,
@@ -227,6 +270,7 @@ export function labSubmissionFor(viewer: { staff: boolean }, pack: LabPack, sub:
     counted: sub.counted,
     files: Object.keys(sub.files),
     result: sub.result ? studentLabResult(pack, sub.result, sub.logs) : null,
+    manual: release ? manualView(pack, sub, release) : null,
     ...(viewer.staff ? { staff: { result: sub.result, logs: sub.logs, error: sub.error } } : {}),
   }
 }

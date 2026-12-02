@@ -143,7 +143,14 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
       expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"] },
-    { role: "Student", disabled: ["programming", "graded-quiz"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "ปฏิบัติการ"] },
+    // The Scorebook stays with Labs (#163) …
+    {
+      role: "Student",
+      disabled: ["programming", "graded-quiz"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "ปฏิบัติการ", "สมุดคะแนน"],
+    },
+    // … and goes once no Feature with scores is on.
+    { role: "Student", disabled: ["programming", "graded-quiz", "lab"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
     {
       role: "Student",
       disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"],
@@ -184,7 +191,12 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: ["programming", "graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "ปฏิบัติการ"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "ปฏิบัติการ", "สมุดคะแนน"],
+    },
+    {
+      role: "Instructor",
+      disabled: ["programming", "graded-quiz", "lab"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"],
     },
     // Labs are Admin/Instructor only for now (#160).
     {

@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react"
 import * as XLSX from "xlsx"
 import { scoreTier, paginate, type ScoreTier } from "@/lib/gradebook/display"
-import { gradebookToSheet, gradedQuizSectionToSheet } from "@/lib/gradebook/export"
+import { gradebookToSheet, categorySectionToSheet } from "@/lib/gradebook/export"
 import { fullName } from "@/lib/users/name"
 import type { GradebookStudent } from "@/lib/gradebook/repository"
 import type { GradedQuizSection } from "@/lib/graded-quizzes/scores"
-import { GradedQuizGradebook } from "./GradedQuizGradebook"
+import { CategoryGradebook } from "./CategoryGradebook"
+import { CATEGORY_TEXT } from "@/lib/gradebook/category-text"
 
 type ScorebookStatus = "complete" | "late" | "missing" | "none-due"
 
@@ -62,15 +63,22 @@ function ScorePill({ score, pointsMax }: { score: number | null; pointsMax: numb
 }
 
 // The Gradebook (#146): one section per Course Feature with scores — each null
-// from the API while its Feature is off — and one export with a sheet per section.
+// from the API while its Feature is off (the Lab one for managers only, #163) —
+// and one export with a sheet per section.
 export function GradebookTable({ courseSlug }: { courseSlug: string }) {
-  const [data, setData] = useState<{ gradebook: Gradebook | null; gradedQuiz: GradedQuizSection | null } | null>(null)
+  const [data, setData] = useState<{
+    gradebook: Gradebook | null
+    gradedQuiz: GradedQuizSection | null
+    lab: GradedQuizSection | null
+  } | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     fetch(`/api/courses/${courseSlug}/gradebook`)
       .then((r) => r.json())
-      .then(({ gradebook, gradedQuiz }) => setData({ gradebook: gradebook ?? null, gradedQuiz: gradedQuiz ?? null }))
+      .then(({ gradebook, gradedQuiz, lab }) =>
+        setData({ gradebook: gradebook ?? null, gradedQuiz: gradedQuiz ?? null, lab: lab ?? null })
+      )
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [courseSlug])
@@ -79,8 +87,8 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
     return <div className="py-16 text-center text-sm text-slate-400 font-thai">กำลังโหลด...</div>
   }
 
-  const { gradebook, gradedQuiz } = data ?? { gradebook: null, gradedQuiz: null }
-  const students = gradebook?.students.length ?? gradedQuiz?.students.length ?? 0
+  const { gradebook, gradedQuiz, lab } = data ?? { gradebook: null, gradedQuiz: null, lab: null }
+  const students = gradebook?.students.length ?? gradedQuiz?.students.length ?? lab?.students.length ?? 0
   if (students === 0) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400 font-thai">
@@ -93,8 +101,9 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
     const wb = XLSX.utils.book_new()
     if (gradebook) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(gradebookToSheet(gradebook)), "scorebook")
     if (gradedQuiz) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(gradedQuizSectionToSheet(gradedQuiz)), "แบบทดสอบย่อย")
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(categorySectionToSheet(gradedQuiz)), CATEGORY_TEXT["graded-quiz"].heading)
     }
+    if (lab) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(categorySectionToSheet(lab)), CATEGORY_TEXT.lab.heading)
     XLSX.writeFile(wb, `scorebook-${courseSlug.replace(/\//g, "-")}.xlsx`)
   }
 
@@ -109,8 +118,9 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
           ส่งออก Excel
         </button>
       </div>
-      {gradebook && <ProgrammingGradebook gradebook={gradebook} showHeading={gradedQuiz !== null} />}
-      {gradedQuiz && <GradedQuizGradebook section={gradedQuiz} />}
+      {gradebook && <ProgrammingGradebook gradebook={gradebook} showHeading={gradedQuiz !== null || lab !== null} />}
+      {gradedQuiz && <CategoryGradebook kind="graded-quiz" section={gradedQuiz} />}
+      {lab && <CategoryGradebook kind="lab" section={lab} />}
     </div>
   )
 }

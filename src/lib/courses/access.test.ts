@@ -5,9 +5,9 @@ import { resolveActiveCourse, canManageCourses, isTeachingStaff, canChangeCourse
 import type { CourseRecord } from "./types"
 
 const courses: CourseRecord[] = [
-  { code: "C1", year: 2567, semester: 1, nameTh: "ก", nameEn: "A", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, createdAt: "" },
-  { code: "C2", year: 2567, semester: 1, nameTh: "ข", nameEn: "B", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, createdAt: "" },
-  { code: "C3", year: 2567, semester: 1, nameTh: "ค", nameEn: "C", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, createdAt: "" },
+  { code: "C1", year: 2567, semester: 1, nameTh: "ก", nameEn: "A", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, labCategory: DEFAULT_CATEGORY, createdAt: "" },
+  { code: "C2", year: 2567, semester: 1, nameTh: "ข", nameEn: "B", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, labCategory: DEFAULT_CATEGORY, createdAt: "" },
+  { code: "C3", year: 2567, semester: 1, nameTh: "ค", nameEn: "C", program: null, language: "python", features: ALL_FEATURES_ON, gradedQuizCategory: DEFAULT_CATEGORY, labCategory: DEFAULT_CATEGORY, createdAt: "" },
 ]
 
 describe("resolveActiveCourse", () => {

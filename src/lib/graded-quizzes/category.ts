@@ -89,9 +89,16 @@ export function parseCategorySettings(value: unknown, base: CategorySettings): P
   return { ok: true, settings }
 }
 
-/** The activity-log detail of a change, e.g. "คะแนนหมวด 10 ตัด 0 → 10 ตัด 1". */
-export function categoryChangeDetail(before: CategorySettings, after: CategorySettings): string | null {
+/**
+ * The activity-log detail of a change, e.g. "คะแนนหมวด 10 ตัด 0 → 10 ตัด 1";
+ * `name` tells the Lab one apart (#163 — "คะแนนหมวด Lab …").
+ */
+export function categoryChangeDetail(
+  before: CategorySettings,
+  after: CategorySettings,
+  name = "คะแนนหมวด"
+): string | null {
   if (before.scaleTo === after.scaleTo && before.dropLowest === after.dropLowest) return null
   const text = (s: CategorySettings) => `${s.scaleTo} ตัด ${s.dropLowest}`
-  return `คะแนนหมวด ${text(before)} → ${text(after)}`
+  return `${name} ${text(before)} → ${text(after)}`
 }

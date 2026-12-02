@@ -56,11 +56,12 @@ export function gradebookToSheet(gradebook: Gradebook): string[][] {
   return [header, ...rows]
 }
 
-// The Graded Quiz section (#146) as its own sheet: a column per released Quiz,
-// then the Category Score. A Quiz with no counted attempt is left blank. The
-// last column, รอตรวจ, names each Quiz with short answers still waiting for
-// review — counted 0 so far, so that row's scores aren't final (#148).
-export function gradedQuizSectionToSheet(section: GradedQuizSection): string[][] {
+// A Category Score section — Graded Quizzes (#146) or Labs (#163) — as its own
+// sheet: a column per released item, then the Category Score. An item with
+// nothing counted is left blank. The last column, รอตรวจ, names each item with
+// something still waiting for review — counted 0 so far, so that row's scores
+// aren't final (#148).
+export function categorySectionToSheet(section: GradedQuizSection): string[][] {
   const header = [
     ...PERSON_HEADERS,
     ...section.quizzes.map((q) => `${q.title} (/${q.max})`),

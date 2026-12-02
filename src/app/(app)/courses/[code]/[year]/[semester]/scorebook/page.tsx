@@ -5,7 +5,8 @@ import { getDb } from "@/lib/db"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { isFeatureOn, SCORES_FEATURES } from "@/lib/courses/features"
 import { loadGradedQuizSection } from "@/lib/graded-quizzes/scores-loader"
-import { GradedQuizScorebook } from "@/components/scorebook/GradedQuizScorebook"
+import { loadLabSection } from "@/lib/labs/scores-loader"
+import { CategoryScorebook } from "@/components/scorebook/CategoryScorebook"
 import { getUserById } from "@/lib/users/repository"
 import { fullName } from "@/lib/users/name"
 import { ScoreList } from "@/components/scorebook/ScoreList"
@@ -23,12 +24,15 @@ export default async function CourseScorebookPage({ params, searchParams }: Page
   if (!slug) notFound()
 
   // Self-check (don't rely on the layout alone — they render in parallel, #73).
-  // Programming or Graded Quizzes; a section per Feature on (#146).
+  // Programming, Graded Quizzes or Labs; a section per Feature on (#146, #163).
   const access = await getFeatureAccess(slug, SCORES_FEATURES)
   if (!access) notFound()
   const programming = isFeatureOn(access.course, "programming")
   const gradedQuiz = isFeatureOn(access.course, "graded-quiz")
     ? await loadGradedQuizSection(getDb(), access.course, new Date(), { userId: access.user.id })
+    : null
+  const lab = isFeatureOn(access.course, "lab")
+    ? await loadLabSection(getDb(), access.course, { userId: access.user.id })
     : null
   const sessionUser = access.user
   const userDetail = await getUserById(getDb(), sessionUser.id)
@@ -60,7 +64,8 @@ export default async function CourseScorebookPage({ params, searchParams }: Page
           />
         </Suspense>
       )}
-      {gradedQuiz && <GradedQuizScorebook section={gradedQuiz} />}
+      {gradedQuiz && <CategoryScorebook kind="graded-quiz" section={gradedQuiz} />}
+      {lab && <CategoryScorebook kind="lab" section={lab} />}
     </div>
   )
 }

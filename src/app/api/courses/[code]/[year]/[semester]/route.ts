@@ -7,6 +7,7 @@ import { validateCourseLanguage } from "@/lib/courses/validation"
 import { safeLog } from "@/lib/logs"
 import { featureChangeDetail, parseCourseFeatures } from "@/lib/courses/features"
 import { categoryChangeDetail, parseCategorySettings } from "@/lib/graded-quizzes/category"
+import { LAB_CATEGORY_NAME } from "@/lib/labs/scores"
 import { sweepAttachmentsQuietly } from "@/lib/materials/attachments/sweep"
 
 export const GET = courseRoute({ manage: true }, async (_request, auth) => {
@@ -25,6 +26,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     language?: string
     features?: unknown
     gradedQuizCategory?: unknown
+    labCategory?: unknown
   }
   const nameTh = (body.nameTh ?? "").trim()
   const nameEn = (body.nameEn ?? "").trim()
@@ -41,10 +43,14 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
   if (!features.ok) {
     return NextResponse.json({ errors: { features: features.error } }, { status: 400 })
   }
-  // The Category Score setting likewise — omitted keeps the stored one (#146).
+  // The Category Score settings likewise — omitted keeps the stored one (#146, Lab #163).
   const category = parseCategorySettings(body.gradedQuizCategory, course.gradedQuizCategory)
   if (!category.ok) {
     return NextResponse.json({ errors: { gradedQuizCategory: category.error } }, { status: 400 })
+  }
+  const labCategory = parseCategorySettings(body.labCategory, course.labCategory)
+  if (!labCategory.ok) {
+    return NextResponse.json({ errors: { labCategory: labCategory.error } }, { status: 400 })
   }
 
   const db = getDb()
@@ -75,6 +81,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     language,
     features: features.features,
     gradedQuizCategory: category.settings,
+    labCategory: labCategory.settings,
   })
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -87,6 +94,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
       [
         featureChangeDetail(course.features, features.features),
         categoryChangeDetail(course.gradedQuizCategory, category.settings),
+        categoryChangeDetail(course.labCategory, labCategory.settings, LAB_CATEGORY_NAME),
       ]
         .filter(Boolean)
         .join(", ") || null,

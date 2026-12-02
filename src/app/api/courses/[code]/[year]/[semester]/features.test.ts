@@ -129,4 +129,24 @@ describe("Graded Quiz Category Score — course PUT", () => {
     }
     expect(await stored()).toEqual({ scaleTo: 10, dropLowest: 0 })
   })
+
+  // The Lab Category Score setting (#163) — the same rule, its own columns.
+  it("stores the Lab setting apart, logs it as คะแนนหมวด Lab, keeps it when omitted", async () => {
+    const res = await put({ labCategory: { scaleTo: 30, dropLowest: 2 } })
+    expect(res.status).toBe(200)
+    const course = await getCourseByKey(f.db, f.course)
+    expect(course?.labCategory).toEqual({ scaleTo: 30, dropLowest: 2 })
+    expect(course?.gradedQuizCategory).toEqual({ scaleTo: 10, dropLowest: 0 })
+    const { rows } = await f.db.query(`SELECT detail FROM user_logs WHERE action = 'course.update'`)
+    expect(rows[0].detail).toBe("คะแนนหมวด Lab 10 ตัด 0 → 30 ตัด 2")
+    await put({})
+    expect((await getCourseByKey(f.db, f.course))?.labCategory).toEqual({ scaleTo: 30, dropLowest: 2 })
+  })
+
+  it("rejects a bad Lab setting with errors.labCategory", async () => {
+    const res = await put({ labCategory: { dropLowest: 21 } })
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.labCategory).toBeTruthy()
+    expect((await getCourseByKey(f.db, f.course))?.labCategory).toEqual({ scaleTo: 10, dropLowest: 0 })
+  })
 })

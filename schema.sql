@@ -67,6 +67,8 @@ CREATE TABLE IF NOT EXISTS courses (
   disabled_features TEXT[] NOT NULL DEFAULT '{}', -- switched-off Course Features (#123)
   graded_quiz_scale_to NUMERIC(6,2) NOT NULL DEFAULT 10, -- Graded Quiz Category Score: scaled to (#146)
   graded_quiz_drop_lowest INTEGER NOT NULL DEFAULT 0,    -- … and the lowest N dropped
+  lab_scale_to NUMERIC(6,2) NOT NULL DEFAULT 10,         -- Lab Category Score: scaled to (#163)
+  lab_drop_lowest INTEGER NOT NULL DEFAULT 0,            -- … and the lowest N dropped
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (code, year, semester),
@@ -509,6 +511,7 @@ CREATE TABLE IF NOT EXISTS labs (
   course_semester  INTEGER NOT NULL,
   week_id          INTEGER REFERENCES weeks(id) ON DELETE SET NULL,
   title            TEXT    NOT NULL,
+  released_at      TIMESTAMPTZ,           -- Result Release (#163); null = not released
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (course_code, course_year, course_semester)

@@ -223,4 +223,14 @@ describe("POST /api/courses — Graded Quiz Category Score (#146)", () => {
     expect(res.status).toBe(400)
     expect((await res.json()).errors.gradedQuizCategory).toBeTruthy()
   })
+
+  it("takes the Lab Category Score setting too (#163) — default 10, nothing dropped", async () => {
+    const plain = await POST(postReq(newCourse, sessionFor("ins@kmitl.ac.th")))
+    expect((await plain.json()).labCategory).toEqual({ scaleTo: 10, dropLowest: 0 })
+    const bad = await POST(postReq({ ...newCourse, code: "01076999", labCategory: { scaleTo: -1 } }, sessionFor("ins@kmitl.ac.th")))
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).errors.labCategory).toBeTruthy()
+    const sent = await POST(postReq({ ...newCourse, code: "01076998", labCategory: { scaleTo: 25, dropLowest: 1 } }, sessionFor("ins@kmitl.ac.th")))
+    expect((await sent.json()).labCategory).toEqual({ scaleTo: 25, dropLowest: 1 })
+  })
 })

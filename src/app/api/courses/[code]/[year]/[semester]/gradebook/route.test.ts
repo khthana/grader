@@ -88,8 +88,8 @@ describe("GET gradebook — sections per Feature (#146)", () => {
     expect(res.body.gradedQuiz).toBeNull()
   })
 
-  it("both off → 404 for staff", async () => {
-    await setDisabledFeatures(f.db, f.course, ["programming", "graded-quiz"])
+  it("every Feature with scores off → 404 for staff", async () => {
+    await setDisabledFeatures(f.db, f.course, ["programming", "graded-quiz", "lab"])
     for (const email of [f.ins.email, f.ta.email]) expect((await read(email)).status).toBe(404)
   })
 

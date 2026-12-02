@@ -108,15 +108,18 @@ describe("duplicateCourseOffering — Graded Quizzes", () => {
     expect(await isGradedQuizLocked(f.db, id)).toBe(true)
   })
 
-  it("copies the Course's Category Score setting", async () => {
+  it("copies the Course's Category Score settings (Graded Quiz and Lab — #163)", async () => {
     await updateCourse(f.db, f.course, {
       nameTh: f.course.nameTh,
       nameEn: f.course.nameEn,
       gradedQuizCategory: { scaleTo: 12.5, dropLowest: 2 },
+      labCategory: { scaleTo: 40, dropLowest: 1 },
     })
 
     await duplicate()
 
-    expect((await getCourseByKey(f.db, target()))!.gradedQuizCategory).toEqual({ scaleTo: 12.5, dropLowest: 2 })
+    const copy = (await getCourseByKey(f.db, target()))!
+    expect(copy.gradedQuizCategory).toEqual({ scaleTo: 12.5, dropLowest: 2 })
+    expect(copy.labCategory).toEqual({ scaleTo: 40, dropLowest: 1 })
   })
 })

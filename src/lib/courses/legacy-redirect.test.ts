@@ -75,13 +75,17 @@ describe("resolveLegacyRedirect (#81)", () => {
     expect(resolveLegacyRedirect(course, off, { section: "quizzes", requires: "linked" }).kind).toBe("redirect")
   })
 
-  it("the Gradebook and Scorebook shortcuts follow Programming or Graded Quizzes (#146)", () => {
+  it("the Gradebook and Scorebook shortcuts follow Programming, Graded Quizzes or Labs (#146, #163)", () => {
     const off = (disabled: string[]) => ({ ...instructor, course: { features: featuresFromDisabled(disabled) } })
     for (const section of ["gradebook", "scorebook"] as const) {
       expect(resolveLegacyRedirect(course, off(["programming"]), { section, requires: "linked" }).kind, section).toBe("redirect")
       expect(resolveLegacyRedirect(course, off(["graded-quiz"]), { section, requires: "linked" }).kind, section).toBe("redirect")
       expect(
         resolveLegacyRedirect(course, off(["programming", "graded-quiz"]), { section, requires: "linked" }).kind,
+        section
+      ).toBe("redirect")
+      expect(
+        resolveLegacyRedirect(course, off(["programming", "graded-quiz", "lab"]), { section, requires: "linked" }).kind,
         section
       ).toBe("not-found")
     }

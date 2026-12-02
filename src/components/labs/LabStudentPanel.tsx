@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react"
 import { useToast } from "@/components/shell/ToastProvider"
 import { formatInstant } from "@/components/graded-quizzes/local-time"
-import type { LabSubmissionView, StudentLabPage, StudentSubmissionItem } from "@/lib/labs/student-view"
+import type {
+  LabSubmissionView,
+  StudentLabPage,
+  StudentManualView,
+  StudentSubmissionItem,
+} from "@/lib/labs/student-view"
 import type { LabSubmissionStatus } from "@/lib/labs/submissions"
 import { LabResultView } from "./LabResultView"
 import { LabWindowStateBadge } from "./LabWindowStateBadge"
@@ -176,12 +181,38 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
               ))}
           </div>
           {detail?.id === selectedItem.id && detail.result ? (
-            <LabResultView result={detail.result} />
+            <>
+              <LabResultView result={detail.result} />
+              {detail.manual && <ManualReviewView manual={detail.manual} />}
+            </>
           ) : (
             <p className="text-sm text-slate-500">{statusText(selectedItem)}</p>
           )}
         </section>
       )}
+    </div>
+  )
+}
+
+/** The instructor's review of a checked submission (#163): waiting until the Lab's results are released. */
+function ManualReviewView({ manual }: { manual: StudentManualView }) {
+  if (!manual.released) {
+    return <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">ส่วนที่ผู้สอนตรวจ: รอผู้สอนตรวจ</p>
+  }
+  return (
+    <div className="mt-4 space-y-2 rounded-lg border border-gray-200 p-3">
+      <h3 className="text-sm font-medium text-slate-700">ผลตรวจจากผู้สอน</h3>
+      {manual.items.length > 0 && (
+        <ul className="space-y-1 text-sm text-slate-600">
+          {manual.items.map((i) => (
+            <li key={i.id}>
+              <span className="font-mono">{i.id}</span> {i.label}: {i.earned ?? "—"}/{i.points}
+            </li>
+          ))}
+        </ul>
+      )}
+      {manual.comment && <p className="whitespace-pre-wrap text-sm text-slate-700">{manual.comment}</p>}
+      <p className="text-sm font-medium text-slate-800">รวม {manual.total} คะแนน</p>
     </div>
   )
 }

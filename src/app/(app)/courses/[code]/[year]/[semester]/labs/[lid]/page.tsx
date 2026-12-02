@@ -13,6 +13,7 @@ import { weekOptions } from "@/components/labs/WeekSelect"
 import { LabPackSummary } from "@/components/labs/LabPackSummary"
 import { FixturesReport } from "@/components/labs/FixturesReport"
 import { LabWindows } from "@/components/labs/LabWindows"
+import { LabRelease } from "@/components/labs/LabRelease"
 import { LabStudentPanel } from "@/components/labs/LabStudentPanel"
 import { labViewer, resolveStudentLab, studentLabPage } from "@/lib/labs/student-access"
 
@@ -21,7 +22,8 @@ interface PageProps {
 }
 
 // One Lab. Instructor/Admin: its Lab Windows and every Version (newest first)
-// with its pack and Fixtures report (#160, #161). A Student: once their Group's
+// with its pack and Fixtures report (#160, #161), the Result Release switch +
+// results CSV (#163). A Student: once their Group's
 // window has opened, the upload form, their submissions and results (#161).
 export default async function LabPage({ params }: PageProps) {
   const { code, year, semester, lid } = await params
@@ -80,6 +82,7 @@ export default async function LabPage({ params }: PageProps) {
       </div>
       <div className="flex flex-col gap-4">
         <LabWindows courseSlug={courseSlugString(slug)} labId={lab.id} />
+        <LabRelease courseSlug={courseSlugString(slug)} labId={lab.id} />
         {lab.versions.map((v) => (
           <section key={v.id} className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="mb-3 font-medium text-slate-800">

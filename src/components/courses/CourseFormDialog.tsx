@@ -30,6 +30,7 @@ export interface CourseValue {
   language: string
   features: CourseFeatures
   gradedQuizCategory: CategorySettings
+  labCategory: CategorySettings
 }
 
 type FormState = { code: string; year: string; semester: string; nameTh: string; nameEn: string; program: string; language: string }
@@ -53,11 +54,9 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
     language: course?.language ?? DEFAULT_LANGUAGE,
   })
   const [features, setFeatures] = useState<CourseFeatures>(course ? course.features : ALL_FEATURES_ON)
-  // The Graded Quiz Category Score setting (#146), typed as text until saved.
-  const [category, setCategory] = useState(() => {
-    const c = course?.gradedQuizCategory ?? DEFAULT_CATEGORY
-    return { scaleTo: String(c.scaleTo), dropLowest: String(c.dropLowest) }
-  })
+  // The Category Score settings — Graded Quiz (#146), Lab (#163) — typed as text until saved.
+  const [category, setCategory] = useState(() => categoryText(course?.gradedQuizCategory))
+  const [labCategory, setLabCategory] = useState(() => categoryText(course?.labCategory))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   // Edit mode: the language is frozen once the course has problems. Until the
@@ -102,11 +101,15 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
       language: form.language,
     }
     const { errors: ve } = validateCourseInput(input, { isNew: !isEdit })
-    // Sent only while Graded Quizzes are on — off, the stored setting is kept.
+    // Each sent only while its Feature is on — off, the stored setting is kept.
     const sendCategory = features["graded-quiz"]
-    const gradedQuizCategory = { scaleTo: Number(category.scaleTo), dropLowest: Number(category.dropLowest) }
+    const gradedQuizCategory = categoryValue(category)
     const parsedCategory = parseCategorySettings(gradedQuizCategory, DEFAULT_CATEGORY)
     if (sendCategory && !parsedCategory.ok) ve.gradedQuizCategory = parsedCategory.error
+    const sendLabCategory = featuresForLanguage(features, form.language).lab
+    const labCategoryValue = categoryValue(labCategory)
+    const parsedLab = parseCategorySettings(labCategoryValue, DEFAULT_CATEGORY)
+    if (sendLabCategory && !parsedLab.ok) ve.labCategory = parsedLab.error
     if (Object.keys(ve).length > 0) {
       setErrors(ve)
       return
@@ -124,6 +127,7 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
           ...input,
           features: featuresForLanguage(features, form.language),
           ...(sendCategory ? { gradedQuizCategory } : {}),
+          ...(sendLabCategory ? { labCategory: labCategoryValue } : {}),
         }),
       })
       if (res.ok) {
@@ -257,26 +261,24 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
                       </Field>
                     </div>
                   )}
-                  {/* The Category Score only concerns Graded Quizzes — shown under them (#146). */}
+                  {/* A Category Score setting sits under its Feature, shown while it is on (#146, #163). */}
                   {feature === "graded-quiz" && features["graded-quiz"] && (
-                    <div className="ml-6 mt-2">
-                      <Field
-                        label="คะแนนหมวดแบบทดสอบย่อย"
-                        error={errors.gradedQuizCategory}
-                        hint="แต่ละครั้งคิดเป็นร้อยละ (ขาดสอบ = 0%) ตัดครั้งที่ต่ำสุดออก แล้วแปลงคะแนนดิบที่เหลือเป็นคะแนนเต็มของหมวด"
-                      >
-                        <div className="mt-1 grid grid-cols-2 gap-3">
-                          <label className="text-xs text-slate-500">
-                            คะแนนเต็ม
-                            <Input value={category.scaleTo} onChange={(v) => setCategory((c) => ({ ...c, scaleTo: v }))} error={!!errors.gradedQuizCategory} />
-                          </label>
-                          <label className="text-xs text-slate-500">
-                            ตัดครั้งที่ต่ำสุด (ครั้ง)
-                            <Input value={category.dropLowest} onChange={(v) => setCategory((c) => ({ ...c, dropLowest: v }))} error={!!errors.gradedQuizCategory} />
-                          </label>
-                        </div>
-                      </Field>
-                    </div>
+                    <CategoryFields
+                      label="คะแนนหมวดแบบทดสอบย่อย"
+                      hint="แต่ละครั้งคิดเป็นร้อยละ (ขาดสอบ = 0%) ตัดครั้งที่ต่ำสุดออก แล้วแปลงคะแนนดิบที่เหลือเป็นคะแนนเต็มของหมวด"
+                      value={category}
+                      onChange={setCategory}
+                      error={errors.gradedQuizCategory}
+                    />
+                  )}
+                  {feature === "lab" && available && features.lab && (
+                    <CategoryFields
+                      label="คะแนนหมวด Lab"
+                      hint="แต่ละ Lab คิดเป็นร้อยละ (ไม่ส่ง = 0%) ตัด Lab ที่ต่ำสุดออก แล้วแปลงคะแนนดิบที่เหลือเป็นคะแนนเต็มของหมวด"
+                      value={labCategory}
+                      onChange={setLabCategory}
+                      error={errors.labCategory}
+                    />
                   )}
                 </div>
               )
@@ -301,6 +303,46 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+type CategoryText = { scaleTo: string; dropLowest: string }
+
+const categoryText = (c: CategorySettings = DEFAULT_CATEGORY): CategoryText => ({
+  scaleTo: String(c.scaleTo),
+  dropLowest: String(c.dropLowest),
+})
+const categoryValue = (c: CategoryText): CategorySettings => ({ scaleTo: Number(c.scaleTo), dropLowest: Number(c.dropLowest) })
+
+/** One Category Score setting: "ปรับเป็น X, ตัดตัวต่ำสุด N". */
+function CategoryFields({
+  label,
+  hint,
+  value,
+  onChange,
+  error,
+}: {
+  label: string
+  hint: string
+  value: CategoryText
+  onChange: (update: (c: CategoryText) => CategoryText) => void
+  error?: string
+}) {
+  return (
+    <div className="ml-6 mt-2">
+      <Field label={label} error={error} hint={hint}>
+        <div className="mt-1 grid grid-cols-2 gap-3">
+          <label className="text-xs text-slate-500">
+            คะแนนเต็ม
+            <Input value={value.scaleTo} onChange={(v) => onChange((c) => ({ ...c, scaleTo: v }))} error={!!error} />
+          </label>
+          <label className="text-xs text-slate-500">
+            ตัดครั้งที่ต่ำสุด (ครั้ง)
+            <Input value={value.dropLowest} onChange={(v) => onChange((c) => ({ ...c, dropLowest: v }))} error={!!error} />
+          </label>
+        </div>
+      </Field>
     </div>
   )
 }

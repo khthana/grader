@@ -159,6 +159,50 @@ describe("labSubmissionFor", () => {
     if (seesRaw) expect(view.staff).toEqual({ result: sub.result, logs: sub.logs, error: sub.error })
   })
 
+  // Result Release (#163): the manual points and comment only once released.
+  describe("manual review", () => {
+    const review = { scores: { R5: 1.5 }, comment: "อธิบายดี", given: { R5: { by: 9, at: "2026-12-02T10:00:00.000Z", bulk: false } } }
+
+    it("before release: waiting for the instructor, no points or comment", async () => {
+      const view = labSubmissionFor({ staff: false }, bundle.pack, await record(), { releasedAt: null, review })
+      expect(view.manual).toEqual({ released: false })
+      expect(JSON.stringify(view)).not.toContain("อธิบายดี")
+    })
+
+    it("after release: each manual item's points, the total with the automatic score, the comment", async () => {
+      const sub = await record()
+      const view = labSubmissionFor({ staff: false }, bundle.pack, sub, { releasedAt: "2026-12-03T00:00:00.000Z", review })
+      expect(view.manual).toEqual({
+        released: true,
+        items: [
+          { id: "R2", label: expect.any(String), points: 1, earned: null },
+          { id: "R5", label: "อธิบาย", points: 2, earned: 1.5 },
+        ],
+        comment: "อธิบายดี",
+        total: sub.autoTotal! + 1.5,
+      })
+    })
+
+    it("an unchecked submission has no manual part to show", async () => {
+      const sub = { ...(await record()), status: "queued" as const, result: null, logs: null }
+      expect(labSubmissionFor({ staff: false }, bundle.pack, sub, { releasedAt: "2026-12-03T00:00:00.000Z", review }).manual).toBeNull()
+    })
+
+    it("a Lab with no manual part never says it is waiting for the instructor", async () => {
+      const pack = { ...bundle.pack, rubric: bundle.pack.rubric.map((r) => ({ ...r, manual: null })) }
+      expect(labSubmissionFor({ staff: false }, pack, await record(), { releasedAt: null, review }).manual).toBeNull()
+    })
+
+    it("without a release given (the reviewer's own view) there is no manual part", async () => {
+      expect(labSubmissionFor({ staff: true }, bundle.pack, await record()).manual).toBeNull()
+    })
+
+    it("never says who scored it or when", async () => {
+      const view = labSubmissionFor({ staff: false }, bundle.pack, await record(), { releasedAt: "2026-12-03T00:00:00.000Z", review })
+      expect(JSON.stringify(view.manual)).not.toMatch(/given|"by"|graded/)
+    })
+  })
+
   it("an unchecked submission has no result", async () => {
     const view = labSubmissionFor({ staff: false }, bundle.pack, { ...(await record()), status: "queued", queuePosition: 2, result: null, logs: null })
     expect(view).toMatchObject({ status: "queued", queuePosition: 2, result: null })

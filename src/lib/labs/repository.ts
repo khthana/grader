@@ -29,6 +29,8 @@ export interface LabRecord {
   /** The current (latest) Version. */
   versionNo: number
   fixturesStatus: FixturesStatus
+  /** Result Release (#163): when the results reached Students; null = not released. */
+  releasedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -62,6 +64,7 @@ interface LabRow {
   title: string
   week_id: number | null
   week_no: number | null
+  released_at: Date | string | null
   created_at: Date | string
   updated_at: Date | string
 }
@@ -82,7 +85,7 @@ const fromBase64 = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([name, b64]) => [name, new Uint8Array(Buffer.from(b64, "base64"))]))
 
 const LAB_SELECT = `
-  SELECT l.id, l.title, l.week_id, w.week_no, l.created_at, l.updated_at
+  SELECT l.id, l.title, l.week_id, w.week_no, l.released_at, l.created_at, l.updated_at
   FROM labs l
   LEFT JOIN weeks w ON w.id = l.week_id`
 // pg-mem takes no alias on UPDATE / DELETE, so the writes use the bare columns.
@@ -98,6 +101,7 @@ function toRecord(row: LabRow, current: VersionRow): LabRecord {
     weekNo: row.week_no,
     versionNo: current.version_no,
     fixturesStatus: current.fixtures_status,
+    releasedAt: isoOrNull(row.released_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -262,6 +266,39 @@ export async function setLabWeek(
     [...courseParams(course), id, weekId, now]
   )
   return rows.length > 0
+}
+
+/**
+ * Releases a Lab's results to Students (`at`) or takes them back (null); false
+ * when the Lab isn't this course's. The caller keeps the first release time.
+ */
+export async function setLabReleased(db: Queryable, course: CourseKey, id: number, at: Date | null): Promise<boolean> {
+  const { rows } = await db.query(
+    `UPDATE labs SET released_at = $5 WHERE ${COURSE_COLS} AND id = $4::int RETURNING id`,
+    [...courseParams(course), id, at]
+  )
+  return rows.length > 0
+}
+
+/** Each Version's pack of these Labs: lab id → { current (latest) pack, version id → pack }. */
+export async function listLabPacks(
+  db: Queryable,
+  labIds: number[]
+): Promise<Map<number, { current: LabPack; byVersion: Map<number, LabPack> }>> {
+  const out = new Map<number, { current: LabPack; byVersion: Map<number, LabPack> }>()
+  if (labIds.length === 0) return out
+  const { rows } = await db.query<{ id: number; lab_id: number; version_no: number; pack: LabPack | string }>(
+    `SELECT id, lab_id, version_no, pack FROM lab_versions WHERE lab_id = ANY($1::int[]) ORDER BY version_no`,
+    [labIds]
+  )
+  for (const row of rows) {
+    const pack = jsonColumn(row.pack)
+    const entry = out.get(row.lab_id) ?? { current: pack, byVersion: new Map<number, LabPack>() }
+    entry.byVersion.set(row.id, pack)
+    entry.current = pack // in version order: the last one is the latest
+    out.set(row.lab_id, entry)
+  }
+  return out
 }
 
 /** Deletes a Lab with its Versions and queued runs; false when it isn't this course's. */
