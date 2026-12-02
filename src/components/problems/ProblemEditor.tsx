@@ -16,6 +16,9 @@ import {
 import { useToast } from "@/components/shell/ToastProvider"
 import { MarkdownField } from "@/components/ui/MarkdownField"
 import { SolutionEditor } from "@/components/editor/SolutionEditor"
+import { UnitCheckReportView } from "@/components/editor/UnitCheckReportView"
+import { allItemsPassed, unitReferenceHeadline } from "@/lib/grading/unit-text"
+import type { UnitCheckReport } from "@/types"
 import { commentLine, getLanguageConfig } from "@/lib/languages"
 import { fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
 import { setAllHidden, visibleCaseCount } from "@/lib/problems/hidden-cases"
@@ -121,6 +124,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
   const [saving, setSaving] = useState(false)
   type RefResult = { stdout: string; stderr: string; ok: boolean }
   const [refResults, setRefResults] = useState<RefResult[] | null>(null)
+  // "รันเฉลย" in unit mode (#170): the Reference Solution's Unit Check.
+  const [unitReport, setUnitReport] = useState<UnitCheckReport | null>(null)
   const [verifying, setVerifying] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -145,6 +150,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
     }
     setVerifying(true)
     setRefResults(null)
+    setUnitReport(null)
     try {
       const body =
         problemType === "unit"
@@ -160,19 +166,20 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
         return
       }
       const data = await res.json()
-      const outputs = data.outputs as RefResult[]
       if (problemType === "unit") {
-        const ok = outputs[0]?.ok
-        notify(ok ? "success" : "error", ok ? "เฉลยผ่าน Unit Test Code ✅" : "เฉลยไม่ผ่าน — ตรวจสอบ test code")
-      } else {
-        setCases((prev) =>
-          prev.map((c, i) => {
-            const r = outputs[i]
-            if (!r || !r.ok || c.expectedOutput.trim()) return c
-            return { ...c, expectedOutput: r.stdout }
-          })
-        )
+        const report = data.report as UnitCheckReport
+        setUnitReport(report)
+        notify(allItemsPassed(report) ? "success" : "error", `เฉลย: ${unitReferenceHeadline(report)}`)
+        return
       }
+      const outputs = data.outputs as RefResult[]
+      setCases((prev) =>
+        prev.map((c, i) => {
+          const r = outputs[i]
+          if (!r || !r.ok || c.expectedOutput.trim()) return c
+          return { ...c, expectedOutput: r.stdout }
+        })
+      )
       setRefResults(outputs)
     } catch {
       notify("error", "รันเฉลยไม่สำเร็จ")
@@ -211,7 +218,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
       setRefSolution(data.solution)
       if ("unitTestCode" in data) {
         setUnitTestCode(data.unitTestCode)
-        setRefResults(null)
+        setUnitReport(null)
         notify("success", "AI สร้าง Unit Test Code เรียบร้อย — กด 'รันเฉลย' เพื่อตรวจสอบ")
       } else {
         setCases(data.inputs.map((input, i) => ({ ...emptyCase(i), input })))
@@ -400,7 +407,10 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                 </p>
                 <SolutionEditor
                   value={refSolution}
-                  onChange={setRefSolution}
+                  onChange={(v) => {
+                    setRefSolution(v)
+                    setUnitReport(null)
+                  }}
                   label="เฉลยอ้างอิง"
                   language={language}
                 />
@@ -419,7 +429,10 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                     <button
                       key={t}
                       type="button"
-                      onClick={() => setProblemType(t)}
+                      onClick={() => {
+                        setProblemType(t)
+                        setUnitReport(null)
+                      }}
                       className={`rounded-lg border px-3 py-1 text-sm font-medium transition ${
                         problemType === t
                           ? "border-primary bg-primary text-white"
@@ -498,27 +511,31 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                   <p className="mb-2 text-xs text-red-500">{errors.unitTestCode}</p>
                 )}
                 <p className="mb-2 text-xs text-slate-400">
-                  เขียน assert ทดสอบฟังก์ชันของนักศึกษา — code นักศึกษาจะถูกวางไว้ด้านบนก่อนรัน · ผ่านทั้งบล็อก = ได้คะแนนเต็ม
+                  เขียน assert ทดสอบฟังก์ชันของนักศึกษา — ตรวจทีละข้อ (assert ระดับบนสุด, คำสั่งที่มี assert ข้างใน หรือ def test_…) หยุดที่ข้อแรกที่ไม่ผ่าน · คะแนน = เต็ม × ข้อที่ผ่านต่อเนื่อง ÷ จำนวนข้อ
                 </p>
                 <SolutionEditor
                   value={unitTestCode}
-                  onChange={setUnitTestCode}
+                  onChange={(v) => {
+                    setUnitTestCode(v)
+                    setUnitReport(null)
+                  }}
                   label="Unit Test Code"
                   placeholder={"# เช่น\nassert add(1, 2) == 3\nassert add(0, 0) == 0"}
                 />
-                {refResults && refResults[0] && (
-                  <div className="mt-2">
-                    {refResults[0].ok ? (
-                      <p className="text-xs text-green-600">✅ เฉลยผ่าน Unit Test Code ทั้งหมด</p>
-                    ) : (
-                      <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-                        <p className="mb-1 text-xs font-semibold text-red-600">🔴 เฉลยไม่ผ่าน</p>
-                        {refResults[0].stderr && (
-                          <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] text-red-700">
-                            {refResults[0].stderr}
-                          </pre>
-                        )}
-                      </div>
+                {unitReport && (
+                  <div className="mt-2 flex flex-col gap-2">
+                    <p
+                      className={`text-xs font-semibold ${
+                        allItemsPassed(unitReport) ? "text-green-600" : "text-red-600"
+                      }`}
+                    >
+                      ผลรันเฉลย: {unitReferenceHeadline(unitReport)}
+                    </p>
+                    {!allItemsPassed(unitReport) && (
+                      <UnitCheckReportView
+                        report={unitReport}
+                        logOpen
+                      />
                     )}
                   </div>
                 )}

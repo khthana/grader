@@ -3,7 +3,7 @@ import { checkCodePolicy } from "@/lib/code-policy"
 import { runTestCases, runUnitTestBlock } from "@/lib/piston"
 import { problemMaxScore, testCaseScore } from "@/lib/problems/score"
 import { unitCheckResults, unitCheckScore } from "./unit-check"
-import { allItemsPassed, unitFeedback } from "./unit-text"
+import { unitFeedback } from "./unit-text"
 import { isProblemTypeAllowed, type ProblemType } from "@/lib/problems/problem-type"
 
 // The Piston seam expressed as an interface. Grading depends on this contract,
@@ -137,9 +137,26 @@ export interface ReferenceOutput {
   ok: boolean
 }
 
-export type ReferenceDraft =
-  | { code: string; problemType: "io"; inputs: string[] }
-  | { code: string; problemType: "unit"; unitTestCode: string }
+export interface ReferenceDraft {
+  code: string
+  problemType: "io"
+  inputs: string[]
+}
+
+// Unit mode (#170): the Unit Check of the Reference Solution against the draft
+// Unit Test Code — the whole report (Passing Run, the first failure, the staff
+// log), through the same CodeRunner as grading (#85).
+export async function verifyUnitReference(
+  draft: { code: string; unitTestCode: string },
+  language: string,
+  runner: CodeRunner = getCodeRunner()
+): Promise<UnitCheckReport> {
+  // The harness is Python-only and takes no language — never hand it C (#85).
+  if (!isProblemTypeAllowed("unit", language)) {
+    throw new Error(`unit mode is not available for ${language}`)
+  }
+  return runner.runUnitTestBlock(draft.code, draft.unitTestCode)
+}
 
 // Run a Reference Solution against draft Test Cases through the same
 // CodeRunner as grading (#85), so verification can't disagree with grading.
@@ -153,15 +170,6 @@ export async function verifyReferenceSolution(
     stderr: r.error ?? "",
     ok,
   })
-
-  if (draft.problemType === "unit") {
-    // The harness is Python-only and takes no language — never hand it C (#85).
-    if (!isProblemTypeAllowed("unit", language)) {
-      throw new Error(`unit mode is not available for ${language}`)
-    }
-    const report = await runner.runUnitTestBlock(draft.code, draft.unitTestCode)
-    return [{ stdout: "", stderr: report.log, ok: allItemsPassed(report) }]
-  }
 
   // Draft cases have no ids yet — number them 1..n; expected output is unknown
   // (computing it is the point), so only `errored` is read, never `passed`.

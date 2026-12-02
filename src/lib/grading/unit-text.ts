@@ -7,6 +7,14 @@ export function allItemsPassed(report: Pick<UnitCheckReport, "items" | "passing"
   return report.items > 0 && report.passing >= report.items
 }
 
+// The headline of "รันเฉลย" in unit mode (#170), e.g. "✅ ผ่าน 5/5 ข้อ". With
+// 0 items and a failure (broken Unit Test Code, runner down) nothing could be
+// counted — the failure's reason says why.
+export function unitReferenceHeadline(report: Pick<UnitCheckReport, "items" | "passing" | "failure">): string {
+  if (report.items === 0) return report.failure ? "🔴 ตรวจไม่ได้" : "🔴 ไม่มี Test Item ใน Unit Test Code"
+  return `${allItemsPassed(report) ? "✅" : "🔴"} ผ่าน ${report.passing}/${report.items} ข้อ`
+}
+
 // The one-line feedback of a graded Unit Check.
 export function unitFeedback(report: Pick<UnitCheckReport, "items" | "passing">, earned: number, max: number): string {
   if (allItemsPassed(report)) return "ผ่านทุกข้อ!"

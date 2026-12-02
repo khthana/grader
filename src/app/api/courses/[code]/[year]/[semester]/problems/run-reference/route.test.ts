@@ -94,10 +94,14 @@ describe("POST /api/courses/[code]/[year]/[semester]/problems/run-reference", ()
     expect(calls.testCases[0].language).toBe("c")
   })
 
-  it("unit mode: runs the Unit Check once and returns a single result", async () => {
-    const { runner, calls } = fakeRunner({
-      unit: { items: 1, passing: 0, failure: { item: 1, kind: "assertion" }, log: "AssertionError" },
-    })
+  it("unit mode: runs the Unit Check once and returns its report — staff detail included (#170)", async () => {
+    const report = {
+      items: 2,
+      passing: 1,
+      failure: { item: 2, kind: "error" as const, errorType: "TypeError", errorMessage: "bad", line: 3 },
+      log: "--- stdout ---\nhi\n--- traceback ---\nTypeError: bad",
+    }
+    const { runner, calls } = fakeRunner({ unit: report })
     setTestRunner(runner)
 
     const res = await POST(
@@ -105,7 +109,7 @@ describe("POST /api/courses/[code]/[year]/[semester]/problems/run-reference", ()
       ctx()
     )
     expect(res.status).toBe(200)
-    expect((await res.json()).outputs).toEqual([{ stdout: "", stderr: "AssertionError", ok: false }])
+    expect(await res.json()).toEqual({ report })
     expect(calls.unit).toEqual([{ code: "def add(a,b): return 0", unitTestCode: "assert add(1,2)==3" }])
     expect(calls.testCases).toHaveLength(0)
   })

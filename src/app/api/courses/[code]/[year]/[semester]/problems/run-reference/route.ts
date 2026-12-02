@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { courseRoute } from "@/lib/courses/route"
-import { verifyReferenceSolution } from "@/lib/grading"
+import { verifyReferenceSolution, verifyUnitReference } from "@/lib/grading"
 import { isProblemTypeAllowed } from "@/lib/problems/problem-type"
 
 // "รันเฉลย": run the Instructor's Reference Solution through the same
@@ -15,7 +15,8 @@ export const POST = courseRoute<{ code: string; year: string; semester: string }
     }
     const language = auth.course.language
 
-    // Unit mode (#55): run reference solution + the unit test block once; report pass/fail.
+    // Unit mode: the Unit Check of the Reference Solution — its whole report,
+    // staff detail included (#170).
     if (body.problemType === "unit") {
       // The harness is Python-only — same rule as saving a Problem (#64, #86).
       if (!isProblemTypeAllowed("unit", language)) {
@@ -30,11 +31,8 @@ export const POST = courseRoute<{ code: string; year: string; semester: string }
           { status: 400 }
         )
       }
-      const outputs = await verifyReferenceSolution(
-        { code: body.code, problemType: "unit", unitTestCode: body.unitTestCode },
-        language
-      )
-      return NextResponse.json({ outputs })
+      const report = await verifyUnitReference({ code: body.code, unitTestCode: body.unitTestCode }, language)
+      return NextResponse.json({ report })
     }
 
     if (!Array.isArray(body.inputs) || !body.inputs.every((i: unknown) => typeof i === "string")) {

@@ -5,6 +5,7 @@ import {
   gradeSubmission,
   pistonRunner,
   verifyReferenceSolution,
+  verifyUnitReference,
   type CodeRunner,
   type GradableProblem,
 } from "./index"
@@ -77,24 +78,32 @@ describe("verifyReferenceSolution (io)", () => {
   })
 })
 
-describe("verifyReferenceSolution (unit)", () => {
-  it("runs the Unit Check once; ok = every Test Item passed, stderr = the staff log", async () => {
-    const runner = fakeRunner({
-      unit: { items: 2, passing: 1, failure: { item: 2, kind: "assertion" }, log: "AssertionError" },
-    })
-    const outputs = await verifyReferenceSolution(
-      { code: "def f(): pass", problemType: "unit", unitTestCode: "assert f()" },
-      "python",
-      runner
-    )
-    expect(outputs).toEqual([{ stdout: "", stderr: "AssertionError", ok: false }])
+describe("verifyUnitReference (#170)", () => {
+  it("is the Unit Check report itself — the same CodeRunner as grading, the staff log kept", async () => {
+    const report = {
+      items: 3,
+      passing: 1,
+      failure: { item: 2, kind: "assertion" as const, message: "กรณีลบ" },
+      log: "--- traceback ---\nAssertionError",
+    }
+    const runner = fakeRunner({ unit: report })
+    expect(await verifyUnitReference({ code: "def f(): pass", unitTestCode: "assert f()" }, "python", runner)).toEqual(report)
+  })
+
+  it.each([
+    ["load error", { item: 0, kind: "load" as const, errorType: "SyntaxError", line: 2 }],
+    ["premature end", { item: 1, kind: "ended" as const }],
+    ["timeout", { item: 1, kind: "timeout" as const }],
+  ])("a %s of the Reference Solution comes back as such", async (_name, failure) => {
+    const runner = fakeRunner({ unit: { items: 2, passing: 0, failure, log: "" } })
+    expect((await verifyUnitReference({ code: "x", unitTestCode: "assert x" }, "python", runner)).failure).toEqual(failure)
   })
 
   it("refuses a language without the unit harness — it would run the code as Python", async () => {
     const runner = fakeRunner({})
-    await expect(
-      verifyReferenceSolution({ code: "int main(){}", problemType: "unit", unitTestCode: "assert 1" }, "c", runner)
-    ).rejects.toThrow(/not available/)
+    await expect(verifyUnitReference({ code: "int main(){}", unitTestCode: "assert 1" }, "c", runner)).rejects.toThrow(
+      /not available/
+    )
   })
 })
 
