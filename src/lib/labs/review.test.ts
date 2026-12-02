@@ -16,6 +16,7 @@ const row = (over: Partial<ReviewRow>): ReviewRow => ({
   buildFailed: false,
   manualTotal: null,
   state: "pending",
+  extended: false,
   ...over,
 })
 

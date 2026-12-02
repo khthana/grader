@@ -4,6 +4,8 @@ import type { CourseKey, CourseRecord } from "@/lib/courses/types"
 import { parseId } from "@/lib/quizzes/route-helpers"
 import { parseLabPack, type LabPackResult } from "./pack"
 import { getLabForCourse } from "./repository"
+import { listLiveRoster } from "@/lib/graded-quizzes/live"
+import { extensionRows, listLabExtensions, withGroupLabel } from "./extensions"
 
 /** A Lab Pack zip an instructor may upload. The pack's files themselves are checked by `parseLabPack`. */
 export const MAX_PACK_BYTES = 20 * 1024 * 1024
@@ -53,4 +55,13 @@ export function parseWeekField(value: FormDataEntryValue | null): { ok: true; we
   if (value === null || value === "") return { ok: true, weekId: null }
   const id = typeof value === "string" ? parseId(value) : null
   return id === null ? { ok: false } : { ok: true, weekId: id }
+}
+
+/** The Lab's Extensions + the roster to pick a Student from — what every Lab Extension route answers (#164). */
+export async function extensionsResponse(db: Queryable, course: CourseKey, labId: number, now: Date) {
+  const roster = await listLiveRoster(db, course)
+  return NextResponse.json({
+    extensions: extensionRows(roster, await listLabExtensions(db, labId), now),
+    students: roster.map(withGroupLabel),
+  })
 }

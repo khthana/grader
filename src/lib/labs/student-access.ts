@@ -1,10 +1,13 @@
-// Lab visibility for Students (#161): a Student sees a Lab once their current
-// Group's Lab Window has opened — whatever the Lab's Week label or Released
-// Week says. Anything else is "not found", the same as an unknown id.
+// Lab visibility for Students (#161): a Student sees a Lab once their window
+// has opened — their current Group's Lab Window, or their Lab Extension when
+// they have one (#164, `extensions.ts#labWindowFor`) — whatever the Lab's Week
+// label or Released Week says. Anything else is "not found", the same as an
+// unknown id.
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { studentGroupKey } from "@/lib/quizzes/quiz-access"
 import { listLabs, type LabDetail } from "./repository"
+import { getLabExtension, labWindowFor, listStudentExtensions } from "./extensions"
 import { findLabForCourse } from "./route-helpers"
 import { listLabSubmissions } from "./submissions"
 import { labPageForStudent, type StudentLabPage } from "./student-view"
@@ -22,7 +25,7 @@ export function labViewer(access: { staff: boolean; manager: boolean }): "manage
 
 export interface StudentLab {
   lab: LabDetail
-  /** Their current Group's window. */
+  /** The window they are judged by: their Extension, else their current Group's. */
   window: LabWindow | null
   state: LabWindowState
 }
@@ -39,7 +42,8 @@ export async function studentLabWindow(
   if (groupKey === null) return null
   const lab = await findLabForCourse(db, course, lid)
   if (!lab) return null
-  const window = (await listLabWindows(db, lab.id)).find((w) => w.groupKey === groupKey) ?? null
+  const groupWindow = (await listLabWindows(db, lab.id)).find((w) => w.groupKey === groupKey) ?? null
+  const { window } = labWindowFor(groupWindow, await getLabExtension(db, lab.id, userId), groupKey)
   return { lab, window, state: labWindowState(window, now) }
 }
 
@@ -78,14 +82,12 @@ export async function listStudentLabs(db: Queryable, course: CourseKey, userId: 
   const groupKey = await studentGroupKey(db, course, userId)
   if (groupKey === null) return []
   const labs = await listLabs(db, course)
-  const windows = await listGroupLabWindows(
-    db,
-    labs.map((l) => l.id),
-    groupKey
-  )
+  const labIds = labs.map((l) => l.id)
+  const windows = await listGroupLabWindows(db, labIds, groupKey)
+  const extensions = await listStudentExtensions(db, labIds, userId)
   const items: StudentLabItem[] = []
   for (const lab of labs) {
-    const window = windows.get(lab.id) ?? null
+    const { window } = labWindowFor(windows.get(lab.id) ?? null, extensions.get(lab.id) ?? null, groupKey)
     const state = labWindowState(window, now)
     if (state === "not-open") continue
     const [counted] = await listLabSubmissions(db, lab.id, userId)

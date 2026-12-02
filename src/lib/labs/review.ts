@@ -30,6 +30,8 @@ export interface ReviewRow extends RosterStudent {
   buildFailed: boolean | null
   manualTotal: number | null
   state: ReviewState
+  /** They have a Lab Extension (#164). */
+  extended: boolean
 }
 
 export type ReviewFilter = "all" | "hints" | "no-hints" | "build-failed" | "pending"
@@ -67,7 +69,8 @@ export function reviewRows(
   roster: RosterStudent[],
   counted: Map<number, LabSubmissionSummary & { result: LabResult | null }>,
   packOf: (versionId: number) => LabPack,
-  reviews: Map<number, ManualReview>
+  reviews: Map<number, ManualReview>,
+  extended: ReadonlySet<number> = new Set()
 ): ReviewRow[] {
   return roster.map((student) => {
     const sub = counted.get(student.userId) ?? null
@@ -85,6 +88,7 @@ export function reviewRows(
       buildFailed: result && pack ? buildFailed(pack, result) : null,
       manualTotal: pack ? manualTotal(pack, scores) : null,
       state: pack ? reviewState(pack, sub, scores) : "not-submitted",
+      extended: extended.has(student.userId),
     }
   })
 }

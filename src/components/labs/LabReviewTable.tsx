@@ -155,6 +155,7 @@ export function LabReviewTable({
                 <td className="px-3 py-2 text-slate-500">
                   {r.submittedAt ? time(r.submittedAt) : "—"}
                   {r.isLate && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">ส่งช้า</span>}
+                  {r.extended && <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-700">ขยายเวลา</span>}
                   {r.status && r.status !== "checked" && (
                     <span className="ml-2 text-xs text-slate-400">
                       {r.status === "error" ? "ตรวจไม่สำเร็จ" : "กำลังตรวจ…"}

@@ -93,7 +93,7 @@ describe("labReleaseWarnings", () => {
   const after = new Date("2026-12-03T00:00:00Z")
 
   it("nothing to warn about: every window closed, nobody waiting", () => {
-    expect(labReleaseWarnings({ windows: [win({ opensAt: before, dueAt: before, closesAt: before })], pending: 0 }, now)).toEqual([])
+    expect(labReleaseWarnings({ windows: [win({ opensAt: before, dueAt: before, closesAt: before })], extensions: [], pending: 0 }, now)).toEqual([])
   })
 
   it("names each Group still taking work or scheduled, and the Students waiting for review", () => {
@@ -106,6 +106,7 @@ describe("labReleaseWarnings", () => {
             win({ groupKey: NO_GROUP, opensAt: after }),
             win({ groupKey: "4" }),
           ],
+          extensions: [],
           pending: 3,
         },
         now
@@ -116,5 +117,19 @@ describe("labReleaseWarnings", () => {
       "ไม่ระบุกลุ่ม นัดเปิดรับงานไว้แล้ว แต่ยังไม่ถึงเวลา",
       "ยังมีงานที่รอตรวจ 3 คน",
     ])
+  })
+
+  it("counts the Lab Extensions not closed yet — open, late or scheduled (#164)", () => {
+    const ext = (opensAt: Date, dueAt: Date | null, closesAt: Date) => ({ opensAt, dueAt, closesAt })
+    expect(
+      labReleaseWarnings(
+        {
+          windows: [],
+          extensions: [ext(before, after, after), ext(before, before, after), ext(after, null, after), ext(before, before, before)],
+          pending: 0,
+        },
+        now
+      )
+    ).toEqual(["ขยายเวลาส่งให้ 3 คน ที่ยังไม่ปิด"])
   })
 })

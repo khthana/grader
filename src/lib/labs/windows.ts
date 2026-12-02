@@ -72,14 +72,15 @@ export function mergeLabWindowChanges(
       dueAt: due.keep ? (base?.dueAt ?? null) : due.value,
       closesAt: close.keep ? (base?.closesAt ?? null) : close.value,
     }
-    const error = windowError(next)
+    const error = labWindowError(next)
     if (error) return { ok: false, error: `${groupLabel(groupKey)}: ${error}` }
     changed.push(next)
   }
   return { ok: true, windows: changed }
 }
 
-function windowError({ opensAt, dueAt, closesAt }: LabWindow): string | null {
+/** What is wrong with a window's order of times, or null (a Lab Extension keeps it too). */
+export function labWindowError({ opensAt, dueAt, closesAt }: Omit<LabWindow, "groupKey">): string | null {
   if (opensAt && dueAt && dueAt < opensAt) return "กำหนดส่งต้องไม่ก่อนเวลาเปิด"
   if (dueAt && closesAt && closesAt < dueAt) return "เวลาปิดต้องไม่ก่อนกำหนดส่ง"
   if (opensAt && closesAt && closesAt <= opensAt) return "เวลาปิดต้องหลังเวลาเปิด"
