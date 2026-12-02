@@ -1,0 +1,244 @@
+// Checking one Lab submission (SPEC_Lab_Grader §5–6, #159): the pack's steps
+// become ONE Runner job (the Runner deletes its job folder after each request,
+// so a build and the runs of what it built must share it), then the reply is
+// read step by step — `needs`, io `match`, io-check `detect`, run `parse`,
+// gcc warnings — into `result_json`, with hints, the tail comment and the
+// automatic rubric score. Every step runs; `needs` is applied when reading
+// (a run whose build failed just fails fast in the Runner).
+import { normalizeOutput } from "@/lib/graded-quizzes/scoring"
+import type { Detect, IoCase, LabPack, LabStep, MatchMode } from "./pack"
+import { scoreRubric, type CheckCaseDetail, type IoCaseDetail, type StepOutcome } from "./rubric"
+import {
+  RunnerUnavailableError,
+  type LabRunner,
+  type RunnerIdentity,
+  type RunnerStep,
+  type RunnerStepResult,
+} from "./runner"
+import { findHints, tailComment } from "./source"
+
+export interface LabResult {
+  identity: RunnerIdentity
+  steps: Record<string, StepOutcome>
+  hints: string[]
+  /** Only when the pack shows it (`show_tail_comment`); "" = none. */
+  tail_comment?: string
+  auto_score: Record<string, number>
+  auto_total: number
+  manual_pending: string[]
+}
+
+/** One Runner step's full output, for the log file (never in the result). */
+export type LabStepLog = RunnerStepResult & { step: string }
+
+export interface LabCheck {
+  result: LabResult
+  logs: LabStepLog[]
+}
+
+/** The tail comment kept in the result — the instructor reads it; a novel stays in the file. */
+const TAIL_COMMENT_MAX = 1000
+const SANITIZER = /ERROR: (?:Address|Leak)Sanitizer|runtime error:/
+const VALGRIND_ERROR_EXIT = 99
+
+export async function checkSubmission(
+  bundle: { pack: LabPack; overlay: Record<string, Uint8Array> },
+  files: Record<string, Uint8Array>,
+  runner: LabRunner,
+): Promise<LabCheck> {
+  const { pack, overlay } = bundle
+  const plan = pack.steps.map((step) => ({ step, runs: runnerSteps(step, pack) }))
+  // Only the pack's own file names from a submission: one named like an overlay
+  // file (the instructor's test program) must never replace it.
+  const submitted = pack.files.filter((f) => f.name in files).map((f) => [f.name, files[f.name]] as const)
+  const encoded: Record<string, string> = {}
+  for (const [name, bytes] of [...Object.entries(overlay), ...submitted]) {
+    encoded[name] = Buffer.from(bytes).toString("base64")
+  }
+  const reply = await runner.run({
+    files: encoded,
+    steps: plan.flatMap((p) => p.runs),
+    output_max_kb: pack.limits.outputMaxKb,
+    stop_on_fail: false,
+  })
+  const byId = new Map(reply.steps.map((r) => [r.id, r]))
+
+  const steps: Record<string, StepOutcome> = {}
+  const logs: LabStepLog[] = []
+  for (const { step, runs } of plan) {
+    if (step.needs && steps[step.needs]?.ok !== true) {
+      steps[step.id] = { ok: null, skipped: `needs ${step.needs}` }
+      continue
+    }
+    const results = runs.map((r) => {
+      const result = byId.get(r.id)
+      if (!result) throw new RunnerUnavailableError(`ไม่มีผลของ step "${r.id}"`)
+      logs.push({ ...result, step: step.id })
+      return result
+    })
+    steps[step.id] = readStep(step, results, pack)
+  }
+
+  const source = submitted
+    .map(([, bytes]) => new TextDecoder().decode(bytes)) // drops a UTF-8 BOM
+    .join("\n")
+  return {
+    result: {
+      identity: reply.identity,
+      steps,
+      hints: findHints(pack.hints, source),
+      ...(pack.showTailComment ? { tail_comment: tailComment(source).slice(0, TAIL_COMMENT_MAX) } : {}),
+      ...scoreRubric(pack.rubric, steps),
+    },
+    logs,
+  }
+}
+
+// ── The Runner job ────────────────────────────────────────────────────────────
+const caseRunId = (step: LabStep, c: IoCase) => `${step.id}:${c.id}`
+/** A bin with no folder (`lab`) runs from the job folder, not $PATH. */
+const binPath = (bin: string) => (bin.includes("/") ? bin : `./${bin}`)
+
+function casesOf(step: LabStep, pack: LabPack): IoCase[] {
+  if (step.kind === "io") return step.cases
+  if (step.kind === "io-check") {
+    const io = pack.steps.find((s) => s.id === step.cases)
+    return io?.kind === "io" ? io.cases : []
+  }
+  return []
+}
+
+function runnerSteps(step: LabStep, pack: LabPack): RunnerStep[] {
+  const { limits } = pack
+  switch (step.kind) {
+    case "build":
+      return [{ id: step.id, argv: ["bash", "-c", step.cmd], timeout_s: step.timeoutS ?? limits.buildTimeoutS, write: true }]
+    case "run":
+      return [{ id: step.id, argv: step.argv, timeout_s: step.timeoutS ?? limits.runTimeoutS }]
+    case "io":
+    case "io-check": {
+      const argv = step.kind === "io" ? [binPath(step.bin)] : [...step.wrapper, binPath(step.bin)]
+      // A wrapper (Valgrind) is slow: its own limit when the pack sets one.
+      const fallback = step.kind === "io-check" && step.wrapper.length ? (limits.valgrindTimeoutS ?? limits.runTimeoutS) : limits.runTimeoutS
+      return casesOf(step, pack).map((c) => ({
+        id: caseRunId(step, c),
+        argv,
+        stdin: c.stdin,
+        timeout_s: step.timeoutS ?? fallback,
+      }))
+    }
+  }
+}
+
+// ── Reading the reply ─────────────────────────────────────────────────────────
+function readStep(step: LabStep, results: RunnerStepResult[], pack: LabPack): StepOutcome {
+  switch (step.kind) {
+    case "build":
+      return readBuild(results[0], step.countWarnings)
+    case "io":
+      return readIo(step.cases, results, step.match)
+    case "io-check":
+      return readIoCheck(casesOf(step, pack), results, step.detect)
+    case "run":
+      return step.parse === "pass-lines" ? readPassLines(results[0]) : readExitCode(results[0])
+  }
+}
+
+const countLines = (text: string, marker: string) => text.split("\n").filter((l) => l.includes(marker)).length
+const finished = (r: RunnerStepResult) => r.exit === 0 && r.killed === null
+
+/** gcc-warnings: `: warning:` / `: error:` lines in stderr. */
+function readBuild(r: RunnerStepResult, countWarnings: boolean): StepOutcome {
+  return {
+    ok: finished(r),
+    ...(countWarnings ? { warnings: countLines(r.stderr, ": warning:") } : {}),
+    errors: countLines(r.stderr, ": error:"),
+    killed: r.killed,
+  }
+}
+
+/** §5.4 is the Graded Quiz rule: CRLF → LF, lines trimmed, runs of spaces made one, blank lines dropped. */
+const normalizeLines = normalizeOutput
+
+function matches(lines: string[], expect: string, mode: MatchMode): boolean {
+  const want = normalizeLines(expect).join(" ")
+  const last = lines.at(-1)
+  switch (mode) {
+    case "last-line-endswith":
+      return last !== undefined && (last === want || last.endsWith(` ${want}`))
+    case "last-line-equals":
+      return last === want
+    case "contains-line":
+      return lines.includes(want)
+  }
+}
+
+function readIo(cases: IoCase[], results: RunnerStepResult[], mode: MatchMode): StepOutcome {
+  const detail: Record<string, IoCaseDetail> = {}
+  cases.forEach((c, i) => {
+    const r = results[i]
+    const lines = normalizeLines(r.stdout)
+    detail[c.id] = {
+      passed: r.killed === null && matches(lines, c.expect, mode),
+      exit: r.exit,
+      killed: r.killed,
+      last_line: lines.at(-1) ?? "",
+    }
+  })
+  const failed_ids = cases.filter((c) => !detail[c.id].passed).map((c) => c.id)
+  const passed = cases.length - failed_ids.length
+  return { ok: failed_ids.length === 0, all_pass: failed_ids.length === 0, passed, total: cases.length, failed_ids, detail }
+}
+
+function readIoCheck(cases: IoCase[], results: RunnerStepResult[], detect: Detect): StepOutcome {
+  const detail: Record<string, CheckCaseDetail> = {}
+  cases.forEach((c, i) => {
+    const r = results[i]
+    // A run killed before it finished checked nothing: it isn't clean.
+    const report =
+      r.killed !== null ||
+      (detect === "sanitizer" ? SANITIZER.test(r.stdout + "\n" + r.stderr) : r.exit === VALGRIND_ERROR_EXIT)
+    detail[c.id] = { report, exit: r.exit, killed: r.killed }
+  })
+  const report_cases = cases.filter((c) => detail[c.id].report).map((c) => c.id)
+  return { ok: true, clean: report_cases.length === 0, report_cases, detail }
+}
+
+function readExitCode(r: RunnerStepResult): StepOutcome {
+  return { ok: finished(r), exit: r.exit, killed: r.killed }
+}
+
+const RESULT_LINE = /^\[(PASS|FAIL)\]\s+(\S+)/
+const SUMMARY_LINE = /^passed\s+(\d+)\s*\/\s*(\d+)$/
+
+/** `[PASS] id …` / `[FAIL] id …` and `passed N/M`; a check with no [PASS] line failed. */
+function readPassLines(r: RunnerStepResult): StepOutcome {
+  let passed_ids: string[] = []
+  const failed_ids: string[] = []
+  let summary: { total: number } | null = null
+  for (const line of normalizeLines(r.stdout)) {
+    const m = RESULT_LINE.exec(line)
+    if (m) {
+      const list = m[1] === "PASS" ? passed_ids : failed_ids
+      if (!list.includes(m[2])) list.push(m[2])
+      continue
+    }
+    const s = SUMMARY_LINE.exec(line)
+    if (s) summary = { total: Number(s[2]) }
+  }
+  // A check with a [FAIL] line failed, whatever else it printed.
+  passed_ids = passed_ids.filter((id) => !failed_ids.includes(id))
+  const total = summary?.total ?? passed_ids.length + failed_ids.length
+  const ok = finished(r)
+  return {
+    ok,
+    exit: r.exit,
+    killed: r.killed,
+    all_pass: ok && summary !== null && failed_ids.length === 0 && passed_ids.length === total,
+    passed: passed_ids.length,
+    total,
+    passed_ids,
+    failed_ids,
+    no_sanitizer_report: !SANITIZER.test(r.stdout + "\n" + r.stderr),
+  }
+}
