@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { UNIT_HARNESS, harnessInput, parseUnitHarnessOutput, runnerFailureReport, unitCheckScore } from "./unit-check"
+import { UNIT_HARNESS, countTestItems, harnessInput, parseUnitHarnessOutput, runnerFailureReport, unitCheckScore } from "./unit-check"
 
 const N = "a1b2c3d4"
 const pass = (k: number) => Array.from({ length: k }, (_, i) => `${N} pass ${i + 1}\n`).join("")
@@ -138,5 +138,20 @@ describe("runnerFailureReport", () => {
       failure: { item: 0, kind: "runner" },
       log: "ECONNREFUSED",
     })
+  })
+})
+
+describe("countTestItems — the harness's count, read lexically (#171)", () => {
+  it.each([
+    ["one-line asserts", "assert f(1) == 1\nassert f(2) == 2\nassert f(3) == 3", 3],
+    ["a loop is one Test Item", "for a in [1, 2]:\n    assert f(a) == a\n    assert f(a) > 0", 1],
+    ["each def test_ is one", "def test_a():\n    assert f(1) == 1\n    assert f(2) == 2\ndef test_b():\n    assert f(3) == 3", 2],
+    ["helpers, classes and setup don't count", "def h(x):\n    assert x\nclass T:\n    def test_x(self):\n        assert 1\nx = f(1)\nassert x == 1", 1],
+    ["if / else is one statement", "if f(1) > 0:\n    assert f(1) == 1\nelse:\n    assert f(1) == 0", 1],
+    ["a call spread over lines is one", "assert f(\n    1\n) == 1\nassert f(2) == 2", 2],
+    ["comments and blank lines", "# assert f(0)\n\nassert f(1) == 1  # one", 1],
+    ["none", "x = 1", 0],
+  ])("%s", (_name, code, n) => {
+    expect(countTestItems(code)).toBe(n)
   })
 })

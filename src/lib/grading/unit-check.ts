@@ -182,25 +182,43 @@ export function harnessInput(studentCode: string, unitTestCode: string, nonce: s
 
 export const NO_TEST_ITEM_ERROR = "โค้ดทดสอบต้องมี assert หรือฟังก์ชัน test_ อย่างน้อย 1 ข้อ"
 
-// Whether Unit Test Code has a Test Item at all (#171) — a lexical check, no
+// How many Test Items Unit Test Code holds (#171) — a lexical reading, no
 // runner, following the harness's `plan` above line by line: a top-level
-// `def test_…`, or a top-level statement (with its indented block) that holds
+// `def test_…` is one; any other top-level statement (with its indented block,
+// its `else:` / `except:` arms and lines closing a bracket) is one when it holds
 // an `assert`; a block under another `def`, `async def`, `class` or decorator is
 // setup. Comments are ignored. The exact count stays the harness's (an assert
-// inside a string still passes here — saving is not meant to parse Python).
-export function hasTestItem(unitTestCode: string): boolean {
+// inside a string still counts here — the editor is not meant to parse Python);
+// a live test pins the two together.
+export function countTestItems(unitTestCode: string): number {
+  let count = 0
   let setupBlock = false
+  let counted = false
   for (const raw of unitTestCode.split("\n")) {
     const line = raw.replace(/#.*/, "")
     if (!line.trim()) continue
-    if (!/^\s/.test(line)) {
+    if (!/^\s/.test(line) && !/^(else|elif|except|finally)\b|^[)\]}]/.test(line)) {
       // A new top-level statement.
-      if (/^def\s+test_/.test(line)) return true
+      if (/^def\s+test_/.test(line)) {
+        count++
+        setupBlock = true
+        counted = true
+        continue
+      }
       setupBlock = /^(def|async\s+def|class)\b|^@/.test(line)
+      counted = false
     }
-    if (!setupBlock && /\bassert\b/.test(line)) return true
+    if (!setupBlock && !counted && /\bassert\b/.test(line)) {
+      count++
+      counted = true
+    }
   }
-  return false
+  return count
+}
+
+// Saving needs at least one Test Item (#171).
+export function hasTestItem(unitTestCode: string): boolean {
+  return countTestItems(unitTestCode) > 0
 }
 
 // What the harness program left behind (Piston's run phase).

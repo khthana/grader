@@ -9,7 +9,7 @@ const up = await fetch(`${PISTON}/runtimes`, { signal: AbortSignal.timeout(3000)
   .then((r) => r.ok)
   .catch(() => false)
 const { runUnitTestBlock } = await import("@/lib/piston")
-const { hasTestItem } = await import("./unit-check")
+const { countTestItems, hasTestItem } = await import("./unit-check")
 
 const ADD = "def add(a, b):\n    return a + b\n"
 
@@ -145,22 +145,25 @@ describe.skipIf(!up)("Unit Check harness on Piston (#169)", () => {
     expect(report.passing).toBeLessThan(80)
   })
 
-  // #171: saving's lexical rule agrees with the harness on whether a block has
-  // any Test Item at all.
+  // #171: the editor's lexical count (save guard + the >50 warning) agrees
+  // with the harness's.
   it.each([
-    ["top-level assert", "assert add(1, 1) == 2", true],
-    ["assert in a loop", "for a in [1, 2]:\n    assert add(a, 0) == a", true],
-    ["def test_", "def test_add():\n    assert add(1, 1) == 2", true],
-    ["decorated def test_", "import functools\n@functools.lru_cache\ndef test_add():\n    assert add(1, 1) == 2", true],
-    ["assert after a helper", "def double(x):\n    return x * 2\nassert add(double(1), 0) == 2", true],
-    ["assert only in a helper", "def check(x):\n    assert add(x, 0) == x", false],
-    ["unittest-style class", "class TestAdd:\n    def test_zero(self):\n        assert add(0, 0) == 0", false],
-    ["async def test_", "async def test_add():\n    assert add(1, 1) == 2", false],
-    ["setup only", "x = add(1, 1)", false],
-    ["commented assert", "# assert add(1, 1) == 2\nx = 1", false],
-  ])("hasTestItem agrees with the harness: %s", async (_name, tests, expected) => {
-    expect(hasTestItem(tests)).toBe(expected)
-    expect((await runUnitTestBlock(ADD, tests)).items > 0).toBe(expected)
+    ["top-level assert", "assert add(1, 1) == 2", 1],
+    ["assert in a loop", "for a in [1, 2]:\n    assert add(a, 0) == a\n    assert add(0, a) == a", 1],
+    ["def test_", "def test_add():\n    assert add(1, 1) == 2\ndef test_sub():\n    assert add(1, -1) == 0", 2],
+    ["decorated def test_", "import functools\n@functools.lru_cache\ndef test_add():\n    assert add(1, 1) == 2", 1],
+    ["assert after a helper", "def double(x):\n    return x * 2\nassert add(double(1), 0) == 2", 1],
+    ["if / else", "if add(1, 1) > 0:\n    assert add(1, 1) == 2\nelse:\n    assert add(1, 1) == 0", 1],
+    ["a call over several lines", "assert add(\n    1, 1\n) == 2\nassert add(2, 2) == 4", 2],
+    ["assert only in a helper", "def check(x):\n    assert add(x, 0) == x", 0],
+    ["unittest-style class", "class TestAdd:\n    def test_zero(self):\n        assert add(0, 0) == 0", 0],
+    ["async def test_", "async def test_add():\n    assert add(1, 1) == 2", 0],
+    ["setup only", "x = add(1, 1)", 0],
+    ["commented assert", "# assert add(1, 1) == 2\nx = 1", 0],
+  ])("countTestItems agrees with the harness: %s", async (_name, tests, expected) => {
+    expect(countTestItems(tests)).toBe(expected)
+    expect(hasTestItem(tests)).toBe(expected > 0)
+    expect((await runUnitTestBlock(ADD, tests)).items).toBe(expected)
   })
 
   it("an infinite loop is a timeout at the Test Item in progress", async () => {

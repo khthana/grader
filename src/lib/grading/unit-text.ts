@@ -7,6 +7,16 @@ export function allItemsPassed(report: Pick<UnitCheckReport, "items" | "passing"
   return report.items > 0 && report.passing >= report.items
 }
 
+// About how many Test Items one Unit Check can report: each passing one prints
+// a nonce-tagged line and Piston cuts a run at ~1 KB of output (#169). Past it
+// the editor warns — saving is never blocked.
+export const UNIT_ITEM_LIMIT = 50
+
+export function tooManyTestItems(count: number): string | null {
+  if (count <= UNIT_ITEM_LIMIT) return null
+  return `โค้ดทดสอบมี ${count} ข้อ เกินที่ระบบตรวจได้ (~${UNIT_ITEM_LIMIT} ข้อ) — ข้อท้าย ๆ จะตรวจไม่ถึง แนะนำให้แบ่งเป็นหลายโจทย์ หรือรวม assert ไว้ใน def test_…`
+}
+
 // The headline of "รันเฉลย" in unit mode (#170), e.g. "✅ ผ่าน 5/5 ข้อ". With
 // 0 items and a failure (broken Unit Test Code, runner down) nothing could be
 // counted — the failure's reason says why.

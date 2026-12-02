@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { allItemsPassed, unitFailureReason, unitReferenceHeadline, unitPassedText } from "./unit-text"
+import { allItemsPassed, tooManyTestItems, UNIT_ITEM_LIMIT, unitFailureReason, unitReferenceHeadline, unitPassedText } from "./unit-text"
 
 describe("unit-text", () => {
   it("allItemsPassed: every Test Item, and a block with none never passes", () => {
@@ -14,6 +14,15 @@ describe("unit-text", () => {
     expect(unitReferenceHeadline({ items: 0, passing: 0, failure: null })).toBe("🔴 ไม่มี Test Item ใน Unit Test Code")
     // Broken Unit Test Code / runner down: 0 items, but not "no Test Item".
     expect(unitReferenceHeadline({ items: 0, passing: 0, failure: { item: 0, kind: "tests" } })).toBe("🔴 ตรวจไม่ได้")
+  })
+
+  it("tooManyTestItems: the editor's warning past the limit, never a block", () => {
+    expect(UNIT_ITEM_LIMIT).toBe(50)
+    expect(tooManyTestItems(10)).toBeNull()
+    expect(tooManyTestItems(50)).toBeNull()
+    expect(tooManyTestItems(51)).toBe(
+      "โค้ดทดสอบมี 51 ข้อ เกินที่ระบบตรวจได้ (~50 ข้อ) — ข้อท้าย ๆ จะตรวจไม่ถึง แนะนำให้แบ่งเป็นหลายโจทย์ หรือรวม assert ไว้ใน def test_…",
+    )
   })
 
   it("unitPassedText: the Passing Run", () => {

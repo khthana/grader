@@ -17,7 +17,8 @@ import { useToast } from "@/components/shell/ToastProvider"
 import { MarkdownField } from "@/components/ui/MarkdownField"
 import { SolutionEditor } from "@/components/editor/SolutionEditor"
 import { UnitCheckReportView } from "@/components/editor/UnitCheckReportView"
-import { allItemsPassed, unitReferenceHeadline } from "@/lib/grading/unit-text"
+import { allItemsPassed, tooManyTestItems, unitReferenceHeadline } from "@/lib/grading/unit-text"
+import { countTestItems } from "@/lib/grading/unit-check"
 import type { UnitCheckReport } from "@/types"
 import { commentLine, getLanguageConfig } from "@/lib/languages"
 import { fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
@@ -111,6 +112,9 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
   const [functionName, setFunctionName] = useState(problem?.functionName ?? "")
   const [starterCode, setStarterCode] = useState(problem?.starterCode ?? "")
   const [unitTestCode, setUnitTestCode] = useState(problem?.unitTestCode ?? "")
+  // A warning, never a block (#171): past ~50 Test Items Piston's output limit
+  // cuts the Unit Check short.
+  const unitItemWarning = tooManyTestItems(countTestItems(unitTestCode))
   // io: the sum of test-case scores (read-only); unit: the editable score (#66).
   const maxScore = problemMaxScore({ problemType, score: Number(score) || 0, testCases: cases })
   const [blacklist, setBlacklist] = useState<string[]>(problem?.blacklist ?? [])
@@ -513,6 +517,15 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                 <p className="mb-2 text-xs text-slate-400">
                   เขียน assert ทดสอบฟังก์ชันของนักศึกษา — ตรวจทีละข้อ (assert ระดับบนสุด, คำสั่งที่มี assert ข้างใน หรือ def test_…) หยุดที่ข้อแรกที่ไม่ผ่าน · คะแนน = เต็ม × ข้อที่ผ่านต่อเนื่อง ÷ จำนวนข้อ
                 </p>
+                <p className="mb-2 text-xs text-slate-400">
+                  นักศึกษาจะเห็นข้อความของ assert ข้อแรกที่ไม่ผ่าน — อย่าใส่ input หรือคำตอบในข้อความถ้าไม่อยากให้นักศึกษาเห็น เช่น{" "}
+                  <code className="font-mono">assert add(-3, 5) == 2, &quot;บวกจำนวนลบกับจำนวนบวก&quot;</code>
+                </p>
+                {unitItemWarning && (
+                  <p className="mb-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                    {unitItemWarning}
+                  </p>
+                )}
                 <SolutionEditor
                   value={unitTestCode}
                   onChange={(v) => {
