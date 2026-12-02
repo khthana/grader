@@ -25,7 +25,8 @@ compiler and program process runs as an unprivileged uid under a seccomp filter
 that refuses Internet sockets (the container's internal-only Compose network
 leads nowhere but the app anyway), in its own process group that is killed when
 the step ends. A /verify run gets 5 s, a memory limit and 64 KB of output; a
-compile gets 30 s.
+compile gets 30 s. A /verify program stops at the first step that plainly fails
+(a failed build, exit ≠ 0, a kill); the steps after it come back null (#178).
 
 /run sandbox (ADR 0016): each concurrent job slot has its own build uid and run
 uid, sharing a slot-only group. The job folder /var/runner/jobs/<random> (the
@@ -313,15 +314,33 @@ def verify_in(source, flags, stdin, check):
                 "run": run([f"./{name}"], workdir, stdin, memory, env) if built["ok"] else None,
             }
 
-        reply["runs"] = {
-            "run1": run(["./prog"], workdir, stdin),
-            "run2": run(["./prog"], workdir, stdin),
-            "o2": rebuilt(["-O2"], "prog-o2", True),
+        steps = [
+            ("run1", lambda: run(["./prog"], workdir, stdin)),
+            ("run2", lambda: run(["./prog"], workdir, stdin)),
+            ("o2", lambda: rebuilt(["-O2"], "prog-o2", True)),
             # LeakSanitizer needs ptrace, which a container doesn't give — Valgrind checks leaks.
-            "sanitize": rebuilt(SANITIZE, "prog-san", False, {"ASAN_OPTIONS": "detect_leaks=0"}),
-            "valgrind": run([*VALGRIND, "./prog"], workdir, stdin, memory=False),
-        }
+            ("sanitize", lambda: rebuilt(SANITIZE, "prog-san", False, {"ASAN_OPTIONS": "detect_leaks=0"})),
+            ("valgrind", lambda: run([*VALGRIND, "./prog"], workdir, stdin, memory=False)),
+        ]
+        # Fail-fast (#178): after a step that plainly failed the rest are skipped (null).
+        # Output that differs from run1 and sanitizer reports are not read here — the
+        # app judges those (verify.ts#judgeProgram, which fails a skipped step it
+        # reaches — keep plainly_failed and its runProblem in step), so they run on.
+        runs, failed = {}, False
+        for name, step in steps:
+            runs[name] = None if failed else step()
+            failed = failed or plainly_failed(runs[name])
+        reply["runs"] = runs
         return reply
+
+
+def plainly_failed(result):
+    """A step that needs no reading to fail: a failed build, exit ≠ 0, or a kill (time, memory, output)."""
+    if result is None:
+        return False
+    if "compile" in result:  # a rebuild
+        return not result["compile"]["ok"] or plainly_failed(result["run"])
+    return result["timedOut"] or result["truncated"] or result["exitCode"] != 0
 
 
 # ── The Runner: POST /run (ADR 0016, #158) ────────────────────────────────────

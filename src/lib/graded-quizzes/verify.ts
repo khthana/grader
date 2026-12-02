@@ -38,6 +38,11 @@ export interface ProgramJudgement {
   detail: string
   /** The expected output against the actual, when the last step failed. */
   diff: TraceLine[] | null
+  /**
+   * Steps the Verifier skipped because an earlier one plainly failed (#178),
+   * in order. Absent on reports made before it.
+   */
+  notRun?: VerifyStep[]
 }
 
 export interface ProgramReport extends ProgramJudgement {
@@ -72,8 +77,29 @@ function runProblem(r: VerifierRun): string | null {
   return null
 }
 
+const NOT_RUN_MESSAGE = "Verifier ไม่ได้รันขั้นนี้"
+
+/**
+ * The steps after the two plain runs, as keys of `VerifierReply.runs`. The
+ * service skips them after a plain failure (`verifier/server.py#plainly_failed`
+ * — keep the two in step; a skipped step this judge reaches fails, #178).
+ */
+const RUN_STEPS = ["o2", "sanitize", "valgrind"] as const
+
+/** Steps the Verifier skipped for a `stdout` check — none for a compile-only one. */
+function stepsNotRun(reply: VerifierReply, expectation: Expectation): VerifyStep[] {
+  if (expectation.check !== "stdout") return []
+  if (!reply.runs) return reply.compile.ok ? [] : ["run", ...RUN_STEPS]
+  const runs = reply.runs
+  return RUN_STEPS.filter((step) => runs[step] === null)
+}
+
 /** One program's steps against what the file claims. */
 export function judgeProgram(reply: VerifierReply, expectation: Expectation): ProgramJudgement {
+  return { ...judgeSteps(reply, expectation), notRun: stepsNotRun(reply, expectation) }
+}
+
+function judgeSteps(reply: VerifierReply, expectation: Expectation): ProgramJudgement {
   const warnings = reply.compile.warnings
   const compileErr = reply.compile.stderr
   if (expectation.check === "compile-error") {
@@ -91,6 +117,10 @@ export function judgeProgram(reply: VerifierReply, expectation: Expectation): Pr
   const runs = reply.runs
   if (!runs) return fail("run", "Verifier ไม่ได้รันโปรแกรม", warnings)
   const { run1, run2, o2, sanitize, valgrind } = runs
+  if (!run2) {
+    const problem = runProblem(run1)
+    return fail("run", problem ?? NOT_RUN_MESSAGE, warnings, problem ? run1.stderr : "")
+  }
   for (const r of [run1, run2]) {
     const problem = runProblem(r)
     if (problem) return fail("run", problem, warnings, r.stderr)
@@ -99,7 +129,8 @@ export function judgeProgram(reply: VerifierReply, expectation: Expectation): Pr
     return fail("run", "รัน 2 ครั้งได้ผลต่างกัน — ผลไม่คงที่", warnings, "", lineDiff(normalizeOutput(run1.stdout), normalizeOutput(run2.stdout)))
   }
   /** A rebuild must compile, run cleanly (no sanitizer report) and print what the plain build did. */
-  const rebuildFailure = (step: "o2" | "sanitize", label: string, r: VerifierRebuild) => {
+  const rebuildFailure = (step: "o2" | "sanitize", label: string, r: VerifierRebuild | null) => {
+    if (!r) return fail(step, NOT_RUN_MESSAGE, warnings)
     if (!r.compile.ok || !r.run) return fail(step, `compile ด้วย ${label} ไม่ผ่าน`, warnings, r.compile.stderr)
     if (step === "sanitize" && SANITIZER_REPORT.test(r.run.stderr)) {
       return fail(step, `${label} รายงานปัญหา`, warnings, r.run.stderr)
@@ -114,6 +145,7 @@ export function judgeProgram(reply: VerifierReply, expectation: Expectation): Pr
   }
   const rebuilt = rebuildFailure("o2", "-O2", o2) ?? rebuildFailure("sanitize", "ASan/UBSan", sanitize)
   if (rebuilt) return rebuilt
+  if (!valgrind) return fail("valgrind", NOT_RUN_MESSAGE, warnings)
   if (valgrind.timedOut || valgrind.exitCode !== 0) {
     return fail("valgrind", valgrind.timedOut ? "Valgrind รันเกินเวลา" : "Valgrind พบ error", warnings, valgrind.stderr)
   }

@@ -46,13 +46,17 @@ export interface VerifierToolchain {
 export interface VerifierReply {
   toolchain: VerifierToolchain
   compile: VerifierBuild & { warnings: string[] }
-  /** Only for `check: "stdout"` with a build that compiled. */
+  /**
+   * Only for `check: "stdout"` with a build that compiled. A step is null when
+   * the service skipped it: an earlier one plainly failed — exit ≠ 0, killed,
+   * a failed build (#178). run1 always runs.
+   */
   runs: {
     run1: VerifierRun
-    run2: VerifierRun
-    o2: VerifierRebuild
-    sanitize: VerifierRebuild
-    valgrind: VerifierRun
+    run2: VerifierRun | null
+    o2: VerifierRebuild | null
+    sanitize: VerifierRebuild | null
+    valgrind: VerifierRun | null
   } | null
 }
 

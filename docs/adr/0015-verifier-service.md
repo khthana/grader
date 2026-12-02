@@ -67,3 +67,27 @@ Only **C++** is supported for now. In other Courses, Trace Questions and multipl
 
 - Amended by ADR 0016: the Verifier also runs Student code for Labs through a second
   endpoint, `/run`. `/verify` is unchanged.
+
+## Notes (2026-12-02) — fail-fast and a changed toolchain
+
+From `requirement/CHANGE_Quiz_Verifier_Runner.md` v2.1 (which drops its v1 premise that
+the Verifier ran on Piston).
+
+- **Fail-fast in the Verifier, judging in the app** (#178). `/verify` stops a program at the
+  first signal that needs no reading — a failed compile, exit ≠ 0, a kill (time, memory,
+  output) — and reports the rest as skipped. Output that differs from the first run and
+  sanitizer reports still run to the end: the rule for those stays in one place
+  (`judgeProgram`), not copied into Python. A skipped step judges as failed, so the two
+  sides drifting apart can only fail a program, never pass one. `/verify` takes no slot
+  cap: after fail-fast a program ends in seconds, so a Lab job waits for one program,
+  not a whole quiz.
+- **A changed toolchain blocks opening, not taking** (decided here; built by #179–#181). A Version verified on another
+  compiler or Valgrind can't open a new Sitting (409) until a manager verifies it again;
+  a different image digest alone only warns, since every rebuild changes it and a deploy
+  before class must not stop an exam. A Sitting already scheduled still opens, and a
+  Student can still start — the first start on such a Version is logged and staff see a
+  warning — because blocking starts would let a deploy during class stop the room.
+- **The Verifier being down never stops an exam** (built by #179). Taking and grading a quiz need no
+  Verifier, so opening a Sitting reads `/health` with a 2 s timeout and, when it can't,
+  compares with the last identity seen (stored with its time): known different → 409,
+  same or never seen → open with a warning.

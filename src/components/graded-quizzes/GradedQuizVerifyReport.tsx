@@ -93,6 +93,12 @@ function ProgramRow({ program: p }: { program: ProgramReport }) {
         )}
         <span className={p.ok ? "text-slate-500" : "text-red-700"}>{p.message}</span>
       </p>
+      {/* Steps the Verifier skipped after a plain failure (#178); old reports have none. */}
+      {p.failedStep && p.notRun && p.notRun.length > 0 && (
+        <p className="text-xs text-slate-400">
+          ไม่ได้รัน ({STEP_LABELS[p.failedStep]} ไม่ผ่าน): {p.notRun.map((s) => STEP_LABELS[s]).join(", ")}
+        </p>
+      )}
       {p.warnings.length > 0 && (
         <pre className="overflow-x-auto rounded-lg bg-yellow-50 p-2 font-mono text-xs text-yellow-800">
           {p.warnings.join("\n")}

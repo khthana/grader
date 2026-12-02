@@ -7,6 +7,10 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { SANDBOX_CAPS, SANDBOX_FLAGS, SANDBOX_TMPFS } from "./sandbox-flags"
+import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
+import { judgeProgram, verifyContent } from "@/lib/graded-quizzes/verify"
+import type { QuizVerifier, VerifierReply, VerifierRequest } from "@/lib/graded-quizzes/verifier"
+import w03 from "@/lib/graded-quizzes/fixtures/w03-quiz.json"
 
 const IMAGE = process.env.VERIFIER_IMAGE ?? "grader-verifier"
 const TOKEN = "test-runner-token"
@@ -422,6 +426,130 @@ describe("Runner — one line shared with /verify (spec 3.5)", () => {
     expect(Date.now() - started).toBeGreaterThanOrEqual(2000)
     await Promise.all(busy)
   })
+})
+
+// Here, not in verifier.test.ts: these time /verify on a running server (a fresh
+// --cli container's start-up would swamp "timeout + 2 s") and test 6 is about the
+// slots /verify shares with /run.
+describe("/verify fail-fast (#178, change doc tests 4 and 6)", () => {
+  const FLAGS = "-std=c++17 -Wall -Wextra -Wpedantic -g"
+  const httpVerify = async (request: VerifierRequest): Promise<VerifierReply> => {
+    const res = await fetch(`${base}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify(request),
+    })
+    expect(res.status, await res.clone().text()).toBe(200)
+    return (await res.json()) as VerifierReply
+  }
+  const verifyStdout = (source: string) => httpVerify({ source, flags: FLAGS, stdin: "", check: "stdout" })
+  const FOREVER = "int main() { for (;;) {} }\n"
+  const skippedAfterRun1 = { run2: null, o2: null, sanitize: null, valgrind: null }
+
+  it("test 4: a program that never ends fails at the run step within timeout + 2 s, -O2 / ASan / Valgrind not run", async () => {
+    const started = Date.now()
+    const reply = await verifyStdout(FOREVER)
+    expect(Date.now() - started).toBeLessThanOrEqual(7000)
+    expect(reply.runs).toMatchObject({ run1: { timedOut: true }, ...skippedAfterRun1 })
+    expect(judgeProgram(reply, { check: "stdout", expected: "" })).toMatchObject({
+      ok: false,
+      failedStep: "run",
+      message: "รันเกินเวลา 5 วินาที",
+      notRun: ["o2", "sanitize", "valgrind"],
+    })
+  })
+
+  it.each([
+    ["exits non-zero", "int main() { return 3; }\n", { exitCode: 3 }],
+    ["prints past 64 KB", '#include <cstdio>\nint main() { for (;;) std::puts("0123456789"); }\n', { truncated: true }],
+  ])("stops after run 1 when it %s", async (_, source, run1) => {
+    const reply = await verifyStdout(source)
+    expect(reply.runs).toMatchObject({ run1, ...skippedAfterRun1 })
+    expect(reply.runs!.run1.exitCode).not.toBe(0)
+  })
+
+  it("stops after run 1 when it runs out of memory — ended by a signal, not a clean exit", async () => {
+    const reply = await verifyStdout("#include <vector>\nint main() { std::vector<std::vector<char>> v; for (;;) v.emplace_back(64 << 20, 'x'); }\n")
+    expect(reply.runs).toMatchObject(skippedAfterRun1)
+    expect(reply.runs!.run1.exitCode).toBeLessThan(0)
+  })
+
+  it("a stdout program that doesn't compile runs nothing", async () => {
+    const reply = await verifyStdout("int main() { int x = ; }\n")
+    expect(reply.runs).toBeNull()
+    expect(judgeProgram(reply, { check: "stdout", expected: "" })).toMatchObject({
+      failedStep: "compile",
+      notRun: ["run", "o2", "sanitize", "valgrind"],
+    })
+  })
+
+  it("a -O2 build that fails leaves ASan/UBSan and Valgrind not run", async () => {
+    // Exits 4 only when optimised: the plain runs pass, -O2 plainly fails.
+    const source = '#include <cstdio>\nint main() {\n#ifdef __OPTIMIZE__\n  return 4;\n#endif\n  std::puts("ok");\n}\n'
+    const reply = await verifyStdout(source)
+    expect(reply.runs).toMatchObject({
+      run1: { exitCode: 0 },
+      run2: { exitCode: 0 },
+      o2: { run: { exitCode: 4 } },
+      sanitize: null,
+      valgrind: null,
+    })
+  })
+
+  it("output that differs between runs still runs every step — the app judges it; a UBSan report ends with exit ≠ 0 and stops there", async () => {
+    const differs = await verifyStdout(
+      '#include <chrono>\n#include <cstdio>\nint main() { std::printf("%lld\\n", (long long)std::chrono::steady_clock::now().time_since_epoch().count()); }\n'
+    )
+    expect(Object.values(differs.runs!).every((r) => r !== null)).toBe(true)
+    expect(judgeProgram(differs, { check: "stdout", expected: "" })).toMatchObject({ failedStep: "run", notRun: [] })
+
+    const ub = await verifyStdout(
+      '#include <climits>\n#include <cstdio>\nint main(int argc, char**) { volatile int x = INT_MAX; x = x + argc; std::printf("%d\\n", x > 0); }\n'
+    )
+    // -fno-sanitize-recover=all: the report ends the program non-zero, so Valgrind is skipped.
+    expect(ub.runs!.sanitize!.run!.stderr).toContain("runtime error:")
+    expect(ub.runs!.valgrind).toBeNull()
+    expect(judgeProgram(ub, { check: "stdout", expected: "0" })).toMatchObject({ failedStep: "sanitize", notRun: ["valgrind"] })
+  })
+
+  it("a compile-error check isn't cut short by its expected compile failure", async () => {
+    const reply = await httpVerify({ source: "int main() { int x = ; }\n", flags: FLAGS, stdin: "", check: "compile-error" })
+    expect(reply.compile.ok).toBe(false)
+    expect(judgeProgram(reply, { check: "compile-error", errorContains: "expected" })).toMatchObject({ ok: true, notRun: [] })
+  })
+
+  it("test 6: three never-ending + three normal Variants verify in ~20 s, all three reported, and a /run job gets a slot meanwhile", async () => {
+    const quiz = structuredClone(w03) as unknown as { sections: { questions: unknown[] }[] }
+    const a1 = quiz.sections[0].questions[0] as { variants: { id: string; code: string; expected: string }[] }
+    const normal = a1.variants[0]
+    a1.variants = [
+      ...[1, 2, 3].map((i) => ({ ...normal, id: `loop${i}`, code: `int main() { for (int i${i} = 0;;) {} }\n` })),
+      ...[1, 2, 3].map((i) => ({ ...normal, id: `ok${i}` })),
+    ]
+    quiz.sections = [{ ...quiz.sections[0], questions: [quiz.sections[0].questions[0]] }]
+    const parsed = parseGradedQuizImport(quiz, { language: "cpp" })
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors))
+    const verifier: QuizVerifier = { verify: httpVerify }
+
+    const started = Date.now()
+    let verifyDone = 0
+    const verifying = verifyContent(parsed.quiz, verifier).then((r) => ((verifyDone = Date.now()), r))
+    await new Promise((r) => setTimeout(r, 1000))
+    const labSent = Date.now()
+    const lab = await run({}, [{ id: "echo", argv: ["echo", "lab"], timeout_s: 5 }], { priority: "lab" })
+    const labDone = Date.now()
+    const report = await verifying
+
+    expect(lab.steps[0].stdout).toBe("lab\n")
+    expect(labDone - labSent).toBeLessThanOrEqual(7500)
+    expect(labDone).toBeLessThan(verifyDone)
+    expect(verifyDone - started).toBeLessThanOrEqual(22_000)
+    expect(report.status).toBe("failed")
+    const failed = report.programs.filter((p) => !p.ok)
+    expect(failed.map((p) => p.variantId)).toEqual(["loop1", "loop2", "loop3"])
+    expect(failed.every((p) => p.failedStep === "run" && p.notRun!.join() === "o2,sanitize,valgrind")).toBe(true)
+    expect(report.programs.filter((p) => p.ok).map((p) => p.variantId)).toEqual(["ok1", "ok2", "ok3"])
+  }, 40_000)
 })
 
 describe("Runner /run — the course's sanitizers and Valgrind", () => {

@@ -141,6 +141,57 @@ describe("verifyContent — every program of a Version, judged per question and 
     expect(report.programs[1].ok).toBe(true)
   })
 
+  describe("steps the Verifier skipped after a plain failure (#178)", () => {
+    const skipAfterRun1 = (r: VerifierReply): VerifierReply => ({
+      ...r,
+      runs: { run1: ran("", { timedOut: true, exitCode: -9 }), run2: null, o2: null, sanitize: null, valgrind: null },
+    })
+
+    it("a run that timed out fails at the run step; -O2, ASan/UBSan and Valgrind were not run", async () => {
+      const report = await verifyContent(content, traceOnly(skipAfterRun1).verifier, NOW)
+      expect(report.programs[0]).toMatchObject({
+        ok: false,
+        failedStep: "run",
+        message: "รันเกินเวลา 5 วินาที",
+        notRun: ["o2", "sanitize", "valgrind"],
+      })
+      // The other Variant and questions still verified.
+      expect(report.programs.slice(1).every((p) => p.ok)).toBe(true)
+    })
+
+    it("a -O2 build that failed leaves ASan/UBSan and Valgrind not run", async () => {
+      const { verifier } = traceOnly((r) => ({
+        ...r,
+        runs: {
+          ...r.runs!,
+          o2: { compile: { ok: true, stderr: "" }, run: ran("", { exitCode: -11 }) },
+          sanitize: null,
+          valgrind: null,
+        },
+      }))
+      const first = (await verifyContent(content, verifier, NOW)).programs[0]
+      expect(first).toMatchObject({ failedStep: "o2", notRun: ["sanitize", "valgrind"] })
+    })
+
+    it("a stdout program that doesn't compile ran nothing after it", async () => {
+      const { verifier } = traceOnly((r) => ({ ...r, compile: { ok: false, stderr: "error: boom", warnings: [] }, runs: null }))
+      const first = (await verifyContent(content, verifier, NOW)).programs[0]
+      expect(first).toMatchObject({ failedStep: "compile", notRun: ["run", "o2", "sanitize", "valgrind"] })
+    })
+
+    it("a program that passes has nothing not run", async () => {
+      const report = await verifyContent(content, fakeVerifier().verifier, NOW)
+      expect(report.programs.every((p) => p.notRun!.length === 0)).toBe(true)
+    })
+
+    it("fails closed: a skipped step the judge reaches fails there", async () => {
+      // The service skipped Valgrind though nothing before it plainly failed.
+      const { verifier } = traceOnly((r) => ({ ...r, runs: { ...r.runs!, valgrind: null } }))
+      const first = (await verifyContent(content, verifier, NOW)).programs[0]
+      expect(first).toMatchObject({ ok: false, failedStep: "valgrind", message: "Verifier ไม่ได้รันขั้นนี้" })
+    })
+  })
+
   it("keeps the line diff against the expected output, normalized as grading is", async () => {
     const { verifier } = traceOnly((r) => {
       const out = `  ${expectedOf("v1").replace(/\n/g, "\r\n")}\r\n\r\nextra\n`
