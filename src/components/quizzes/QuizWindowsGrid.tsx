@@ -5,21 +5,12 @@ import { useToast } from "@/components/shell/ToastProvider"
 import { QUIZ_ROUNDS, QUIZ_ROUND_LABEL, type QuizRound } from "@/lib/quizzes/round-window"
 import { RoundStateBadge } from "./RoundStateBadge"
 import type { WindowGridRow, WindowSlot } from "@/lib/quizzes/windows"
+import { fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
 
 const ROUNDS = QUIZ_ROUNDS.map((round) => ({ round, label: QUIZ_ROUND_LABEL[round] }))
 
 type Draft = { opensAt: string; closesAt: string }
 type WindowChange = { round: QuizRound; groupKey: string; opensAt?: string | null; closesAt?: string | null }
-
-/** ISO instant → the browser-local value a datetime-local input shows. */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return ""
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-const fromLocalInput = (local: string): string | null => (local ? new Date(local).toISOString() : null)
 
 const draftKey = (round: QuizRound, groupKey: string) => `${round}:${groupKey}`
 

@@ -17,6 +17,7 @@ import { useToast } from "@/components/shell/ToastProvider"
 import { MarkdownField } from "@/components/ui/MarkdownField"
 import { SolutionEditor } from "@/components/editor/SolutionEditor"
 import { commentLine, getLanguageConfig } from "@/lib/languages"
+import { fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
 import {
   canGenerateTests,
   isProblemTypeAllowed,
@@ -92,8 +93,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
   const [outputSpec, setOutputSpec] = useState(problem?.outputSpec ?? "")
   const [weekId] = useState(defaultWeekId)
   const [score, setScore] = useState(problem?.score ?? 10)
-  const [dueAt, setDueAt] = useState(problem?.dueAt ? toDatetimeLocal(problem.dueAt) : "")
-  const [closeAt, setCloseAt] = useState(problem?.closeAt ? toDatetimeLocal(problem.closeAt) : "")
+  const [dueAt, setDueAt] = useState(toLocalInput(problem?.dueAt))
+  const [closeAt, setCloseAt] = useState(toLocalInput(problem?.closeAt))
   const [cases, setCases] = useState<TestCaseForm[]>(
     problem?.testCases.length
       ? problem.testCases.map((tc) => ({ ...tc, score: testCaseScore(tc.score) }))
@@ -246,8 +247,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
       description: description.trim(),
       inputSpec: inputSpec.trim(),
       outputSpec: outputSpec.trim(),
-      dueAt: dueAt ? toISO(dueAt) : null,
-      closeAt: closeAt ? toISO(closeAt) : null,
+      dueAt: fromLocalInput(dueAt),
+      closeAt: fromLocalInput(closeAt),
       language,
       referenceSolution: refSolution,
       problemType,
@@ -850,10 +851,3 @@ function withDraftTag(tags: string[], draft: string): string[] {
   return added.length ? [...tags, ...new Set(added)] : tags
 }
 
-function toDatetimeLocal(iso: string): string {
-  return iso.slice(0, 16)
-}
-
-function toISO(local: string): string {
-  return new Date(local).toISOString()
-}
