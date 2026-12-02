@@ -2,7 +2,7 @@
 // Sitting Windows and Make-ups, and the Last Seen Runner Identity. Never the Verifier.
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
-import { getSeenIdentity } from "@/lib/runner-identity/seen"
+import { getSeenToolchain } from "@/lib/runner-identity/seen"
 import { listGradedQuizzes } from "./repository"
 import { reverifyBanner, scheduleOf, type ReverifyBanner, type SittingOpening } from "./reverify"
 
@@ -43,6 +43,6 @@ export async function loadReverifyBanner(db: Queryable, course: CourseKey, now: 
       toolchain: q.toolchain,
       ...scheduleOf(openings.get(q.id) ?? [], now),
     })),
-    (await getSeenIdentity(db))?.identity ?? null
+    await getSeenToolchain(db)
   )
 }

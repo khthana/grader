@@ -11,6 +11,10 @@ import { settleQuiz } from "@/lib/graded-quizzes/grading-repository"
 import { setTimeLimitOverride, timePerPerson } from "@/lib/graded-quizzes/repository"
 import { findGradedQuizForCourse, gradedQuizNotFound, toolchainChanged } from "@/lib/graded-quizzes/route-helpers"
 import { checkToolchainForOpening } from "@/lib/graded-quizzes/toolchain-check"
+import { listMakeups } from "@/lib/graded-quizzes/makeup-repository"
+import { sittingState } from "@/lib/graded-quizzes/sitting"
+import { OPEN_ON_CHANGED_WARNING, toolchainState } from "@/lib/graded-quizzes/toolchain"
+import { getSeenToolchain } from "@/lib/runner-identity/seen"
 import {
   listSittingWindows,
   mergeSittingWindowChanges,
@@ -27,15 +31,23 @@ const MAX_TIME_LIMIT_MIN = 600
 
 /**
  * The grid (state judged at the request's one `now`, Access Codes included) and
- * the time per person; `warning` = opening went ahead on a toolchain worth a word (#179).
+ * the time per person; `warning` = opening went ahead on a toolchain worth a word (#179);
+ * `toolchainWarning` = a Sitting (Group window or Make-up) is open on a Version verified
+ * with another compiler / Valgrind than the last seen one (#181, computed on read — no Verifier call).
  */
 async function windowsResponse(db: Queryable, course: CourseKey, gid: string, now: Date, warning: string | null = null) {
   const quiz = await findGradedQuizForCourse(db, course, gid)
   if (!quiz) return gradedQuizNotFound()
   const stored = await listSittingWindows(db, quiz.id)
   const groups = await quizGroups(db, course, stored)
+  const grid = sittingWindowGrid(groups, stored, now)
+  const changed = toolchainState(quiz.verifyStatus, quiz.toolchain, await getSeenToolchain(db)) === "changed"
+  const openOnChanged =
+    changed &&
+    (grid.some((g) => g.state === "open") || (await listMakeups(db, quiz.id)).some((m) => sittingState(m, now) === "open"))
   return NextResponse.json({
-    groups: sittingWindowGrid(groups, stored, now),
+    groups: grid,
+    toolchainWarning: openOnChanged ? OPEN_ON_CHANGED_WARNING : null,
     timeLimitMin: timePerPerson(quiz),
     fileTimeLimitMin: quiz.timeLimitMin,
     timeLimitOverrideMin: quiz.timeLimitOverrideMin,

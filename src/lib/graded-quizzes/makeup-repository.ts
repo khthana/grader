@@ -71,10 +71,25 @@ export async function saveMakeup(
   makeup: Makeup,
   grant: { by: number; at: Date }
 ): Promise<void> {
-  await db.query(`DELETE FROM graded_quiz_makeups WHERE graded_quiz_id = $1::int AND user_id = $2::int`, [gradedQuizId, userId])
+  // Keeps the opening a changed-toolchain start was logged for (#181) — see saveSittingWindows.
+  const { rows } = await db.query<{ toolchain_logged_for: Date | null }>(
+    `DELETE FROM graded_quiz_makeups WHERE graded_quiz_id = $1::int AND user_id = $2::int RETURNING toolchain_logged_for`,
+    [gradedQuizId, userId]
+  )
   await db.query(
-    `INSERT INTO graded_quiz_makeups (graded_quiz_id, user_id, opens_at, closes_at, access_code, reason, granted_by, granted_at)
-     VALUES ($1::int, $2::int, $3, $4, $5, $6, $7, $8)`,
-    [gradedQuizId, userId, makeup.opensAt, makeup.closesAt, makeup.accessCode, makeup.reason, grant.by, grant.at]
+    `INSERT INTO graded_quiz_makeups
+       (graded_quiz_id, user_id, opens_at, closes_at, access_code, reason, granted_by, granted_at, toolchain_logged_for)
+     VALUES ($1::int, $2::int, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      gradedQuizId,
+      userId,
+      makeup.opensAt,
+      makeup.closesAt,
+      makeup.accessCode,
+      makeup.reason,
+      grant.by,
+      grant.at,
+      rows[0]?.toolchain_logged_for ?? null,
+    ]
   )
 }

@@ -68,14 +68,16 @@ export async function listGroupSittingWindows(
 /** Replace the given windows (delete + insert — no upsert, for pg-mem). */
 export async function saveSittingWindows(db: Queryable, gradedQuizId: number, windows: SittingWindow[]) {
   for (const w of windows) {
-    await db.query(`DELETE FROM graded_quiz_windows WHERE graded_quiz_id = $1::int AND group_key = $2`, [
-      gradedQuizId,
-      w.groupKey,
-    ])
+    // The opening a changed-toolchain start was logged for (#181) stays: it names an
+    // `opens_at`, so a moved opening logs again and an unchanged one doesn't.
+    const { rows } = await db.query<{ toolchain_logged_for: Date | null }>(
+      `DELETE FROM graded_quiz_windows WHERE graded_quiz_id = $1::int AND group_key = $2 RETURNING toolchain_logged_for`,
+      [gradedQuizId, w.groupKey]
+    )
     await db.query(
-      `INSERT INTO graded_quiz_windows (graded_quiz_id, group_key, opens_at, closes_at, access_code)
-       VALUES ($1::int, $2, $3, $4, $5)`,
-      [gradedQuizId, w.groupKey, w.opensAt, w.closesAt, w.accessCode]
+      `INSERT INTO graded_quiz_windows (graded_quiz_id, group_key, opens_at, closes_at, access_code, toolchain_logged_for)
+       VALUES ($1::int, $2, $3, $4, $5, $6)`,
+      [gradedQuizId, w.groupKey, w.opensAt, w.closesAt, w.accessCode, rows[0]?.toolchain_logged_for ?? null]
     )
   }
 }

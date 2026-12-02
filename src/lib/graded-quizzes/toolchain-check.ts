@@ -2,7 +2,7 @@
 // `/health` (2 s) and falls back on the Last Seen Runner Identity; every reading
 // and every verify reply is remembered as seen. The rule itself is `toolchain.ts`.
 import type { Queryable } from "@/lib/db"
-import { getSeenIdentity, recordSeenIdentity } from "@/lib/runner-identity/seen"
+import { getSeenIdentity, getSeenToolchain, recordSeenIdentity } from "@/lib/runner-identity/seen"
 import type { GradedQuizRecord } from "./repository"
 import {
   NO_TOOLCHAIN_CHECK,
@@ -50,6 +50,6 @@ export async function withToolchainState<Q extends GradedQuizRecord>(
   db: Queryable,
   quizzes: Q[]
 ): Promise<(Q & { toolchainState: ToolchainState })[]> {
-  const seen = (await getSeenIdentity(db))?.identity ?? null
+  const seen = await getSeenToolchain(db)
   return quizzes.map((q) => ({ ...q, toolchainState: toolchainState(q.verifyStatus, q.toolchain, seen) }))
 }

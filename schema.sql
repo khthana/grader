@@ -426,6 +426,11 @@ CREATE TABLE IF NOT EXISTS graded_quiz_makeups (
   PRIMARY KEY (graded_quiz_id, user_id)
 );
 
+-- The opening a start on a changed toolchain was last logged for (#181): one
+-- graded-quiz.window log per opening, claimed with a conditional update.
+ALTER TABLE graded_quiz_windows ADD COLUMN IF NOT EXISTS toolchain_logged_for TIMESTAMPTZ;
+ALTER TABLE graded_quiz_makeups ADD COLUMN IF NOT EXISTS toolchain_logged_for TIMESTAMPTZ;
+
 -- Wrong Access Codes per (Graded Quiz × Student), counted against the code they
 -- were typed at — a window opening again draws a new code, so the count starts
 -- again (#137). Five lock the Student out; staff unlocking deletes the row.

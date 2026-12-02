@@ -73,3 +73,13 @@ export function toolchainState(
   const match = compareToolchain(version, seen)
   return match === "changed" || match === "digest-only" ? match : null
 }
+
+/** Staff's Sitting page while an open Sitting runs on such a Version (#181) — starting is never blocked. */
+export const OPEN_ON_CHANGED_WARNING =
+  "รอบสอบที่เปิดอยู่ใช้ข้อสอบที่ verify กับ compiler หรือ Valgrind รุ่นอื่น — นักศึกษายังเริ่มทำได้ ควร verify ใหม่"
+
+const describe = (t: VerifierToolchain) => `${t.compiler ?? "?"} · ${t.valgrind ?? "?"}`
+
+/** The two toolchains, for the log: what the Version was verified on, and what the Verifier runs. */
+export const toolchainChangeDetail = (version: VerifierToolchain, seen: VerifierToolchain) =>
+  `verify ด้วย ${describe(version)}; Verifier ล่าสุด ${describe(seen)}`

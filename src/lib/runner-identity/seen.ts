@@ -29,6 +29,11 @@ export async function getSeenIdentity(db: Queryable): Promise<SeenIdentity | nul
   }
 }
 
+/** Just the identity last seen (null = never), for comparing. */
+export async function getSeenToolchain(db: Queryable): Promise<VerifierToolchain | null> {
+  return (await getSeenIdentity(db))?.identity ?? null
+}
+
 const sameIdentity = (a: VerifierToolchain, b: VerifierToolchain) =>
   a.compiler === b.compiler && a.valgrind === b.valgrind && a.imageDigest === b.imageDigest
 

@@ -15,6 +15,8 @@ interface WindowsBody {
   timeLimitMin: number
   fileTimeLimitMin: number
   timeLimitOverrideMin: number | null
+  /** An open Sitting runs on a Version verified with another compiler / Valgrind (#181). */
+  toolchainWarning: string | null
 }
 
 const button =
@@ -83,6 +85,11 @@ export function GradedQuizWindows({
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5">
+      {data.toolchainWarning && (
+        <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {data.toolchainWarning}
+        </p>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium text-slate-600">หน้าต่างสอบ (แยกตามกลุ่ม)</h2>

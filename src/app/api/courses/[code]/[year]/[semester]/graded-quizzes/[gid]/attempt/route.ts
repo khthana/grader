@@ -10,6 +10,7 @@ import { timePerPerson } from "@/lib/graded-quizzes/repository"
 import { accessCodeMatches, deadlineFor } from "@/lib/graded-quizzes/sitting"
 import { drawAttempt, variantUse } from "@/lib/graded-quizzes/randomize"
 import { canOpenSitting } from "@/lib/graded-quizzes/verify-status"
+import { logStartOnChangedToolchain } from "@/lib/graded-quizzes/toolchain-audit"
 
 type Params = { code: string; year: string; semester: string; gid: string }
 
@@ -38,6 +39,8 @@ export const GET = courseRoute<Params>({ feature: "graded-quiz" }, async (_req, 
  * whose verify has since failed or gone pending can't be started (#141).
  * Their window is their Make-up Sitting while they have one (#143) — its own
  * code, and each trace gets the Variant fewest counted attempts were given.
+ * A start on a Version verified with another compiler / Valgrind still goes
+ * ahead; the opening's first such start is logged (#181).
  */
 export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, auth, { gid }) => {
   const db = getDb()
@@ -82,5 +85,6 @@ export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, 
     draw: drawAttempt(quiz.content, Math.random, { variantUse: use }),
     source: sitting.source,
   })
+  if (started) await logStartOnChangedToolchain(db, sitting, auth.user)
   return sittingResponse(db, { ...sitting, attempt }, now, started ? 201 : 200)
 })
