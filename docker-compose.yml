@@ -87,6 +87,15 @@ services:
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL]
     security_opt: ["no-new-privileges:true"]
+    # Every folder a program or build can write is a sized tmpfs, never the VPS
+    # disk (with RLIMIT_FSIZE per file — ADR 0016). It counts toward mem_limit.
+    # Keep in step with verifier/sandbox-flags.ts (the docker tests).
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=256m,mode=1777
+      - /var/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+      - /run/lock:rw,noexec,nosuid,nodev,size=1m,mode=1777
+      - /var/runner/jobs:rw,exec,nosuid,nodev,size=512m,mode=0711
+    shm_size: 64m
     environment:
       RUNNER_TOKEN:       ${RUNNER_TOKEN:?RUNNER_TOKEN is required — set it in .env}
       RUNNER_CONCURRENCY: ${RUNNER_CONCURRENCY:-2}

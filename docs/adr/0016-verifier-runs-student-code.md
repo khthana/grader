@@ -114,3 +114,42 @@ the fourth stays rejected for the reason above.
 - **The Docker socket stays unmounted.** Mounting `/var/run/docker.sock` would let
   any bug in the Runner become root on the VPS. The in-container sandbox above
   passes R1–R10 without it.
+
+### Hardening added with the amendment
+
+- **The OOM killer takes a step, never the server.** Before exec, every process the
+  server starts (each `/run` step and each `/verify` compile and run) sets its
+  `oom_score_adj` to 1000. Raising it needs no capability. If the container runs out
+  of memory, the kernel kills a Student's program first.
+- **The disk can't fill.** Each step has `RLIMIT_FSIZE`: 16 MB for a program step,
+  64 MB for a write (build) step. `/verify` already had 64 KB for a run and 64 MB for a
+  compile. Every folder a step can write is a sized tmpfs in Compose:
+  - `/tmp` (256 MB, exec, because `/verify` builds and runs there);
+  - `/var/tmp` (64 MB);
+  - `/run/lock` (1 MB);
+  - `/var/runner/jobs` (512 MB, exec);
+  - `/dev/shm` (`shm_size` 64 MB).
+
+  tmpfs counts toward `mem_limit`. `verifier/sandbox-flags.ts` holds the same options
+  for the Docker tests, and a test checks the two against each other.
+- **A fresh environment.** Every process the server starts gets only `PATH`,
+  `HOME=/tmp` and `LANG=C.UTF-8`. The server's own environment, `RUNNER_TOKEN`
+  included, never reaches a child.
+- **tini is PID 1.** A killed step's orphans (a fork bomb's children) are re-parented
+  to PID 1. While nothing reaps them, the zombies count against their uid's
+  `RLIMIT_NPROC`, so the next job in that slot can't fork. LeakSanitizer then fails,
+  because it can't start its tracer thread. The server can't reap them itself:
+  `waitpid(-1)` would also take the exit status of a step running in another slot.
+- **More acceptance tests:**
+  - a leak gives `ERROR: LeakSanitizer` (it works: the run uid can read the binary,
+    so the process stays traceable by its own thread);
+  - an uninitialised read makes Valgrind exit 99;
+  - R5 covers TCP, UDP and IPv6, plus a connection from a program (and from bash and
+    Python) to another service on the Runner's network that the container itself can
+    reach.
+- **Same toolchain as the Students.** `/health` reports g++ 13.3.0
+  (`13.3.0-6ubuntu2~24.04.1`) and Valgrind 3.22.0 (`1:3.22.0-0ubuntu3`). These match
+  the course Dev Container (`oop-cpp-examples/.devcontainer`: `ubuntu:24.04` + `g++`
+  `valgrind`), checked on 2026-12-02, and libasan8 / libubsan1 match too. The Dev
+  Container's base isn't pinned by digest, so a later Ubuntu point release can drift.
+  The docker test pins the g++ package version and fails if it changes.

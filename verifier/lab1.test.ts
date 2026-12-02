@@ -12,6 +12,7 @@ import { zipSync } from "fflate"
 import { parseLabPack } from "@/lib/labs/pack"
 import { checkFixtures } from "@/lib/labs/fixtures"
 import { createHttpLabRunner } from "@/lib/labs/runner"
+import { SANDBOX_FLAGS } from "./sandbox-flags"
 
 const IMAGE = process.env.VERIFIER_IMAGE ?? "grader-verifier"
 const TOKEN = "test-runner-token"
@@ -27,10 +28,7 @@ describe.skipIf(!HAVE_PACK)("Lab 1 fixtures through the Runner", () => {
     container = docker(
       "run", "-d", "--rm",
       "-p", "127.0.0.1::8080",
-      "--memory", "1536m", "--pids-limit", "256",
-      "--cap-drop", "ALL",
-      ...["SETUID", "SETGID", "CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL"].flatMap((c) => ["--cap-add", c]),
-      "--security-opt", "no-new-privileges:true",
+      ...SANDBOX_FLAGS,
       "-e", `RUNNER_TOKEN=${TOKEN}`,
       IMAGE,
     )

@@ -10,7 +10,7 @@ ARG BASE=ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d7
 FROM ${BASE}
 ARG BASE
 RUN apt-get update \
- && apt-get install -y --no-install-recommends g++ valgrind python3 \
+ && apt-get install -y --no-install-recommends g++ valgrind python3 tini\
  && rm -rf /var/lib/apt/lists/* \
  && useradd --create-home --uid 10001 verifier \
  && echo "${BASE} $(dpkg-query -W -f='${Package}=${Version} ' g++-13 valgrind libasan8 libubsan1)" > /srv/image-id
@@ -25,4 +25,9 @@ WORKDIR /srv
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
   CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=4)"
+# tini is PID 1 and reaps every orphan: a killed step's children (a fork bomb's)
+# are re-parented to PID 1, and as zombies they would still count against their
+# uid's process limit — the next job in that slot couldn't fork. The server
+# itself must not reap them: waitpid(-1) would take another slot's exit status.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["python3", "/srv/server.py"]

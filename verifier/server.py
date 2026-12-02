@@ -86,6 +86,8 @@ FLAG = re.compile(
 
 # /verify's processes run as this user (Dockerfile); the server itself is root.
 VERIFY_UID = 10001
+# Every process the server starts gets this environment and nothing of its own.
+STEP_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/tmp", "LANG": "C.UTF-8"}
 
 
 def first_line(cmd):
@@ -178,6 +180,13 @@ def read_capped(f):
     return data[:OUTPUT_LIMIT].decode("utf-8", "replace"), len(data) > OUTPUT_LIMIT
 
 
+def first_to_die():
+    """In a child before exec: be the one the kernel's OOM killer picks, never the
+    server (raising one's own oom_score_adj needs no capability)."""
+    with open("/proc/self/oom_score_adj", "w") as f:
+        f.write("1000")
+
+
 def become(uid, gid, umask):
     """In a child before exec: drop root for this uid (no-op when the server isn't root)."""
     if os.geteuid() == 0:
@@ -189,6 +198,7 @@ def become(uid, gid, umask):
 
 def limits(cpu_s, file_size, memory):
     def apply():
+        first_to_die()
         become(VERIFY_UID, VERIFY_UID, 0o022)
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
         # Output goes to files: a process that writes past the limit is stopped (SIGXFSZ).
@@ -217,7 +227,8 @@ def spawn(cmd, workdir, stdin, timeout_s, file_size, memory, env=None):
             stderr=err,
             preexec_fn=limits(timeout_s + 1, file_size, memory),
             start_new_session=True,
-            env={"PATH": PATH, **(env or {})},
+            # A fresh environment — never the server's (RUNNER_TOKEN).
+            env={**STEP_ENV, **(env or {})},
         )
         timed_out = False
         try:
@@ -328,7 +339,10 @@ MAX_STEPS = 64
 STEP_TIMEOUT_MAX_S = 600
 STDIN_LIMIT = 1024 * 1024
 OUTPUT_MAX_KB = 1024
-STEP_FILE_LIMIT = 128 * 1024 * 1024  # largest file one step may write
+# Largest file one step may write (RLIMIT_FSIZE; past it SIGXFSZ): a build's
+# binaries, or a program's own files. The folders it can write are tmpfs too.
+WRITE_FILE_LIMIT = 64 * 1024 * 1024
+PROGRAM_FILE_LIMIT = 16 * 1024 * 1024
 STEP_NPROC = 64  # per uid — a fork bomb stops here; the step's timeout ends it
 MEMORY_DEFAULT_MB = 512  # resident memory of a step's processes (all of its uid)
 BUILD_MEMORY_DEFAULT_MB = 1024  # = MEMORY_MAX_MB
@@ -336,7 +350,6 @@ BUILD_MEMORY_DEFAULT_MB = 1024  # = MEMORY_MAX_MB
 # killer, which may pick another job's process — is what stops a step.
 MEMORY_MIN_MB, MEMORY_MAX_MB = 16, 1024
 POLL_S = 0.02
-PATH = "/usr/bin:/bin"
 # World-writable places a program could leave something in; cleaned per job.
 SHARED_TMP = ("/tmp", "/var/tmp", "/dev/shm", "/dev/mqueue", "/run/lock")
 
@@ -518,11 +531,12 @@ def kill_uid(uid, gid):
         time.sleep(0.01)
 
 
-def step_limits(uid, gid, umask, cpu_s):
+def step_limits(uid, gid, umask, cpu_s, file_size):
     def apply():
+        first_to_die()
         become(uid, gid, umask)
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (STEP_FILE_LIMIT, STEP_FILE_LIMIT))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (file_size, file_size))
         resource.setrlimit(resource.RLIMIT_NPROC, (STEP_NPROC, STEP_NPROC))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         no_inet()
@@ -543,9 +557,16 @@ def run_step(step, jobdir, ids, output_max):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             # A build's files are readable by the slot's run uid; a program's /tmp files by no one else.
-            preexec_fn=step_limits(uid, gid, 0o027 if step["write"] else 0o077, int(step["timeout_s"]) + 1),
+            preexec_fn=step_limits(
+                uid,
+                gid,
+                0o027 if step["write"] else 0o077,
+                int(step["timeout_s"]) + 1,
+                WRITE_FILE_LIMIT if step["write"] else PROGRAM_FILE_LIMIT,
+            ),
             start_new_session=True,
-            env={"PATH": PATH, "HOME": "/tmp", "LANG": "C.UTF-8"},
+            # A fresh environment — never the server's (RUNNER_TOKEN).
+            env=STEP_ENV,
         )
     except OSError as e:  # argv[0] not found / not executable
         return {"exit": 127, "stdout": "", "stderr": f"{step['argv'][0]}: {e.strerror}\n", "truncated": False,
@@ -628,7 +649,7 @@ def run_step(step, jobdir, ids, output_max):
 
 def remove_ipc(uid, gid):
     """SysV shared memory, semaphores and queues this uid made (only an owner may remove them)."""
-    subprocess.run(["ipcrm", "--all"], preexec_fn=lambda: become(uid, gid, 0o077),
+    subprocess.run(["ipcrm", "--all"], env=STEP_ENV, preexec_fn=lambda: become(uid, gid, 0o077),
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
 
 

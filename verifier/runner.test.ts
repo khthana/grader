@@ -5,6 +5,8 @@
 // acceptance tests of requirement/SPEC_Lab_Grader.md §10.1.
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
+import { SANDBOX_CAPS, SANDBOX_FLAGS, SANDBOX_TMPFS } from "./sandbox-flags"
 
 const IMAGE = process.env.VERIFIER_IMAGE ?? "grader-verifier"
 const TOKEN = "test-runner-token"
@@ -20,10 +22,7 @@ beforeAll(async () => {
   container = docker(
     "run", "-d", "--rm",
     "-p", "127.0.0.1::8080",
-    "--memory", "1536m", "--pids-limit", "256",
-    "--cap-drop", "ALL",
-    ...["SETUID", "SETGID", "CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL"].flatMap((c) => ["--cap-add", c]),
-    "--security-opt", "no-new-privileges:true",
+    ...SANDBOX_FLAGS,
     "-e", `RUNNER_TOKEN=${TOKEN}`,
     "-e", `RUNNER_CONCURRENCY=${CONCURRENCY}`,
     "-e", `RUNNER_QUEUE_MAX=${QUEUE_MAX}`,
@@ -152,7 +151,10 @@ int main() { std::string id, name; std::cout << "ID: "; std::getline(std::cin, i
 
   it("GET /health reports the Runner Identity and the jobs running and waiting", async () => {
     const health = await (await fetch(`${base}/health`)).json()
-    expect(health.toolchain.compiler).toContain("13.3")
+    // The same as the Students' Dev Container (oop-cpp-examples/.devcontainer: ubuntu:24.04 + g++ valgrind).
+    expect(health.toolchain.compiler).toContain("13.3.0")
+    expect(health.toolchain.valgrind).toContain("3.22.0")
+    expect(health.toolchain.imageDigest).toContain("g++-13=13.3.0-6ubuntu2~24.04.1")
     expect(health.runner).toMatchObject({ running: expect.any(Number), queued: expect.any(Number), concurrency: CONCURRENCY })
   })
 })
@@ -173,6 +175,13 @@ describe("Runner /run — acceptance R1–R10", () => {
     const bomb = await program("#include <unistd.h>\nint main() { for (;;) fork(); }\n", { timeout_s: 3 })
     expect(bomb.killed).toBe("timeout")
     expect(await program("int main() { return 0; }\n")).toMatchObject({ exit: 0, killed: null })
+    // Its orphans are reaped (tini is PID 1), so every slot can still fork its share.
+    for (let i = 0; i < CONCURRENCY * 2; i++) {
+      const forks = await run({}, [
+        { id: "forks", argv: ["bash", "-c", "for i in $(seq 40); do sleep 1 & done; wait; echo ok"], timeout_s: 10 },
+      ])
+      expect(forks.steps[0].stdout.trim()).toBe("ok")
+    }
   })
 
   it("R3: allocating without end is killed for memory", async () => {
@@ -192,12 +201,65 @@ int main() { for (;;) { char* p = static_cast<char*>(std::malloc(16 << 20)); if 
     expect(flood.stdout.length).toBeLessThanOrEqual(64 * 1024)
   })
 
-  it("R5: a program reaches no network", async () => {
-    const net = await program(`#include <sys/socket.h>
+  it("R5: no TCP, UDP or IPv6 — not even to another service on the Runner's network", async () => {
+    // Like verifier-net: another service the Runner container (as root) can reach.
+    const net = `runner-test-${Date.now()}`
+    docker("network", "create", "--internal", net)
+    const other = docker("run", "-d", "--rm", "--network", net, IMAGE, "python3", "-m", "http.server", "9000")
+    try {
+      docker("network", "connect", net, container)
+      const ip = docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", other)
+      const reach = `import urllib.request,time
+for _ in range(50):
+    try: print(urllib.request.urlopen("http://${ip}:9000/", timeout=2).status); break
+    except Exception: time.sleep(0.2)`
+      expect(docker("exec", container, "python3", "-c", reach)).toBe("200")
+
+      const reply = await run(
+        {
+          "main.cpp": `#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <cstdio>
-int main() { std::puts(socket(AF_INET, SOCK_STREAM, 0) < 0 && socket(AF_INET6, SOCK_DGRAM, 0) < 0 ? "blocked" : "open"); }
-`)
-    expect(net.stdout.trim()).toBe("blocked")
+static const char* tcp(int family) {
+  int s = socket(family, SOCK_STREAM, 0);
+  if (s < 0) return "blocked";
+  sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(9000); inet_pton(AF_INET, "${ip}", &a.sin_addr);
+  return connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a) == 0 ? "connected" : "failed";
+}
+static const char* udp(int family) {
+  int s = socket(family, SOCK_DGRAM, 0);
+  if (s < 0) return "blocked";
+  sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(9000); inet_pton(AF_INET, "${ip}", &a.sin_addr);
+  return sendto(s, "x", 1, 0, reinterpret_cast<sockaddr*>(&a), sizeof a) == 1 ? "sent" : "failed";
+}
+int main() {
+  std::puts(tcp(AF_INET)); std::puts(udp(AF_INET)); std::puts(tcp(AF_INET6)); std::puts(udp(AF_INET6));
+}
+`,
+        },
+        [
+          build(),
+          exec("net"),
+          // Not only a compiled program: a tool the image ships.
+          { id: "bash-tcp", argv: ["bash", "-c", `echo hi > /dev/tcp/${ip}/9000 && echo connected`], timeout_s: 5 },
+          { id: "python-tcp", argv: ["python3", "-c", `import urllib.request; urllib.request.urlopen("http://${ip}:9000/", timeout=2); print("connected")`], timeout_s: 5 },
+        ],
+      )
+      expect(reply.steps[1].stdout.split("\n").filter(Boolean)).toEqual(["blocked", "blocked", "blocked", "blocked"])
+      expect(reply.steps[2].stdout).not.toContain("connected")
+      expect(reply.steps[2].exit).not.toBe(0)
+      expect(reply.steps[3].stdout).not.toContain("connected")
+      expect(reply.steps[3].exit).not.toBe(0)
+    } finally {
+      try {
+        docker("network", "disconnect", net, container)
+      } catch {
+        // already gone
+      }
+      docker("rm", "-f", other)
+      docker("network", "rm", net)
+    }
   })
 
   it("R6: a program step can't overwrite the build or leave files; the next step gets the original", async () => {
@@ -375,5 +437,111 @@ int main(int argc, char**) { int a[2]; if (argc > 1) { int i = 2; a[i] = 1; retu
     ])
     expect(reply.steps[2].stderr).toMatch(/ERROR: AddressSanitizer|runtime error:/)
     expect(reply.steps[3].exit).toBe(99)
+  })
+
+  it("a leak is reported by LeakSanitizer", async () => {
+    const reply = await run({ "main.cpp": "#include <cstdlib>\nint main() { void* p = std::malloc(100); p = nullptr; return p != nullptr; }\n" }, [
+      { id: "build-san", argv: ["bash", "-c", "g++ -std=c++17 -g -fsanitize=address,undefined main.cpp -o .grader/san"], timeout_s: 60, write: true },
+      { id: "san", argv: [".grader/san"], timeout_s: 10 },
+    ])
+    expect(reply.steps[1].stderr).toContain("ERROR: LeakSanitizer")
+    expect(reply.steps[1].exit).not.toBe(0)
+  })
+
+  it("reading a value never initialised makes Valgrind exit 99", async () => {
+    const reply = await run(
+      { "main.cpp": "#include <cstdio>\nstruct P { int x, y; P() : x(3) {} };\nint main() { P p; if (p.y > 0) std::puts(\"+\"); else std::puts(\"-\"); }\n" },
+      [build("main.cpp", ".grader/prog", "-std=c++17 -g"), { id: "valgrind", argv: ["valgrind", "--error-exitcode=99", "-q", ".grader/prog"], timeout_s: 30 }],
+    )
+    expect(reply.steps[1].exit).toBe(99)
+    expect(reply.steps[1].stderr).toContain("uninitialised")
+  })
+})
+
+describe("Runner — what a step is given (ADR 0016 amendment)", () => {
+  it("a fresh environment: PATH, HOME=/tmp, LANG — never the server's or RUNNER_TOKEN", async () => {
+    const reply = await run({}, [
+      { id: "env", argv: ["env"], timeout_s: 5 },
+      { id: "server-env", argv: ["cat", "/proc/1/environ"], timeout_s: 5 },
+    ])
+    expect(reply.steps[0].stdout.split("\n").filter(Boolean).sort()).toEqual(["HOME=/tmp", "LANG=C.UTF-8", "PATH=/usr/bin:/bin"])
+    expect(reply.steps[1].exit).not.toBe(0)
+    expect(JSON.stringify(reply)).not.toContain(TOKEN)
+  })
+
+  it("/verify's programs get the same fresh environment", async () => {
+    const res = await fetch(`${base}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({
+        source: "#include <cstdio>\nextern char** environ;\nint main() { for (char** e = environ; *e; ++e) std::puts(*e); }\n",
+        flags: "-std=c++17",
+        check: "stdout",
+      }),
+    })
+    const reply = await res.json()
+    expect(reply.runs.run1.stdout.split("\n").filter(Boolean).sort()).toEqual(["HOME=/tmp", "LANG=C.UTF-8", "PATH=/usr/bin:/bin"])
+    expect(JSON.stringify(reply)).not.toContain(TOKEN)
+  })
+
+  /** Prints the server process's oom_score_adj (PID 1 is tini). */
+  const SERVER_OOM = [
+    "import os",
+    "for p in filter(str.isdigit, os.listdir('/proc')):",
+    "    try:",
+    "        if open(f'/proc/{p}/cmdline', 'rb').read() == b'python3\\x00/srv/server.py\\x00':",
+    "            print(open(f'/proc/{p}/oom_score_adj').read().strip())",
+    "    except OSError:",
+    "        pass",
+  ].join("\n")
+
+  it("every step is the OOM killer's first pick (oom_score_adj 1000), the server is not", async () => {
+    const reply = await run({}, [
+      { id: "mine", argv: ["cat", "/proc/self/oom_score_adj"], timeout_s: 5 },
+      { id: "build", argv: ["cat", "/proc/self/oom_score_adj"], timeout_s: 5, write: true },
+      { id: "server", argv: ["python3", "-c", SERVER_OOM], timeout_s: 5 },
+    ])
+    expect(reply.steps.map((s) => s.stdout.trim())).toEqual(["1000", "1000", "0"])
+  })
+
+  it("a program writes no file over 16 MB, a build none over 64 MB", async () => {
+    const write = (mb: number) => `head -c ${mb}M /dev/zero > /tmp/big-$$ && echo ok; rm -f /tmp/big-$$`
+    const reply = await run({}, [
+      { id: "program-15", argv: ["bash", "-c", write(15)], timeout_s: 10 },
+      { id: "program-17", argv: ["bash", "-c", write(17)], timeout_s: 10 },
+      { id: "build-60", argv: ["bash", "-c", write(60)], timeout_s: 10, write: true },
+      { id: "build-70", argv: ["bash", "-c", write(70)], timeout_s: 10, write: true },
+    ])
+    expect(reply.steps.map((s) => s.stdout.trim())).toEqual(["ok", "", "ok", ""])
+  })
+
+  it("every folder a step can write is a sized tmpfs, so the disk can't fill", async () => {
+    const reply = await run({}, [
+      { id: "df", argv: ["bash", "-c", "stat -f -c %T /tmp /var/tmp /run/lock /dev/shm . && df --output=size -k /tmp | tail -1"], timeout_s: 5 },
+      // 5 × 60 MB, each under the build's file limit, overflow the 256 MB /tmp.
+      {
+        id: "fill",
+        argv: ["bash", "-c", "for i in 1 2 3 4 5; do head -c 60M /dev/zero > /tmp/fill-$i || { echo full at $i; break; }; done; rm -f /tmp/fill-*"],
+        timeout_s: 30,
+        write: true,
+      },
+    ])
+    const [types, size] = [reply.steps[0].stdout.trim().split("\n").slice(0, 5), reply.steps[0].stdout.trim().split("\n")[5]]
+    expect(types).toEqual(["tmpfs", "tmpfs", "tmpfs", "tmpfs", "tmpfs"])
+    expect(Number(size)).toBe(256 * 1024)
+    expect(reply.steps[1].stdout).toContain("full at 5")
+  })
+
+  it("the docker tests run the image with docker-compose.yml's security options", () => {
+    const compose = readFileSync(new URL("../docker-compose.yml", import.meta.url), "utf-8")
+    const service = compose.slice(compose.indexOf("\n  verifier:"), compose.indexOf("\n  lab-worker:"))
+    for (const t of SANDBOX_TMPFS) expect(service).toContain(`- ${t}`)
+    expect(service).toContain(`cap_add: [${SANDBOX_CAPS.join(", ")}]`)
+    expect(service).toContain("cap_drop: [ALL]")
+    expect(service).toContain("mem_limit: 1536m")
+    expect(service).toContain("pids_limit: 256")
+    expect(service).toContain("shm_size: 64m")
+    expect(service).toContain('security_opt: ["no-new-privileges:true"]')
+    expect(service.match(/^\s+- \/[^\n]*:rw,/gm)).toHaveLength(SANDBOX_TMPFS.length)
   })
 })
