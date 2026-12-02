@@ -168,7 +168,12 @@ export function AiKeyForm({ initial, locked }: { initial: AiKeyStatus; locked: b
             </label>
             <input
               type="password"
-              autoComplete="off"
+              // Not a sign-in field: "off" is ignored for passwords, and a
+              // browser would fill a saved login here (its email into the
+              // nickname above). "new-password" stops that.
+              autoComplete="new-password"
+              data-1p-ignore
+              data-lpignore="true"
               value={apiKey}
               onChange={(e) => {
                 setApiKey(e.target.value)

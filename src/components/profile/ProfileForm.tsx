@@ -172,6 +172,7 @@ export function ProfileForm({ email, name, nickname: initialNickname, picture: i
           </label>
           <input
             type="text"
+            autoComplete="nickname"
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
             maxLength={50}
@@ -203,6 +204,7 @@ export function ProfileForm({ email, name, nickname: initialNickname, picture: i
             <label className="mb-1 block font-thai text-sm font-medium text-slate-700">รหัสผ่านเดิม</label>
             <input
               type="password"
+              autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               disabled={!hasPassword}
@@ -213,6 +215,7 @@ export function ProfileForm({ email, name, nickname: initialNickname, picture: i
             <label className="mb-1 block font-thai text-sm font-medium text-slate-700">รหัสผ่านใหม่</label>
             <input
               type="password"
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               disabled={!hasPassword}
@@ -223,6 +226,7 @@ export function ProfileForm({ email, name, nickname: initialNickname, picture: i
             <label className="mb-1 block font-thai text-sm font-medium text-slate-700">ยืนยันรหัสผ่านใหม่</label>
             <input
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               disabled={!hasPassword}
