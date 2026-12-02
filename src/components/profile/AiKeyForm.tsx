@@ -1,0 +1,135 @@
+"use client"
+
+// Personal AI Key (#173) — an Admin / Instructor's own Anthropic key for
+// "สร้างด้วย AI". The key is typed once and never comes back: the page only
+// ever knows its last four characters.
+import { useState } from "react"
+import { useToast } from "@/components/shell/ToastProvider"
+import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
+import type { AiKeyStatus } from "@/lib/llm/ai-key"
+
+export function AiKeyForm({ initial }: { initial: AiKeyStatus }) {
+  const { notify } = useToast()
+  const [status, setStatus] = useState(initial)
+  const [apiKey, setApiKey] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
+
+  async function handleSave() {
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch("/api/profile/ai-key", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ apiKey }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.errors?.apiKey ?? data.error ?? "บันทึกไม่สำเร็จ")
+        return
+      }
+      setStatus(data.aiKey)
+      setApiKey("")
+      notify(
+        "success",
+        data.verified ? "บันทึก key ส่วนตัวเรียบร้อย" : "บันทึกแล้ว แต่ยังตรวจกับ Anthropic ไม่ได้ — จะรู้ผลเมื่อใช้งานครั้งแรก",
+      )
+    } catch {
+      setError("เกิดข้อผิดพลาด กรุณาลองใหม่")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleRemove() {
+    setSaving(true)
+    try {
+      const res = await fetch("/api/profile/ai-key", { method: "DELETE" })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        notify("error", data.error ?? "ลบไม่สำเร็จ")
+        return
+      }
+      setStatus(data.aiKey)
+      notify("success", "ลบ key ส่วนตัวแล้ว — จะใช้ key ของระบบแทน")
+    } catch {
+      notify("error", "เกิดข้อผิดพลาด กรุณาลองใหม่")
+    } finally {
+      setSaving(false)
+      setConfirmRemove(false)
+    }
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 className="mb-1 font-thai text-lg font-semibold text-slate-700">API key ส่วนตัว (Anthropic)</h2>
+      <p className="mb-4 font-thai text-sm text-slate-500">
+        ใช้กับปุ่ม &quot;สร้างด้วย AI&quot; ในหน้าแก้ไขโจทย์ — ถ้าไม่ตั้งไว้จะใช้ key ของระบบ
+      </p>
+
+      {!status.enabled ? (
+        <p className="font-thai text-sm text-slate-400">ผู้ดูแลระบบยังไม่ได้เปิดใช้ key ส่วนตัว</p>
+      ) : (
+        <div className="space-y-4">
+          {status.unreadable && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 font-thai text-sm text-amber-800">
+              key ที่บันทึกไว้ใช้ไม่ได้แล้ว กรุณาใส่ใหม่ — ระหว่างนี้ใช้ key ของระบบ
+            </p>
+          )}
+          {status.hasKey && (
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2">
+              <p className="font-thai text-sm text-slate-700">
+                ใช้ key ส่วนตัว <span className="font-mono">…{status.last4}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setConfirmRemove(true)}
+                disabled={saving}
+                className="font-thai text-sm text-red-600 hover:underline disabled:opacity-60"
+              >
+                ลบ
+              </button>
+            </div>
+          )}
+          <div>
+            <label className="mb-1 block font-thai text-sm font-medium text-slate-700">
+              {status.hasKey ? "เปลี่ยนเป็น key ใหม่" : "API key"}
+            </label>
+            <input
+              type="password"
+              autoComplete="off"
+              value={apiKey}
+              onChange={(e) => {
+                setApiKey(e.target.value)
+                setError(null)
+              }}
+              placeholder="sk-ant-…"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            {error && <p className="mt-1 font-thai text-sm text-red-600">{error}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving || !apiKey.trim()}
+            className="rounded-lg bg-primary px-5 py-2 font-thai text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60"
+          >
+            {saving ? "กำลังตรวจ key…" : "บันทึก key"}
+          </button>
+        </div>
+      )}
+
+      {confirmRemove && (
+        <ConfirmDialog
+          title="ลบ key ส่วนตัว"
+          message={`ลบ key …${status.last4}? หลังจากนี้ "สร้างด้วย AI" จะใช้ key ของระบบ`}
+          onConfirm={handleRemove}
+          onCancel={() => setConfirmRemove(false)}
+          busy={saving}
+        />
+      )}
+    </section>
+  )
+}

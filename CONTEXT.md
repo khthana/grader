@@ -22,6 +22,26 @@ Clearing it reverts to `name`. Only the user can edit their own nickname; the of
 `name` is managed by staff — an Admin in User Management, or a Course's Instructor from
 its **Roster** (one name per User, so a change shows in every Course).
 
+### Personal AI Key (key ส่วนตัว)
+A **User**'s own Anthropic API key, set on `/profile` by an Admin or Instructor, so
+AI generation they start is billed to them. Belongs to the person, never to a
+**Course**: one key serves every Course they teach, and co-teachers never share it.
+Once saved it is never shown again — only its last four characters. Comes with an
+optional **AI Model** choice. Never used, changed or removed by someone impersonating
+its owner.
+_Avoid_: course key, API key on the course page
+
+### System AI Key (key ของระบบ)
+The one Anthropic API key the server is configured with. Used only when the person
+starting AI generation has no **Personal AI Key** — never as a stand-in when their
+Personal AI Key fails (that is an error for them to fix). Removing it makes every
+person use their own.
+
+### AI Model (โมเดล AI)
+The Claude model AI generation runs on — the system's default, or one a person with a
+**Personal AI Key** picks from a short fixed list. A pick that leaves the list falls
+back to the default.
+
 ### Title (คำนำหน้า)
 A **User**'s Thai name prefix — นาย, นางสาว, ผศ.ดร., … Kept apart from the official
 `name` (first + last name), and optional: a User without one simply has none.

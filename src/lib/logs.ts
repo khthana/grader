@@ -6,6 +6,7 @@ export type LogAction =
   | "user.delete"
   | "user.roles"
   | "user.impersonate"
+  | "user.ai-key"
   | "login"
   | "enrollment.add"
   | "enrollment.update"

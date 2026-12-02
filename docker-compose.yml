@@ -155,6 +155,8 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       PISTON_URL:           http://piston:2000/api/v2
       ANTHROPIC_API_KEY:    ${ANTHROPIC_API_KEY:-}
+      # Personal AI Keys (#173): base64 of 32 random bytes (openssl rand -base64 32). Unset = the feature is off.
+      USER_SECRETS_KEY:     ${USER_SECRETS_KEY:-}
       ATTACHMENTS_DIR:      /data/attachments
       VERIFIER_URL:         http://verifier:8080
       # The Verifier's /verify needs the same Bearer token as the Runner's /run.

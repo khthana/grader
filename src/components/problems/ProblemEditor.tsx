@@ -213,7 +213,9 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
         return
       }
       if (!res.ok) {
-        notify("error", "สร้างด้วย AI ไม่สำเร็จ")
+        // A failing Personal AI Key says why and where to fix it (#173).
+        const err = (await res.json().catch(() => null)) as { reason?: string; error?: string } | null
+        notify("error", err?.reason === "personal-key" && err.error ? err.error : "สร้างด้วย AI ไม่สำเร็จ")
         return
       }
       const data = await res.json() as

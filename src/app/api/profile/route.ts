@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getUserFromRequest } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
-import { findUserByEmail, updateProfile } from "@/lib/users/repository"
+import { findUserByEmail, getStoredAiKey, updateProfile } from "@/lib/users/repository"
+import { aiKeyConfig, aiKeyStatus, canHavePersonalAiKey } from "@/lib/llm/ai-key"
 import { validateProfileInput } from "@/lib/users/validation"
 
 export async function GET(request: NextRequest) {
@@ -18,6 +19,10 @@ export async function GET(request: NextRequest) {
     picture: user.picture,
     roles: user.roles,
     hasPassword: record?.passwordHash != null,
+    // Personal AI Key (#173): its status only — never the key.
+    aiKey: canHavePersonalAiKey(user.roles)
+      ? aiKeyStatus(await getStoredAiKey(db, user.id), aiKeyConfig().secret)
+      : null,
   })
 }
 

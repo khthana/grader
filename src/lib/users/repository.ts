@@ -3,6 +3,7 @@
 // and tests pass a pg-mem adapter.
 
 import type { Queryable } from "@/lib/db"
+import type { StoredAiKey } from "@/lib/llm/ai-key"
 export type { Queryable }
 
 export interface NewUser {
@@ -479,4 +480,20 @@ export async function getUserById(db: Queryable, id: number): Promise<UserDetail
     isActive: row.is_active,
     roles: roleMap.get(row.id) ?? [],
   }
+}
+
+// Personal AI Key (#173) — stored encrypted; see `llm/ai-key.ts`.
+export async function getStoredAiKey(db: Queryable, userId: number): Promise<StoredAiKey> {
+  const { rows } = await db.query<{ ai_key_cipher: string | null; ai_key_last4: string | null }>(
+    `SELECT ai_key_cipher, ai_key_last4 FROM users WHERE id = $1`,
+    [userId],
+  )
+  return { cipher: rows[0]?.ai_key_cipher ?? null, last4: rows[0]?.ai_key_last4 ?? null }
+}
+
+export async function setStoredAiKey(db: Queryable, userId: number, key: StoredAiKey): Promise<void> {
+  await db.query(
+    `UPDATE users SET ai_key_cipher = $2, ai_key_last4 = $3, updated_at = now() WHERE id = $1`,
+    [userId, key.cipher, key.last4],
+  )
 }

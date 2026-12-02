@@ -1,9 +1,39 @@
 import type { ProblemType } from "@/lib/problems/problem-type"
 
+const ANTHROPIC = "https://api.anthropic.com/v1"
+const ANTHROPIC_VERSION = "2023-06-01"
+
 export class LlmNotConfiguredError extends Error {
   name = "LlmNotConfiguredError"
   constructor() {
-    super("LLM not configured — set ANTHROPIC_API_KEY or LLM_API_KEY")
+    super("LLM not configured — set ANTHROPIC_API_KEY or LLM_API_KEY, or a Personal AI Key")
+  }
+}
+
+// Anthropic answered, but not with a result — its status and own message.
+export class AnthropicError extends Error {
+  name = "AnthropicError"
+  constructor(
+    readonly status: number,
+    readonly apiMessage: string,
+  ) {
+    super(`Anthropic API error ${status}: ${apiMessage}`)
+  }
+}
+
+// Whether Anthropic takes a key (#173) — GET /v1/models costs nothing. Only a
+// 401 / 403 is the key's fault; anything else (rate limit, outage, no network)
+// can't tell, so the caller saves it with a "not checked yet" notice.
+export async function verifyAnthropicKey(apiKey: string): Promise<"ok" | "rejected" | "unreachable"> {
+  try {
+    const res = await fetch(`${ANTHROPIC}/models`, {
+      headers: { "x-api-key": apiKey, "anthropic-version": ANTHROPIC_VERSION },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (res.ok) return "ok"
+    return res.status === 401 || res.status === 403 ? "rejected" : "unreachable"
+  } catch {
+    return "unreachable"
   }
 }
 
@@ -23,11 +53,11 @@ export async function generateTestPlan(problem: {
   inputSpec?: string | null
   outputSpec?: string | null
   problemType?: ProblemType
-}): Promise<IoTestPlan | UnitTestPlan> {
-  const apiKey = process.env.ANTHROPIC_API_KEY || process.env.LLM_API_KEY || ""
+}, ai: { apiKey: string; model: string }): Promise<IoTestPlan | UnitTestPlan> {
+  // Which key and model is the caller's choice (`ai-key.ts#resolveAiKey`).
+  const { apiKey, model } = ai
   if (!apiKey) throw new LlmNotConfiguredError()
 
-  const model = process.env.LLM_MODEL || "claude-haiku-4-5-20251001"
   const isUnit = problem.problemType === "unit"
 
   const parts = [
@@ -62,12 +92,12 @@ Return ONLY valid JSON with no markdown, no explanation:
 Problem:
 ${parts}`
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await fetch(`${ANTHROPIC}/messages`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
+      "anthropic-version": ANTHROPIC_VERSION,
     },
     body: JSON.stringify({
       model,
@@ -80,9 +110,7 @@ ${parts}`
     const err = (await response.json().catch(() => ({}))) as {
       error?: { message?: string }
     }
-    throw new Error(
-      `Anthropic API error ${response.status}: ${err.error?.message ?? "unknown"}`
-    )
+    throw new AnthropicError(response.status, err.error?.message ?? "unknown")
   }
 
   const data = (await response.json()) as { content: Array<{ text: string }> }

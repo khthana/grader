@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS users (
   id_code       TEXT,                -- รหัสนักศึกษา / staff id, optional
   picture       TEXT,
   nickname      TEXT,
+  ai_key_cipher TEXT,                -- Personal AI Key, encrypted (#173; migrate-036)
+  ai_key_last4  TEXT,
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
