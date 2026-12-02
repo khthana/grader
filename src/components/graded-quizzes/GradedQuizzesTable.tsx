@@ -5,8 +5,11 @@ import Link from "next/link"
 import { FaPlus, FaTrash } from "react-icons/fa"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
-import { VerifyStatusBadge } from "./VerifyStatusBadge"
+import { ToolchainBadge, VerifyStatusBadge } from "./VerifyStatusBadge"
 import type { GradedQuizRecord } from "@/lib/graded-quizzes/repository"
+import type { ToolchainState } from "@/lib/graded-quizzes/toolchain"
+
+type ListedQuiz = GradedQuizRecord & { toolchainState?: ToolchainState }
 
 export function GradedQuizzesTable({
   courseSlug,
@@ -18,7 +21,7 @@ export function GradedQuizzesTable({
   canManage: boolean
 }) {
   const { notify } = useToast()
-  const [quizzes, setQuizzes] = useState<GradedQuizRecord[]>([])
+  const [quizzes, setQuizzes] = useState<ListedQuiz[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<GradedQuizRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -26,7 +29,7 @@ export function GradedQuizzesTable({
   const load = useCallback(() => {
     return fetch(`/api/courses/${courseSlug}/graded-quizzes`)
       .then((r) => r.json())
-      .then(({ gradedQuizzes }: { gradedQuizzes?: GradedQuizRecord[] }) => setQuizzes(gradedQuizzes ?? []))
+      .then(({ gradedQuizzes }: { gradedQuizzes?: ListedQuiz[] }) => setQuizzes(gradedQuizzes ?? []))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [courseSlug])
@@ -96,7 +99,7 @@ export function GradedQuizzesTable({
                   <td className="whitespace-nowrap px-5 py-4 text-right text-slate-500">{q.timeLimitMin} นาที</td>
                   <td className="px-5 py-4 text-right font-medium text-slate-700">{q.maxScore}</td>
                   <td className="whitespace-nowrap px-5 py-4 text-slate-500">
-                    {q.versionNo} <VerifyStatusBadge status={q.verifyStatus} />
+                    {q.versionNo} <VerifyStatusBadge status={q.verifyStatus} /> <ToolchainBadge state={q.toolchainState} />
                   </td>
                   {canManage && (
                     <td className="px-5 py-4 text-right">

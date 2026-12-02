@@ -66,6 +66,12 @@ export interface QuizVerifier {
    * `VerifierRejectedError` when it refuses the program itself (too long, a bad request).
    */
   verify(request: VerifierRequest): Promise<VerifierReply>
+  /**
+   * The toolchain the service runs now (`GET /health`), asked when a Sitting
+   * opens (#179) — quickly: rejects with `VerifierUnavailableError` after
+   * `HEALTH_TIMEOUT_MS` or on any wrong answer.
+   */
+  identity(): Promise<VerifierToolchain>
 }
 
 export class VerifierUnavailableError extends Error {
@@ -91,7 +97,23 @@ const VERIFIER_URL = process.env.VERIFIER_URL ?? "http://localhost:2100"
  */
 const REQUEST_TIMEOUT_MS = 5 * 60_000
 
+/** Opening a Sitting waits no longer than this for `/health` before using the Last Seen Runner Identity. */
+export const HEALTH_TIMEOUT_MS = 2_000
+
 export const httpVerifier: QuizVerifier = {
+  async identity() {
+    let body: { toolchain?: Partial<VerifierToolchain> } | null
+    try {
+      const res = await fetch(`${VERIFIER_URL}/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) })
+      body = res.ok ? await res.json() : null
+    } catch (err) {
+      throw new VerifierUnavailableError(err instanceof Error ? err.message : String(err))
+    }
+    const t = body?.toolchain
+    // A /health without both versions can't be compared: treat it as no answer (the last seen one is used).
+    if (!t || typeof t !== "object" || !t.compiler || !t.valgrind) throw new VerifierUnavailableError("no toolchain in /health")
+    return { compiler: t.compiler ?? null, valgrind: t.valgrind ?? null, imageDigest: t.imageDigest ?? null }
+  },
   async verify(request) {
     let res: Response
     try {

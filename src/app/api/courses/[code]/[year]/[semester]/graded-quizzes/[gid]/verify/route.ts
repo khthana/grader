@@ -4,7 +4,7 @@ import { courseRoute } from "@/lib/courses/route"
 import { safeLog } from "@/lib/logs"
 import { getGradedQuizForCourse, setVersionVerification } from "@/lib/graded-quizzes/repository"
 import { findGradedQuizForCourse, gradedQuizNotFound } from "@/lib/graded-quizzes/route-helpers"
-import { verifyContent } from "@/lib/graded-quizzes/verify"
+import { verifyAndRemember } from "@/lib/graded-quizzes/toolchain-check"
 
 type Params = { code: string; year: string; semester: string; gid: string }
 
@@ -13,7 +13,7 @@ export const POST = courseRoute<Params>({ manage: true, feature: "graded-quiz" }
   const db = getDb()
   const quiz = await findGradedQuizForCourse(db, auth.course, gid)
   if (!quiz) return gradedQuizNotFound()
-  const report = await verifyContent(quiz.content)
+  const report = await verifyAndRemember(db, quiz.content)
   await setVersionVerification(db, quiz.versionId, report)
   await safeLog(db, {
     actorId: auth.user.id,

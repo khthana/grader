@@ -223,7 +223,8 @@ describe("Graded Quiz score override, re-import with a new Version and regrade (
     })
 
     it("a grading change that doesn't touch a program keeps the Version's report — no Verifier call", async () => {
-      setTestVerifier({ verify: () => Promise.reject(new Error("must not be called")) })
+      const never = () => Promise.reject(new Error("must not be called"))
+      setTestVerifier({ verify: never, identity: never })
       const res = await reimport(b2KeyIsB())
       expect(res.status).toBe(200)
       expect(res.body.gradedQuiz.verifyStatus).toBe("passed")

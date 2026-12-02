@@ -580,3 +580,8 @@ One number per Student combining their released **Labs**, by the same rule and t
 
 ### Runner Identity (รุ่นเครื่องตรวจ)
 The compiler and tool versions the checking machine runs, recorded on every checked **Lab Submission** and **Fixture** result. When it changes, each **Lab**'s current **Lab Version** has its Fixtures checked again; one that no longer passes keeps its open **Lab Windows** but cannot open new ones until a manager acts.
+
+A **Graded Quiz** Version is not checked again by itself: when the compiler or Valgrind differs from the one it was verified on, it cannot open a new Sitting until a manager verifies it again; a difference in the image alone only warns. A Sitting already scheduled still opens, with a warning to staff.
+
+### Last Seen Runner Identity (รุ่นเครื่องตรวจล่าสุดที่เห็น)
+The **Runner Identity** the system last read from the checking machine, with when. It stands in for the live one when the machine can't be reached, so a Sitting can still open — unless what was last seen already differs from the Version's.

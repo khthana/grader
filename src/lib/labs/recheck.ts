@@ -5,6 +5,7 @@
 // kept apart from `fixtures_status`, so Students keep submitting meanwhile and
 // after: passed → the Version stores the new identity; failed → no new Lab
 // Window / Extension opens (`windowFixturesStatus`) until a manager acts.
+import { recordSeenIdentity } from "@/lib/runner-identity/seen"
 import { withTransaction, type Queryable } from "@/lib/db"
 import type { FixturesReport } from "./fixtures"
 import { identityKey, needsRecheck } from "./identity"
@@ -81,7 +82,9 @@ export async function liveIdentity(runner: LabRunner): Promise<RunnerIdentity | 
 /** `queueRechecks` on the identity the Runner reports now; nothing when it can't be reached (the run itself retries). */
 export async function queueRechecksFor(db: Queryable, runner: LabRunner, now: Date): Promise<number> {
   const live = await liveIdentity(runner)
-  return live ? queueRechecks(db, live, now) : 0
+  if (!live) return 0
+  await recordSeenIdentity(db, live, now) // the Last Seen Runner Identity Graded Quizzes fall back on (#179)
+  return queueRechecks(db, live, now)
 }
 
 /** A Fixtures run on a Version whose Fixtures already passed is a re-check (only `queueRechecks` queues one). */

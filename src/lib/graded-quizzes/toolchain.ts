@@ -1,0 +1,75 @@
+// A changed toolchain (#179, change doc §2.2, ADR 0015 note 2026-12-02): the one
+// rule for a Graded Quiz Version verified on another compiler or Valgrind than the
+// Verifier runs now. Opening a Sitting on it is refused until a manager verifies it
+// again; another image alone only warns; the Verifier down falls back on the Last
+// Seen Runner Identity. Only a `passed` Version is compared — `not-needed` has
+// nothing to verify, and `failed` / `pending` are refused by `canOpenSitting`.
+// Pure, client-safe.
+import type { VerifyStatus } from "./repository"
+import type { VerifierToolchain } from "./verifier"
+
+/** A Version's toolchain against an identity: unknown when either is missing. */
+export type ToolchainMatch = "same" | "digest-only" | "changed" | "unknown"
+
+export function compareToolchain(version: VerifierToolchain | null, identity: VerifierToolchain | null): ToolchainMatch {
+  if (!version || !identity) return "unknown"
+  if (version.compiler !== identity.compiler || version.valgrind !== identity.valgrind) return "changed"
+  return version.imageDigest === identity.imageDigest ? "same" : "digest-only"
+}
+
+/** The Last Seen Runner Identity: what the system last read from the Verifier, and when (ISO). */
+export interface SeenIdentity {
+  identity: VerifierToolchain
+  at: string
+}
+
+/** What opening a Sitting knows: the live identity (null = the Verifier didn't answer) and the last seen one. */
+export interface IdentityReading {
+  live: VerifierToolchain | null
+  seen: SeenIdentity | null
+}
+
+export type ToolchainOpenCheck = { refused: true; error: string } | { refused: false; warning: string | null }
+
+/** Nothing to check (nothing opens, or the Version has no program verified on a toolchain). */
+export const NO_TOOLCHAIN_CHECK: ToolchainOpenCheck = { refused: false, warning: null }
+
+export const TOOLCHAIN_CHANGED_ERROR = "ต้อง verify ใหม่ — ข้อสอบ Version นี้ verify กับ compiler หรือ Valgrind รุ่นอื่น"
+export const DIGEST_WARNING = "image ของ Verifier เปลี่ยน (compiler และ Valgrind รุ่นเดิม) — เปิดได้"
+const NEVER_SEEN_WARNING = "ตรวจรุ่นเครื่องมือไม่ได้ (ติดต่อ Verifier ไม่ได้)"
+const NO_VERSION_TOOLCHAIN_WARNING = "ตรวจรุ่นเครื่องมือไม่ได้ (Version นี้ไม่มีข้อมูลรุ่นที่ใช้ verify)"
+
+const seenTime = (iso: string) =>
+  new Date(iso).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })
+
+/** Opening a Sitting Window or a Make-up on a Version verified with `version`. */
+export function toolchainOpenCheck(
+  status: VerifyStatus,
+  version: VerifierToolchain | null,
+  reading: IdentityReading
+): ToolchainOpenCheck {
+  if (status !== "passed") return NO_TOOLCHAIN_CHECK
+  const identity = reading.live ?? reading.seen?.identity ?? null
+  if (!identity) return { refused: false, warning: NEVER_SEEN_WARNING }
+  if (!version) return { refused: false, warning: NO_VERSION_TOOLCHAIN_WARNING }
+  const match = compareToolchain(version, identity)
+  if (match === "changed") return { refused: true, error: TOOLCHAIN_CHANGED_ERROR }
+  if (!reading.live) {
+    return { refused: false, warning: `ตรวจรุ่นเครื่องมือไม่ได้ ใช้ข้อมูลล่าสุดเมื่อ ${seenTime(reading.seen!.at)}` }
+  }
+  return { refused: false, warning: match === "digest-only" ? DIGEST_WARNING : null }
+}
+
+/** The badge a quiz earns: changed = must verify again before opening; digest-only = opens with a warning. */
+export type ToolchainState = "changed" | "digest-only" | null
+
+/** The badge a page shows from the last seen identity alone (no Verifier call): null = nothing to show. */
+export function toolchainState(
+  status: VerifyStatus,
+  version: VerifierToolchain | null,
+  seen: VerifierToolchain | null
+): ToolchainState {
+  if (status !== "passed") return null
+  const match = compareToolchain(version, seen)
+  return match === "changed" || match === "digest-only" ? match : null
+}

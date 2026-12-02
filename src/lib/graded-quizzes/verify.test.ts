@@ -51,6 +51,7 @@ function reply(stdout: string, warnings: string[] = []): VerifierReply {
 function fakeVerifier(tweak?: (req: VerifierRequest, r: VerifierReply) => VerifierReply) {
   const calls: VerifierRequest[] = []
   const verifier: QuizVerifier = {
+    identity: async () => TOOLCHAIN,
     async verify(req) {
       calls.push(req)
       let r: VerifierReply
@@ -220,6 +221,9 @@ describe("verifyContent — every program of a Version, judged per question and 
 
   it("is pending, not failed, when the Verifier can't be reached", async () => {
     const down: QuizVerifier = {
+      identity: async () => {
+        throw new VerifierUnavailableError("ECONNREFUSED")
+      },
       async verify() {
         throw new VerifierUnavailableError("ECONNREFUSED")
       },
@@ -231,6 +235,7 @@ describe("verifyContent — every program of a Version, judged per question and 
 
   it("is failed, not pending, when the Verifier refuses a program (the file's fault)", async () => {
     const refuses: QuizVerifier = {
+      identity: async () => TOOLCHAIN,
       async verify() {
         throw new VerifierRejectedError("source must be a non-empty string")
       },

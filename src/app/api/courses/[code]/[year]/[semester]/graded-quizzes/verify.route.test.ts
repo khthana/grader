@@ -19,6 +19,9 @@ import w03 from "@/lib/graded-quizzes/fixtures/w03-quiz.json"
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
 
 const down: QuizVerifier = {
+  async identity() {
+    throw new VerifierUnavailableError("ECONNREFUSED")
+  },
   async verify() {
     throw new VerifierUnavailableError("ECONNREFUSED")
   },

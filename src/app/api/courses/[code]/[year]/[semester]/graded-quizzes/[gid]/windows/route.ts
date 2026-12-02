@@ -9,10 +9,12 @@ import { readJsonObject } from "@/lib/quizzes/route-helpers"
 import { clampWindowDeadlines } from "@/lib/graded-quizzes/attempt-repository"
 import { settleQuiz } from "@/lib/graded-quizzes/grading-repository"
 import { setTimeLimitOverride, timePerPerson } from "@/lib/graded-quizzes/repository"
-import { findGradedQuizForCourse, gradedQuizNotFound } from "@/lib/graded-quizzes/route-helpers"
+import { findGradedQuizForCourse, gradedQuizNotFound, toolchainChanged } from "@/lib/graded-quizzes/route-helpers"
+import { checkToolchainForOpening } from "@/lib/graded-quizzes/toolchain-check"
 import {
   listSittingWindows,
   mergeSittingWindowChanges,
+  opensSitting,
   sittingOpenRefused,
   saveSittingWindows,
   sittingWindowGrid,
@@ -23,8 +25,11 @@ type Params = { code: string; year: string; semester: string; gid: string }
 
 const MAX_TIME_LIMIT_MIN = 600
 
-/** The grid (state judged at the request's one `now`, Access Codes included) and the time per person. */
-async function windowsResponse(db: Queryable, course: CourseKey, gid: string, now: Date) {
+/**
+ * The grid (state judged at the request's one `now`, Access Codes included) and
+ * the time per person; `warning` = opening went ahead on a toolchain worth a word (#179).
+ */
+async function windowsResponse(db: Queryable, course: CourseKey, gid: string, now: Date, warning: string | null = null) {
   const quiz = await findGradedQuizForCourse(db, course, gid)
   if (!quiz) return gradedQuizNotFound()
   const stored = await listSittingWindows(db, quiz.id)
@@ -34,6 +39,7 @@ async function windowsResponse(db: Queryable, course: CourseKey, gid: string, no
     timeLimitMin: timePerPerson(quiz),
     fileTimeLimitMin: quiz.timeLimitMin,
     timeLimitOverrideMin: quiz.timeLimitOverrideMin,
+    ...(warning ? { warning } : {}),
   })
 }
 
@@ -56,7 +62,10 @@ function parseTimeLimit(v: unknown): TimeLimitChange {
  * — instants are ISO, "now" or null (omitted keeps it); setting or moving an
  * open instant draws a new Access Code; a window's close also ends its
  * Group's running attempts there. `timeLimitMin` null = the file's. All or nothing.
- * Opening needs a verified Version (`sittingOpenRefused`, #141) — else 409.
+ * Opening needs a verified Version (`sittingOpenRefused`, #141) — else 409 —
+ * verified on the Verifier's compiler and Valgrind (`toolchain.ts`, #179) — else
+ * 409 `reason: "toolchain-changed"`; another image, or the Verifier down, opens
+ * with a `warning`.
  */
 export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" }, async (req, auth, { gid }) => {
   const db = getDb()
@@ -74,6 +83,7 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
   }
 
   let windows: SittingWindow[] = []
+  let warning: string | null = null
   if (body.windows !== undefined) {
     const stored = await listSittingWindows(db, quiz.id)
     const groups = await quizGroups(db, auth.course, stored)
@@ -84,6 +94,11 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
         { error: "ข้อสอบ Version นี้ยัง verify ไม่ผ่าน — เปิดหน้าต่างสอบไม่ได้", verifyStatus: quiz.verifyStatus },
         { status: 409 }
       )
+    }
+    if (opensSitting(stored, merged.windows)) {
+      const toolchain = await checkToolchainForOpening(db, quiz, now)
+      if (toolchain.refused) return toolchainChanged(toolchain.error)
+      warning = toolchain.warning
     }
     windows = merged.windows
   }
@@ -109,5 +124,5 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
     targetId: quiz.id,
     detail,
   })
-  return windowsResponse(db, auth.course, gid, now)
+  return windowsResponse(db, auth.course, gid, now, warning)
 })

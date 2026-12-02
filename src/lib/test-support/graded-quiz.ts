@@ -42,6 +42,9 @@ export function fakeVerifierFor(content: GradedQuizContent, opts: { ok?: boolean
   const toolchain = PASSED.toolchain!
   const ran = (stdout: string): VerifierRun => ({ exitCode: 0, stdout, stderr: "", timedOut: false, truncated: false })
   return {
+    async identity() {
+      return toolchain
+    },
     async verify(req): Promise<VerifierReply> {
       const e = programs.find((p) => p.source === req.source && p.expectation.check === req.check)?.expectation
       if (e?.check === "compile-error") {

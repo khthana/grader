@@ -72,6 +72,7 @@ export function GradedQuizWindows({
     if (!res.ok) return notify("error", body.error ?? "บันทึกไม่สำเร็จ")
     apply(body)
     notify("success", success)
+    if (body.warning) notify("warning", body.warning) // opened on another Verifier image, or with it down (#179)
     router.refresh()
   }
 

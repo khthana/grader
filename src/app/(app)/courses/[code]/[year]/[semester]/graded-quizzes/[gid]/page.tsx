@@ -5,6 +5,7 @@ import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
 import { listWeeks } from "@/lib/weeks/repository"
 import { findGradedQuizForCourse } from "@/lib/graded-quizzes/route-helpers"
+import { withToolchainState } from "@/lib/graded-quizzes/toolchain-check"
 import { resolveStudentSitting } from "@/lib/graded-quizzes/student-access"
 import { GradedQuizDetail } from "@/components/graded-quizzes/GradedQuizDetail"
 import { GradedQuizSitting } from "@/components/graded-quizzes/GradedQuizSitting"
@@ -45,8 +46,9 @@ export default async function GradedQuizPage({ params }: PageProps) {
     )
   }
 
-  const gradedQuiz = await findGradedQuizForCourse(db, slug, gid)
-  if (!gradedQuiz) notFound()
+  const found = await findGradedQuizForCourse(db, slug, gid)
+  if (!found) notFound()
+  const [gradedQuiz] = await withToolchainState(db, [found])
   const weeks = await listWeeks(db, slug)
 
   return (

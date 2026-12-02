@@ -78,6 +78,7 @@ export function GradedQuizStudent({
     if (Array.isArray(payload.attempts)) setRecord(payload)
     else await load()
     notify("success", success)
+    if (payload.warning) notify("warning", payload.warning) // a Make-up opened on another Verifier image, or with it down (#179)
     return true
   }
 

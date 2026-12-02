@@ -21,6 +21,7 @@ const IMAGE = process.env.VERIFIER_IMAGE ?? "grader-verifier"
 const FLAGS = "-std=c++17 -Wall -Wextra -Wpedantic -g"
 
 const cliVerifier: QuizVerifier = {
+  identity: () => Promise.reject(new Error("not asked")),
   verify(request: VerifierRequest) {
     return new Promise<VerifierReply>((resolve, reject) => {
       const p = spawn("docker", [

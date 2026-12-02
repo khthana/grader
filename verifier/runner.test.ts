@@ -529,7 +529,7 @@ describe("/verify fail-fast (#178, change doc tests 4 and 6)", () => {
     quiz.sections = [{ ...quiz.sections[0], questions: [quiz.sections[0].questions[0]] }]
     const parsed = parseGradedQuizImport(quiz, { language: "cpp" })
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors))
-    const verifier: QuizVerifier = { verify: httpVerify }
+    const verifier: QuizVerifier = { verify: httpVerify, identity: () => Promise.reject(new Error("not asked")) }
 
     const started = Date.now()
     let verifyDone = 0

@@ -10,7 +10,7 @@ import {
   listGradedQuizzes,
 } from "@/lib/graded-quizzes/repository"
 import { listGradedQuizzesForStudent } from "@/lib/graded-quizzes/student-access"
-import { verifyContent } from "@/lib/graded-quizzes/verify"
+import { verifyAndRemember, withToolchainState } from "@/lib/graded-quizzes/toolchain-check"
 import { badWeekResponse, gradedImportErrorResponse, parseWeekId } from "@/lib/graded-quizzes/route-helpers"
 import { checkQuizWeek, readJsonObject } from "@/lib/quizzes/route-helpers"
 
@@ -25,7 +25,7 @@ export const GET = courseRoute({ feature: "graded-quiz" }, async (_req, auth) =>
       gradedQuizzes: await listGradedQuizzesForStudent(db, auth.course, auth.user.id, new Date()),
     })
   }
-  return NextResponse.json({ gradedQuizzes: await listGradedQuizzes(db, auth.course) })
+  return NextResponse.json({ gradedQuizzes: await withToolchainState(db, await listGradedQuizzes(db, auth.course)) })
 })
 
 /**
@@ -53,7 +53,7 @@ export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async 
     )
   }
 
-  const verification = await verifyContent(parsed.quiz)
+  const verification = await verifyAndRemember(db, parsed.quiz)
   const id = await withTransaction((tx) =>
     createGradedQuiz(tx, auth.course, { weekId, content: parsed.quiz, createdBy: auth.user.id, verification })
   )

@@ -18,7 +18,7 @@ import {
 } from "@/lib/graded-quizzes/route-helpers"
 import { resolveSittingFor, sittingResponse } from "@/lib/graded-quizzes/attempt-route"
 import { checkQuizWeek, readJsonObject } from "@/lib/quizzes/route-helpers"
-import { verifyContent } from "@/lib/graded-quizzes/verify"
+import { verifyAndRemember } from "@/lib/graded-quizzes/toolchain-check"
 import { isGradedQuizLocked } from "@/lib/graded-quizzes/attempt-repository"
 import { regradeQuiz, type RegradeReport } from "@/lib/graded-quizzes/grading-repository"
 import { gradingNeedsVerify, sameShape } from "@/lib/graded-quizzes/shape"
@@ -96,7 +96,7 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
       !locked ||
       gradingNeedsVerify(existing.content, parsed.quiz) ||
       !canOpenSitting(existing.verifyStatus)
-    const verification = mustVerify || !existing.verifyReport ? await verifyContent(parsed.quiz) : existing.verifyReport
+    const verification = mustVerify || !existing.verifyReport ? await verifyAndRemember(db, parsed.quiz) : existing.verifyReport
     if (locked && !canOpenSitting(verification.status)) {
       return NextResponse.json(
         {

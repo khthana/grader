@@ -7,6 +7,7 @@ import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import type { GradedQuizContent } from "./import"
 import type { VerifyReport } from "./verify"
+import type { VerifierToolchain } from "./verifier"
 
 export type VerifyStatus = "pending" | "passed" | "failed" | "not-needed"
 
@@ -26,6 +27,12 @@ export interface GradedQuizRecord {
   versionNo: number
   maxScore: number
   verifyStatus: VerifyStatus
+  /**
+   * The toolchain the current Version was verified on (#141): its compiler and
+   * image, and the Valgrind its report names; null when it never reached the
+   * Verifier. Compared with the Verifier's by `toolchain.ts` (#179).
+   */
+  toolchain: VerifierToolchain | null
   /** Result Release (#140): when staff released the results to every Student; null = not released. */
   releasedAt: string | null
   createdAt: string
@@ -61,7 +68,14 @@ interface VersionRow {
   version_no: number
   max_score: number | string
   verify_status: VerifyStatus
+  compiler_version: string | null
+  image_digest: string | null
+  valgrind: string | null
 }
+
+/** A Version's columns for `toRecord`; Valgrind is only in its stored report. */
+const VERSION_COLS = `id, graded_quiz_id, version_no, max_score, verify_status, compiler_version, image_digest,
+  verify_report->'toolchain'->>'valgrind' AS valgrind`
 
 const QUIZ_SELECT = `
   SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.title, g.description, g.time_limit_min, g.time_limit_override_min,
@@ -88,6 +102,10 @@ function toRecord(row: QuizRow, version: VersionRow): GradedQuizRecord {
     versionNo: version.version_no,
     maxScore: Number(version.max_score),
     verifyStatus: version.verify_status,
+    toolchain:
+      version.compiler_version === null && version.image_digest === null && version.valgrind === null
+        ? null
+        : { compiler: version.compiler_version, valgrind: version.valgrind, imageDigest: version.image_digest },
     releasedAt: row.released_at === null ? null : iso(row.released_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -99,7 +117,7 @@ async function latestVersions(db: Queryable, ids: number[]): Promise<Map<number,
   const latest = new Map<number, VersionRow>()
   if (ids.length === 0) return latest
   const { rows } = await db.query<VersionRow>(
-    `SELECT id, graded_quiz_id, version_no, max_score, verify_status
+    `SELECT ${VERSION_COLS}
      FROM graded_quiz_versions WHERE graded_quiz_id = ANY($1::int[])`,
     [ids]
   )
@@ -142,7 +160,7 @@ export async function getGradedQuizForCourse(
   const { rows: versions } = await db.query<
     VersionRow & { content: GradedQuizContent | string; verify_report: VerifyReport | string | null }
   >(
-    `SELECT id, graded_quiz_id, version_no, max_score, verify_status, content, verify_report
+    `SELECT ${VERSION_COLS}, content, verify_report
      FROM graded_quiz_versions WHERE graded_quiz_id = $1::int
      ORDER BY version_no DESC LIMIT 1`,
     [id]

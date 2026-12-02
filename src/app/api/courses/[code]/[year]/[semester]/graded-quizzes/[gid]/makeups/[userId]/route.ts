@@ -6,9 +6,11 @@ import { parseId, readJsonObject } from "@/lib/quizzes/route-helpers"
 import { getCountedAttempt } from "@/lib/graded-quizzes/attempt-repository"
 import { mergeMakeup } from "@/lib/graded-quizzes/exceptions"
 import { getMakeup, saveMakeup } from "@/lib/graded-quizzes/makeup-repository"
-import { findGradedQuizForCourse, gradedQuizNotFound } from "@/lib/graded-quizzes/route-helpers"
+import { findGradedQuizForCourse, gradedQuizNotFound, toolchainChanged } from "@/lib/graded-quizzes/route-helpers"
 import { loadStudentRecord, logTime, studentLabel } from "@/lib/graded-quizzes/student-record"
 import { canOpenSitting } from "@/lib/graded-quizzes/verify-status"
+import { checkToolchainForOpening } from "@/lib/graded-quizzes/toolchain-check"
+import { NO_TOOLCHAIN_CHECK } from "@/lib/graded-quizzes/toolchain"
 
 type Params = { code: string; year: string; semester: string; gid: string; userId: string }
 
@@ -24,7 +26,9 @@ const hasCountedAttempt = () =>
  * Group's (`exceptions.ts#mergeMakeup`). Refused (409) while they have a
  * counted attempt — checked in the same transaction that saves it, so a
  * running Make-up attempt is never moved under them — and when it would open
- * on a Version not verified (#141). Answers the Student's record.
+ * on a Version not verified (#141) or verified on another compiler / Valgrind
+ * (#179 — `reason: "toolchain-changed"`). Answers the Student's record, with a
+ * `warning` when it opened on another image or with the Verifier down.
  */
 export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" }, async (req, auth, { gid, userId }) => {
   const db = getDb()
@@ -39,12 +43,15 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
   const merged = mergeMakeup(await readJsonObject(req), { stored, now })
   if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 })
   const { makeup } = merged
-  if (!canOpenSitting(quiz.verifyStatus) && makeup.accessCode !== stored?.accessCode) {
+  const opens = makeup.accessCode !== stored?.accessCode
+  if (!canOpenSitting(quiz.verifyStatus) && opens) {
     return NextResponse.json(
       { error: "ข้อสอบ Version นี้ยัง verify ไม่ผ่าน — เปิดสอบย้อนหลังไม่ได้", verifyStatus: quiz.verifyStatus },
       { status: 409 }
     )
   }
+  const toolchain = opens ? await checkToolchainForOpening(db, quiz, now) : NO_TOOLCHAIN_CHECK
+  if (toolchain.refused) return toolchainChanged(toolchain.error)
   const saved = await withTransaction(async (tx) => {
     if (await getCountedAttempt(tx, quiz.id, id)) return false
     await saveMakeup(tx, quiz.id, id, makeup, { by: auth.user.id, at: now })
@@ -59,5 +66,6 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
     targetId: quiz.id,
     detail: `สอบย้อนหลัง ${studentLabel(before.student)} ${logTime(makeup.opensAt)}–${logTime(makeup.closesAt)} เหตุผล: ${makeup.reason}`,
   })
-  return NextResponse.json(await loadStudentRecord(db, auth.course, quiz, id, now))
+  const record = await loadStudentRecord(db, auth.course, quiz, id, now)
+  return NextResponse.json(toolchain.warning ? { ...record, warning: toolchain.warning } : record)
 })

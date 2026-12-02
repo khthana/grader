@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react"
 import { FaCheckCircle, FaExclamationCircle, FaInfoCircle, FaTimes } from "react-icons/fa"
 
-type ToastType = "success" | "error" | "info"
+type ToastType = "success" | "error" | "info" | "warning"
 interface Toast {
   id: number
   type: ToastType
@@ -26,6 +26,7 @@ const STYLES: Record<ToastType, { ring: string; icon: ReactNode }> = {
   success: { ring: "border-green-200", icon: <FaCheckCircle className="text-green-500" /> },
   error: { ring: "border-red-200", icon: <FaExclamationCircle className="text-red-500" /> },
   info: { ring: "border-slate-200", icon: <FaInfoCircle className="text-secondary" /> },
+  warning: { ring: "border-amber-300", icon: <FaExclamationCircle className="text-amber-500" /> },
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {

@@ -656,3 +656,15 @@ CREATE TABLE IF NOT EXISTS lab_manual_score_history (
   moved_at      TIMESTAMPTZ   NOT NULL
 );
 CREATE INDEX IF NOT EXISTS lab_manual_score_history_submission ON lab_manual_score_history (submission_id);
+
+-- Last Seen Runner Identity (#179, CONTEXT): the toolchain the system last read
+-- from the Verifier / Runner (`/health`, a verify's reply, the lab-worker), with
+-- when — what opening a Graded Quiz Sitting compares against when the Verifier
+-- can't be reached, and what the quiz pages' badges read. One row (id = 1).
+CREATE TABLE IF NOT EXISTS runner_identity_seen (
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  compiler     TEXT,
+  valgrind     TEXT,
+  image_digest TEXT,
+  seen_at      TIMESTAMPTZ NOT NULL
+);

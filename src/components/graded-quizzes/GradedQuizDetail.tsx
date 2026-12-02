@@ -11,7 +11,8 @@ import { GradedQuizPreview } from "./GradedQuizPreview"
 import { GradedQuizLive } from "./GradedQuizLive"
 import { GradedQuizResults } from "./GradedQuizResults"
 import { GradedQuizWindows } from "./GradedQuizWindows"
-import { VerifyStatusBadge } from "./VerifyStatusBadge"
+import type { ToolchainState } from "@/lib/graded-quizzes/toolchain"
+import { ToolchainBadge, VerifyStatusBadge } from "./VerifyStatusBadge"
 import { GradedQuizVerifyReport } from "./GradedQuizVerifyReport"
 import { shortQuestions } from "@/lib/graded-quizzes/grading-queue"
 import { questionCount, timePerPerson, type GradedQuizDetail as GradedQuiz } from "@/lib/graded-quizzes/repository"
@@ -24,7 +25,7 @@ export function GradedQuizDetail({
   weeks,
   canManage,
 }: {
-  gradedQuiz: GradedQuiz
+  gradedQuiz: GradedQuiz & { toolchainState?: ToolchainState }
   courseSlug: string
   coursePath: string
   weeks: WeekOption[]
@@ -81,7 +82,7 @@ export function GradedQuizDetail({
               {questions} ข้อ · {q.maxScore} คะแนน · {timePerPerson(q)} นาทีต่อคน
             </p>
             <p className="flex items-center gap-2">
-              Version {q.versionNo} <VerifyStatusBadge status={q.verifyStatus} />
+              Version {q.versionNo} <VerifyStatusBadge status={q.verifyStatus} /> <ToolchainBadge state={q.toolchainState} />
               <span className="font-mono text-xs text-slate-400">{q.content.key}</span>
             </p>
           </div>

@@ -7,6 +7,10 @@ import { getGradedQuizForCourse } from "./repository"
 
 export const gradedQuizNotFound = () => NextResponse.json({ error: "Not found" }, { status: 404 })
 
+/** Opening a Sitting Window or Make-up on a Version verified with another compiler / Valgrind (#179). */
+export const toolchainChanged = (error: string) =>
+  NextResponse.json({ error, reason: "toolchain-changed" }, { status: 409 })
+
 /** The Graded Quiz named by the `gid` route param, if it is this course's. */
 export async function findGradedQuizForCourse(db: Queryable, course: CourseKey, gid: string) {
   const id = parseId(gid)
