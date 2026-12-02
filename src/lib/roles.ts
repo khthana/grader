@@ -21,6 +21,7 @@ const MENU = {
     icon: "graded-quizzes",
     courseScoped: true,
   },
+  labs: { label: "ปฏิบัติการ", href: "/labs", icon: "labs", courseScoped: true },
   problems: { label: "โจทย์ปัญหา", href: "/problems", icon: "problems", courseScoped: true },
   review: { label: "ตรวจงาน", href: "/review", icon: "review", courseScoped: true },
   gradebook: { label: "สมุดคะแนน", href: "/gradebook", icon: "gradebook", courseScoped: true },
@@ -35,13 +36,15 @@ const TEACHING_MENU: MenuItem[] = [
   MENU.quizzes,
   // Graded Quizzes (#135) — staff only until Students can sit one (#136).
   MENU.gradedQuizzes,
+  // Labs (#160) — Admin/Instructor only until review (#162) and submitting (#161).
+  MENU.labs,
   MENU.problems,
   MENU.review,
   MENU.gradebook,
 ]
 // Review is Admin/Instructor only (#70 — it exposes students' code), so a TA
-// menu link would land on a 404 (#78).
-const TA_MENU = TEACHING_MENU.filter((item) => item !== MENU.review)
+// menu link would land on a 404 (#78); so are Labs for now (#160).
+const TA_MENU = TEACHING_MENU.filter((item) => item !== MENU.review && item !== MENU.labs)
 
 const SIDEBAR_MENU: Record<Role, MenuItem[]> = {
   // Admin is the superset: User Management + activity log + course mgmt + teaching.

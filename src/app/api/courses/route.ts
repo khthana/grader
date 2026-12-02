@@ -13,6 +13,7 @@ import { validateCourseInput } from "@/lib/courses/validation"
 import { resolveActiveRole, type Role } from "@/lib/roles"
 import { safeLog } from "@/lib/logs"
 import { ALL_FEATURES_ON, parseCourseFeatures } from "@/lib/courses/features"
+import { DEFAULT_LANGUAGE } from "@/lib/languages"
 import { DEFAULT_CATEGORY, parseCategorySettings } from "@/lib/graded-quizzes/category"
 
 // The signed-in user's entitled courses. Entitlement follows the *active* role
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { valid, errors } = validateCourseInput(input)
-  const features = parseCourseFeatures(body.features, ALL_FEATURES_ON)
+  const features = parseCourseFeatures(body.features, ALL_FEATURES_ON, input.language ?? DEFAULT_LANGUAGE)
   if (!features.ok) errors.features = features.error
   const category = parseCategorySettings(body.gradedQuizCategory, DEFAULT_CATEGORY)
   if (!category.ok) errors.gradedQuizCategory = category.error

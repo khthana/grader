@@ -3,11 +3,12 @@
 // rule are written (ADR 0010 style); the course dialog, the course API and the
 // course gate all read it. The Roster is not a Course Feature.
 
+import { languageLabels, supportsLabRunner } from "@/lib/languages"
 import { getLandingRoute, getSidebarMenu, type MenuItem, type Role } from "@/lib/roles"
 import { buildCoursePath } from "./slug"
 import type { CourseKey } from "./types"
 
-export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming", "graded-quiz"] as const
+export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"] as const
 export type CourseFeature = (typeof COURSE_FEATURES)[number]
 export type CourseFeatures = Record<CourseFeature, boolean>
 
@@ -17,6 +18,7 @@ export const COURSE_FEATURE_LABELS: Record<CourseFeature, string> = {
   quizzes: "แบบทดสอบ",
   programming: "โจทย์เขียนโปรแกรม",
   "graded-quiz": "แบบทดสอบย่อย",
+  lab: "ปฏิบัติการ (Lab)",
 }
 
 export const ALL_FEATURES_ON: CourseFeatures = {
@@ -25,6 +27,7 @@ export const ALL_FEATURES_ON: CourseFeatures = {
   quizzes: true,
   programming: true,
   "graded-quiz": true,
+  lab: true,
 }
 
 export function isCourseFeature(value: unknown): value is CourseFeature {
@@ -68,16 +71,39 @@ export function disabledFeaturesOf(features: CourseFeatures): CourseFeature[] {
 // Syllabus's Teaching Plan, so they can be on only while the Syllabus is.
 const REQUIRES: Partial<Record<CourseFeature, CourseFeature>> = { materials: "syllabus" }
 
-export function isFeatureAvailable(features: CourseFeatures, feature: CourseFeature): boolean {
-  const required = REQUIRES[feature]
-  return required === undefined || features[required]
+// Features only some course languages can have: a Lab is checked by the Runner,
+// which has the Verifier's toolchain (#160 — languages.ts is the one rule).
+const LANGUAGE_RULE: Partial<Record<CourseFeature, (language: string) => boolean>> = { lab: supportsLabRunner }
+
+export function isFeatureInLanguage(feature: CourseFeature, language: string): boolean {
+  const rule = LANGUAGE_RULE[feature]
+  return rule === undefined || rule(language)
 }
 
-export function featureRuleError(features: CourseFeatures): string | undefined {
-  const broken = COURSE_FEATURES.find((f) => features[f] && !isFeatureAvailable(features, f))
-  return broken
-    ? `${COURSE_FEATURE_LABELS[broken]}ต้องเปิด${COURSE_FEATURE_LABELS[REQUIRES[broken]!]}ด้วย`
-    : undefined
+/** The dialog's note under a Feature only some languages can have, or null. */
+export function languageNote(feature: CourseFeature): string | null {
+  const rule = LANGUAGE_RULE[feature]
+  return rule ? `เปิดได้เฉพาะรายวิชาภาษา ${languageLabels(rule)}` : null
+}
+
+// A setting as it is in a course of this language: a Feature the language
+// cannot have is off whatever is stored.
+export function featuresForLanguage(features: CourseFeatures, language: string): CourseFeatures {
+  const next = { ...features }
+  for (const f of COURSE_FEATURES) if (!isFeatureInLanguage(f, language)) next[f] = false
+  return next
+}
+
+export function isFeatureAvailable(features: CourseFeatures, feature: CourseFeature, language: string): boolean {
+  const required = REQUIRES[feature]
+  return (required === undefined || features[required]) && isFeatureInLanguage(feature, language)
+}
+
+export function featureRuleError(features: CourseFeatures, language: string): string | undefined {
+  const broken = COURSE_FEATURES.find((f) => features[f] && !isFeatureAvailable(features, f, language))
+  if (!broken) return undefined
+  if (!isFeatureInLanguage(broken, language)) return `${COURSE_FEATURE_LABELS[broken]}${languageNote(broken)}`
+  return `${COURSE_FEATURE_LABELS[broken]}ต้องเปิด${COURSE_FEATURE_LABELS[REQUIRES[broken]!]}ด้วย`
 }
 
 const BAD_SHAPE = "รูปแบบการตั้งค่าไม่ถูกต้อง"
@@ -85,9 +111,12 @@ const BAD_SHAPE = "รูปแบบการตั้งค่าไม่ถ�
 export type ParsedFeatures = { ok: true; features: CourseFeatures } | { ok: false; error: string }
 
 // A request's `features` merged over `base` (all on for a new course, the stored
-// setting on edit): absent → base; each sent key must be a boolean; the merged
-// setting must satisfy the dependency rule.
-export function parseCourseFeatures(value: unknown, base: CourseFeatures): ParsedFeatures {
+// setting on edit) in a course of `language`: absent → base, minus what the
+// language cannot have; each sent key must be a boolean; the merged setting must
+// satisfy the dependency rule — a Feature sent on that the language cannot
+// have is an error.
+export function parseCourseFeatures(value: unknown, base: CourseFeatures, language: string): ParsedFeatures {
+  base = featuresForLanguage(base, language)
   if (value === undefined) return { ok: true, features: base }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, error: BAD_SHAPE }
@@ -99,15 +128,20 @@ export function parseCourseFeatures(value: unknown, base: CourseFeatures): Parse
     if (typeof sent[feature] !== "boolean") return { ok: false, error: BAD_SHAPE }
     features[feature] = sent[feature]
   }
-  const ruleError = featureRuleError(features)
+  const ruleError = featureRuleError(features, language)
   return ruleError ? { ok: false, error: ruleError } : { ok: true, features }
 }
 
 // The dialog's checkbox: switching a Feature off takes the Features that
 // require it with it (Syllabus → Teaching Materials); a Feature can't come on
-// while what it requires is off.
-export function setFeature(features: CourseFeatures, feature: CourseFeature, on: boolean): CourseFeatures {
-  if (on && !isFeatureAvailable(features, feature)) return features
+// while what it requires is off, or in a language that cannot have it.
+export function setFeature(
+  features: CourseFeatures,
+  feature: CourseFeature,
+  on: boolean,
+  language: string
+): CourseFeatures {
+  if (on && !isFeatureAvailable(features, feature, language)) return features
   const next = { ...features, [feature]: on }
   if (!on) for (const f of COURSE_FEATURES) if (REQUIRES[f] === feature) next[f] = false
   return next
@@ -130,6 +164,7 @@ const SECTION_FEATURE = {
   materials: "materials",
   quizzes: "quizzes",
   "graded-quizzes": "graded-quiz",
+  labs: "lab",
   problems: "programming",
   review: "programming",
   gradebook: SCORES_FEATURES,

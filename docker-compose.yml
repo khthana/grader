@@ -92,6 +92,32 @@ services:
       RUNNER_QUEUE_MAX:   ${RUNNER_QUEUE_MAX:-8}
       RUNNER_MAX_FILES_MB: ${RUNNER_MAX_FILES_MB:-5}
 
+  # ── Lab worker: runs the Lab queue (ADR 0017, #160) ─────────────────────────
+  # Claims queued Lab runs (Fixtures > Student submissions > regrade), checks
+  # them through the Runner (the verifier service's POST /run) and stores the
+  # result. The app's own build with its sources (the migrator stage — tsx +
+  # src/), on verifier-net to reach the Runner. LAB_WORKER_CONCURRENCY runs at
+  # once — at most RUNNER_CONCURRENCY, or the rest only wait in the Runner's queue.
+  lab-worker:
+    build:
+      context: .
+      target: migrator
+    command: npx tsx scripts/lab-worker.ts
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      verifier:
+        condition: service_started
+    networks: [default, verifier-net]
+    environment:
+      DATABASE_URL:           postgresql://grader:grader@db:5432/grader
+      RUNNER_URL:             http://verifier:8080
+      RUNNER_TOKEN:           ${RUNNER_TOKEN:-}
+      LAB_WORKER_CONCURRENCY: ${LAB_WORKER_CONCURRENCY:-2}
+
   # ── Next.js app ──────────────────────────────────────────────────────────────
   app:
     build:

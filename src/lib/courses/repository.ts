@@ -2,7 +2,7 @@ import type { Queryable } from "@/lib/db"
 import type { CourseKey, CourseRecord } from "./types"
 import { DEFAULT_LANGUAGE } from "@/lib/languages"
 import { newestTermFirst } from "./term"
-import { disabledFeaturesOf, featuresFromDisabled, type CourseFeatures } from "./features"
+import { disabledFeaturesOf, featuresForLanguage, featuresFromDisabled, type CourseFeatures } from "./features"
 import { DEFAULT_CATEGORY, type CategorySettings } from "@/lib/graded-quizzes/category"
 export type { Queryable, CourseKey, CourseRecord }
 
@@ -41,7 +41,7 @@ function toRecord(row: CourseRow): CourseRecord {
     nameEn: row.name_en,
     program: row.program,
     language: row.language,
-    features: featuresFromDisabled(row.disabled_features),
+    features: featuresForLanguage(featuresFromDisabled(row.disabled_features), row.language),
     gradedQuizCategory: { scaleTo: Number(row.graded_quiz_scale_to), dropLowest: row.graded_quiz_drop_lowest },
     createdAt: row.created_at,
   }

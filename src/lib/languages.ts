@@ -20,9 +20,10 @@ export interface LanguageConfig {
   unitTests: boolean
   // Whether "สร้างด้วย AI" is offered — the prompts ask for Python code.
   aiGeneration: boolean
-  // Whether the Graded Quiz Verifier can compile and run it (ADR 0015) — the
-  // only languages a trace question or an mcq `verify` may use.
-  quizVerifier: boolean
+  // Whether the Verifier service has its toolchain (ADR 0015, 0016) — the
+  // only languages a Graded Quiz may verify programs in (trace, mcq `verify`)
+  // and a Lab may be checked in (the same service is the Lab Runner).
+  verifier: boolean
 }
 
 // A language code a course may declare (a key of the registry below).
@@ -38,7 +39,7 @@ export const LANGUAGE_CONFIG: Record<Language, LanguageConfig> = {
     starterHint: "def add(a, b):",
     unitTests: true,
     aiGeneration: true,
-    quizVerifier: false,
+    verifier: false,
   },
   c: {
     piston: "c",
@@ -49,7 +50,7 @@ export const LANGUAGE_CONFIG: Record<Language, LanguageConfig> = {
     starterHint: "#include <stdio.h>",
     unitTests: false,
     aiGeneration: false,
-    quizVerifier: false,
+    verifier: false,
   },
   cpp: {
     piston: "c++",
@@ -60,7 +61,7 @@ export const LANGUAGE_CONFIG: Record<Language, LanguageConfig> = {
     starterHint: "#include <iostream>",
     unitTests: false,
     aiGeneration: false,
-    quizVerifier: true,
+    verifier: true,
   },
 }
 
@@ -107,5 +108,18 @@ export function supportsAiGeneration(language: string): boolean {
 // Whether a Graded Quiz in this language may have programs to verify (trace,
 // mcq `verify`) — C++ only (ADR 0015).
 export function supportsQuizVerifier(language: string): boolean {
-  return isSupportedLanguage(language) && LANGUAGE_CONFIG[language].quizVerifier
+  return isSupportedLanguage(language) && LANGUAGE_CONFIG[language].verifier
+}
+
+// Whether a Course in this language may have Labs — the Runner checks them with
+// the Verifier service's toolchain, so the same languages (C++ only — #160).
+export function supportsLabRunner(language: string): boolean {
+  return supportsQuizVerifier(language)
+}
+
+// The labels of the languages a rule allows, e.g. "C++" — for a message.
+export function languageLabels(allowed: (language: string) => boolean): string {
+  return SUPPORTED_LANGUAGES.filter(allowed)
+    .map((l) => LANGUAGE_CONFIG[l].label)
+    .join(", ")
 }

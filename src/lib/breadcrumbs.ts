@@ -18,6 +18,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   students: "รายชื่อนักศึกษา",
   quizzes: "แบบทดสอบ",
   "graded-quizzes": "แบบทดสอบย่อย",
+  labs: "ปฏิบัติการ",
   grading: "ตรวจข้อตอบสั้น",
   report: "รายงาน",
   syllabus: "ประมวลรายวิชา",
@@ -54,6 +55,9 @@ export const COURSE_PAGES = [
   "graded-quizzes/[gid]/report",
   "graded-quizzes/[gid]/students",
   "graded-quizzes/[gid]/students/[userId]",
+  "labs",
+  "labs/new",
+  "labs/[lid]",
   "materials",
   "materials/[week]/[kind]",
   "problems",
@@ -103,6 +107,7 @@ const NEW_PAGE_LABELS: Record<string, string> = {
   problems: "สร้างโจทย์",
   quizzes: "นำเข้าแบบทดสอบ",
   "graded-quizzes": "นำเข้าแบบทดสอบย่อย",
+  labs: "อัปโหลด Lab Pack",
 }
 
 /**

@@ -8,6 +8,9 @@ import {
   parseCourseFeatures,
   setFeature,
   isFeatureAvailable,
+  isFeatureInLanguage,
+  featuresForLanguage,
+  languageNote,
   featureChangeDetail,
   courseMenu,
   landingFor,
@@ -23,6 +26,7 @@ const f = (syllabus: boolean, materials: boolean, quizzes: boolean, programming:
   quizzes,
   programming,
   "graded-quiz": true,
+  lab: true,
 })
 
 // Teaching Materials requires Syllabus — the only dependency between Course Features.
@@ -32,7 +36,7 @@ describe("featureRuleError (all 16 combinations)", () => {
 
   it.each(combos)("syllabus=%s materials=%s quizzes=%s programming=%s", (s, m, q, p) => {
     const broken = m && !s
-    expect(featureRuleError(f(s, m, q, p)) !== undefined).toBe(broken)
+    expect(featureRuleError(f(s, m, q, p), "cpp") !== undefined).toBe(broken)
   })
 })
 
@@ -53,11 +57,11 @@ describe("parseCourseFeatures", () => {
   const base = f(true, true, false, true)
 
   it("absent → the base setting", () => {
-    expect(parseCourseFeatures(undefined, base)).toEqual({ ok: true, features: base })
+    expect(parseCourseFeatures(undefined, base, "cpp")).toEqual({ ok: true, features: base })
   })
 
   it("merges the sent booleans over the base", () => {
-    expect(parseCourseFeatures({ quizzes: true, programming: false }, base)).toEqual({
+    expect(parseCourseFeatures({ quizzes: true, programming: false }, base, "cpp")).toEqual({
       ok: true,
       features: f(true, true, true, false),
     })
@@ -65,13 +69,13 @@ describe("parseCourseFeatures", () => {
 
   it("rejects a wrong-typed value", () => {
     for (const bad of [null, "all", 3, [], { quizzes: "yes" }]) {
-      expect(parseCourseFeatures(bad, base).ok).toBe(false)
+      expect(parseCourseFeatures(bad, base, "cpp").ok).toBe(false)
     }
   })
 
   it("rejects Teaching Materials without Syllabus", () => {
-    expect(parseCourseFeatures({ syllabus: false }, base).ok).toBe(false)
-    expect(parseCourseFeatures({ syllabus: false, materials: false }, base)).toEqual({
+    expect(parseCourseFeatures({ syllabus: false }, base, "cpp").ok).toBe(false)
+    expect(parseCourseFeatures({ syllabus: false, materials: false }, base, "cpp")).toEqual({
       ok: true,
       features: f(false, false, false, true),
     })
@@ -80,21 +84,21 @@ describe("parseCourseFeatures", () => {
 
 describe("setFeature (the dialog's checkbox)", () => {
   it("switching Syllabus off switches Teaching Materials off too", () => {
-    expect(setFeature(ALL_FEATURES_ON, "syllabus", false)).toEqual(f(false, false, true, true))
+    expect(setFeature(ALL_FEATURES_ON, "syllabus", false, "cpp")).toEqual(f(false, false, true, true))
   })
 
   it("switching Syllabus back on leaves Teaching Materials off", () => {
-    expect(setFeature(f(false, false, true, true), "syllabus", true)).toEqual(f(true, false, true, true))
+    expect(setFeature(f(false, false, true, true), "syllabus", true, "cpp")).toEqual(f(true, false, true, true))
   })
 
   it("Teaching Materials can't be switched on without Syllabus", () => {
-    expect(isFeatureAvailable(f(false, false, true, true), "materials")).toBe(false)
-    expect(setFeature(f(false, false, true, true), "materials", true)).toEqual(f(false, false, true, true))
-    expect(isFeatureAvailable(f(true, false, true, true), "materials")).toBe(true)
+    expect(isFeatureAvailable(f(false, false, true, true), "materials", "cpp")).toBe(false)
+    expect(setFeature(f(false, false, true, true), "materials", true, "cpp")).toEqual(f(false, false, true, true))
+    expect(isFeatureAvailable(f(true, false, true, true), "materials", "cpp")).toBe(true)
   })
 
   it("other Features toggle on their own", () => {
-    expect(setFeature(ALL_FEATURES_ON, "quizzes", false)).toEqual(f(true, true, false, true))
+    expect(setFeature(ALL_FEATURES_ON, "quizzes", false, "cpp")).toEqual(f(true, true, false, true))
   })
 })
 
@@ -142,7 +146,7 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     { role: "Student", disabled: ["programming", "graded-quiz"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
     {
       role: "Student",
-      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"],
+      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"],
       expected: [],
     },
     {
@@ -153,24 +157,24 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: ["quizzes"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบย่อย", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบย่อย", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
-    // Graded Quizzes sit right after Quizzes (#135).
+    // Graded Quizzes sit right after Quizzes (#135), then Labs (#160).
     {
       role: "Instructor",
       disabled: [],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // Problems and Review go with Programming; the Gradebook stays with Graded Quizzes (#146)
     {
       role: "Instructor",
       disabled: ["programming"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "TA",
@@ -180,12 +184,18 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: ["programming", "graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "ปฏิบัติการ"],
+    },
+    // Labs are Admin/Instructor only for now (#160).
+    {
+      role: "Instructor",
+      disabled: ["lab"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // The Roster and the menus not tied to a course stay whatever is off.
     {
       role: "Admin",
-      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"],
+      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"],
       expected: [
         "จัดการผู้ใช้",
         "บันทึกกิจกรรม",
@@ -213,11 +223,11 @@ describe("courseHomeSection — where the breadcrumb's course-code crumb leads (
     { role: "Admin", disabled: [], expected: "/syllabus" },
     { role: "Student", disabled: ["syllabus", "materials"], expected: "/assignments" },
     { role: "Admin", disabled: ["syllabus", "materials"], expected: "/students" },
-    { role: "Instructor", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: "/students" },
+    { role: "Instructor", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"], expected: "/students" },
     { role: "Student", disabled: ["materials"], expected: "/syllabus" },
     // The Roster is never switched off, so staff always have a course page.
-    { role: "TA", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: "/students" },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: null },
+    { role: "TA", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"], expected: "/students" },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"], expected: null },
   ]
 
   it.each(cases)("$role with $disabled off → $expected", ({ role, disabled, expected }) => {
@@ -240,7 +250,7 @@ describe("landingFor — where /dashboard sends the active role (#127)", () => {
     { role: "Student", disabled: ["materials"], expected: "/syllabus" },
     { role: "Student", disabled: ["syllabus", "materials", "programming"], expected: "/quizzes" },
     { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: "/graded-quizzes" },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz"], expected: null },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"], expected: null },
     // No active course → the role's usual landing, which asks to pick a course.
     { role: "Student", disabled: null, expected: "/assignments" },
     { role: "Instructor", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: "/students" },
@@ -250,5 +260,38 @@ describe("landingFor — where /dashboard sends the active role (#127)", () => {
 
   it.each(cases)("$role with $disabled off → $expected", ({ role, disabled, expected }) => {
     expect(landingFor(role, disabled === null ? null : featuresFromDisabled(disabled))).toBe(expected)
+  })
+})
+
+// Labs are checked by the Runner, so only a C++ course can have them (#160).
+describe("Features by course language", () => {
+  it("Labs exist only where the Runner can check the language", () => {
+    expect(isFeatureInLanguage("lab", "cpp")).toBe(true)
+    expect(isFeatureInLanguage("lab", "python")).toBe(false)
+    expect(isFeatureInLanguage("lab", "c")).toBe(false)
+    expect(isFeatureInLanguage("quizzes", "python")).toBe(true)
+  })
+
+  it("a setting in a language that can't have Labs reads them off", () => {
+    expect(featuresForLanguage(ALL_FEATURES_ON, "python")).toEqual({ ...ALL_FEATURES_ON, lab: false })
+    expect(featuresForLanguage(ALL_FEATURES_ON, "cpp")).toEqual(ALL_FEATURES_ON)
+  })
+
+  it("the dialog note names the languages; Features any language has get none", () => {
+    expect(languageNote("lab")).toBe("เปิดได้เฉพาะรายวิชาภาษา C++")
+    expect(languageNote("quizzes")).toBeNull()
+  })
+
+  it("Labs can't be switched on, nor sent on, in a Python course", () => {
+    expect(isFeatureAvailable(ALL_FEATURES_ON, "lab", "python")).toBe(false)
+    const off = { ...ALL_FEATURES_ON, lab: false }
+    expect(setFeature(off, "lab", true, "python")).toEqual(off)
+    expect(setFeature(off, "lab", true, "cpp").lab).toBe(true)
+    expect(parseCourseFeatures({ lab: true }, ALL_FEATURES_ON, "python")).toEqual({
+      ok: false,
+      error: "ปฏิบัติการ (Lab)เปิดได้เฉพาะรายวิชาภาษา C++",
+    })
+    // Not sent: the stored "on" is read off for the language, no error.
+    expect(parseCourseFeatures(undefined, ALL_FEATURES_ON, "python")).toEqual({ ok: true, features: off })
   })
 })

@@ -71,7 +71,7 @@ export class RunnerRejectedError extends Error {
 /** Every step's own timeout plus waiting for a slot; a job that outlasts this is retried later. */
 const REQUEST_TIMEOUT_MS = 10 * 60_000
 
-/** The Runner at `url` (the Verifier service — the same `VERIFIER_URL`) with its Bearer token. */
+/** The Runner at `url` (the Verifier service — `RUNNER_URL`, else `VERIFIER_URL`) with its Bearer token. */
 export function createHttpLabRunner({ url, token }: { url: string; token: string }): LabRunner {
   return {
     async run(request) {
@@ -105,7 +105,7 @@ export function getLabRunner(): LabRunner {
   return (
     testRunner ??
     createHttpLabRunner({
-      url: process.env.VERIFIER_URL ?? "http://localhost:2100",
+      url: process.env.RUNNER_URL ?? process.env.VERIFIER_URL ?? "http://localhost:2100",
       token: process.env.RUNNER_TOKEN ?? "",
     })
   )

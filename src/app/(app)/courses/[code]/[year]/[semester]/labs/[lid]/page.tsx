@@ -1,0 +1,71 @@
+import { notFound } from "next/navigation"
+import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
+import { getFeatureAccess } from "@/lib/courses/server"
+import { formatTerm } from "@/lib/courses/term"
+import { getDb } from "@/lib/db"
+import { listWeeks } from "@/lib/weeks/repository"
+import { findLabForCourse } from "@/lib/labs/route-helpers"
+import { CrumbLabels } from "@/components/shell/CrumbNames"
+import { LabActions } from "@/components/labs/LabActions"
+import { RefreshWhilePending } from "@/components/labs/RefreshWhilePending"
+import { weekOptions } from "@/components/labs/WeekSelect"
+import { LabPackSummary } from "@/components/labs/LabPackSummary"
+import { FixturesReport } from "@/components/labs/FixturesReport"
+
+interface PageProps {
+  params: Promise<{ code: string; year: string; semester: string; lid: string }>
+}
+
+// One Lab: every Version (newest first) with its pack and Fixtures report — Instructor/Admin (#160).
+export default async function LabPage({ params }: PageProps) {
+  const { code, year, semester, lid } = await params
+  const slug = parseCourseSlug(code, year, semester)
+  if (!slug) notFound()
+  const access = await getFeatureAccess(slug, "lab")
+  if (!access?.manager) notFound()
+
+  const db = getDb()
+  const lab = await findLabForCourse(db, slug, lid)
+  if (!lab) notFound()
+  const weeks = await listWeeks(db, slug)
+
+  return (
+    <div className="font-thai">
+      <CrumbLabels names={{ "[lid]": lab.title }} />
+      <RefreshWhilePending pending={lab.versions.some((v) => v.fixturesStatus === "pending")} />
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-primary">{lab.title}</h1>
+          <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
+        </div>
+        <LabActions
+          courseSlug={courseSlugString(slug)}
+          coursePath={buildCoursePath(slug)}
+          labId={lab.id}
+          title={lab.title}
+          weekId={lab.weekId}
+          weeks={weekOptions(weeks)}
+        />
+      </div>
+      <div className="flex flex-col gap-4">
+        {lab.versions.map((v) => (
+          <section key={v.id} className="rounded-xl border border-gray-200 bg-white p-5">
+            <h2 className="mb-3 font-medium text-slate-800">
+              Version {v.versionNo}
+              <span className="ml-2 text-xs font-normal text-slate-400">
+                {new Date(v.createdAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}
+              </span>
+            </h2>
+            <FixturesReport version={v} />
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm text-secondary">ดู pack</summary>
+              <div className="mt-3">
+                <LabPackSummary pack={v.pack} overlayFiles={v.overlayFiles} fixtureNames={v.fixtureNames} notices={v.notices} />
+              </div>
+            </details>
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}

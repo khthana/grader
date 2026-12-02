@@ -170,15 +170,23 @@ describe("POST /api/courses — Course Features", () => {
 
   afterEach(() => setTestDb(null))
 
-  it("a new course has every Feature on when none are sent", async () => {
+  it("a new course has every Feature on when none are sent — but Labs only in C++ (#160)", async () => {
     const res = await POST(postReq(newCourse, sessionFor("ins@kmitl.ac.th")))
-    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true })
+    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true, lab: false })
+    const cpp = await POST(postReq({ ...newCourse, code: "C02", language: "cpp" }, sessionFor("ins@kmitl.ac.th")))
+    expect((await cpp.json()).features.lab).toBe(true)
+  })
+
+  it("rejects Labs sent on in a language the Runner can't check, with 400 (#160)", async () => {
+    const res = await POST(postReq({ ...newCourse, features: { lab: true } }, sessionFor("ins@kmitl.ac.th")))
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.features).toBe("ปฏิบัติการ (Lab)เปิดได้เฉพาะรายวิชาภาษา C++")
   })
 
   it("stores the Features sent", async () => {
     const res = await POST(postReq({ ...newCourse, features: { quizzes: false } }, sessionFor("ins@kmitl.ac.th")))
     expect(res.status).toBe(201)
-    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: true, "graded-quiz": true })
+    expect((await res.json()).features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: true, "graded-quiz": true, lab: false })
   })
 
   it("rejects Teaching Materials without Syllabus, and a wrong-typed value, with 400", async () => {

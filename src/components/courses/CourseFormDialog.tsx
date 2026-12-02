@@ -13,7 +13,9 @@ import {
   ALL_FEATURES_ON,
   COURSE_FEATURES,
   COURSE_FEATURE_LABELS,
+  featuresForLanguage,
   isFeatureAvailable,
+  languageNote,
   setFeature,
   type CourseFeatures,
 } from "@/lib/courses/features"
@@ -117,7 +119,12 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...input, features, ...(sendCategory ? { gradedQuizCategory } : {}) }),
+        // A Feature the picked language cannot have is sent off (Labs are C++ only — #160).
+        body: JSON.stringify({
+          ...input,
+          features: featuresForLanguage(features, form.language),
+          ...(sendCategory ? { gradedQuizCategory } : {}),
+        }),
       })
       if (res.ok) {
         notify("success", isEdit ? "บันทึกรายวิชาแล้ว" : "เพิ่มรายวิชาแล้ว")
@@ -198,22 +205,29 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
           <section className="grid grid-cols-1 content-start gap-3 md:border-l md:border-slate-200 md:pl-6">
             <h3 className="text-sm font-semibold text-slate-700">ความสามารถของรายวิชา</h3>
             {COURSE_FEATURES.map((feature) => {
-              const available = isFeatureAvailable(features, feature)
+              const available = isFeatureAvailable(features, feature, form.language)
+              const checked = features[feature] && available
+              // The language picks which Features a course can have (Labs), so it shows
+              // under Programming Assignments — or under Labs while those are off.
+              const showLanguage = feature === "programming" ? features.programming : feature === "lab" && !features.programming
               return (
                 <div key={feature}>
                   <label className={`flex items-center gap-2 text-sm ${available ? "text-slate-700" : "text-slate-400"}`}>
                     <input
                       type="checkbox"
-                      checked={features[feature]}
+                      checked={checked}
                       disabled={!available}
-                      onChange={(e) => setFeatures((f) => setFeature(f, feature, e.target.checked))}
+                      onChange={(e) => setFeatures((f) => setFeature(f, feature, e.target.checked, form.language))}
                       className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-blue-500 disabled:cursor-not-allowed"
                     />
                     {COURSE_FEATURE_LABELS[feature]}
                   </label>
-                  {!available && <p className="ml-6 mt-0.5 text-xs text-slate-400">ต้องเปิดประมวลรายวิชาก่อน</p>}
-                  {/* The language only affects Problems — shown under Programming Assignments (#123). */}
-                  {feature === "programming" && features.programming && (
+                  {!available && (
+                    <p className="ml-6 mt-0.5 text-xs text-slate-400">
+                      {languageNote(feature) ?? "ต้องเปิดประมวลรายวิชาก่อน"}
+                    </p>
+                  )}
+                  {showLanguage && (
                     <div className="ml-6 mt-2">
                       <Field
                         label="ภาษาโปรแกรม *"

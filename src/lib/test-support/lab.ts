@@ -110,3 +110,17 @@ export function fakeLabRunner(script: RunnerScript = {}): LabRunner & { requests
     },
   }
 }
+
+/**
+ * A whole Lab Pack zip around `samplePackJson()` with one fixture `01.cpp`.
+ * Its default expectation passes on `fakeLabRunner()` (every step exit 0);
+ * `{ "steps.io.passed": 3 }` fails there (no output matches).
+ */
+export function samplePackZip(expected: Record<string, unknown> = { "steps.build.ok": true }): Uint8Array {
+  return zipPack({
+    "pack.json": samplePackJson(),
+    "overlay/check.cpp": "// the unit tests\n",
+    "fixtures/01.cpp": "int main() {}\n",
+    "fixtures/expected.json": { "01.cpp": expected },
+  })
+}

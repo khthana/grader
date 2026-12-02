@@ -10,7 +10,7 @@ import type { CourseFixture } from "@/lib/test-support/db"
 // #123 — the Course Feature setting is stored and edited through the course API.
 describe("Course Features — course GET/PUT and duplication", () => {
   let f: CourseFixture
-  const allOn = { syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true }
+  const allOn = { syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true, lab: false } // a Python course: no Labs (#160)
 
   function req(method: string, body?: unknown, email?: string, path = ""): NextRequest {
     const r = new NextRequest(
@@ -43,7 +43,7 @@ describe("Course Features — course GET/PUT and duplication", () => {
     const res = await put({ features: { quizzes: false, programming: false } })
     expect(res.status).toBe(200)
     const read = await (await GET(req("GET"), ctx())).json()
-    expect(read.features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: false, "graded-quiz": true })
+    expect(read.features).toEqual({ syllabus: true, materials: true, quizzes: false, programming: false, "graded-quiz": true, lab: false })
   })
 
   it("PUT without features keeps the stored setting", async () => {

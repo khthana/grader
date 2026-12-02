@@ -1,0 +1,51 @@
+import { type NextRequest, NextResponse } from "next/server"
+import type { Queryable } from "@/lib/db"
+import type { CourseKey } from "@/lib/courses/types"
+import { parseId } from "@/lib/quizzes/route-helpers"
+import { parseLabPack, type LabPackResult } from "./pack"
+import { getLabForCourse } from "./repository"
+
+/** A Lab Pack zip an instructor may upload. The pack's files themselves are checked by `parseLabPack`. */
+export const MAX_PACK_BYTES = 20 * 1024 * 1024
+
+export const labNotFound = () => NextResponse.json({ error: "Not found" }, { status: 404 })
+
+/** The Lab named by the `lid` route param, if it is this course's. */
+export async function findLabForCourse(db: Queryable, course: CourseKey, lid: string) {
+  const id = parseId(lid)
+  return id === null ? null : getLabForCourse(db, course, id)
+}
+
+type ParsedUpload = Extract<LabPackResult, { ok: true }>
+
+/**
+ * A multipart upload (`file` = the zip, optional `weekId`) parsed as a Lab Pack:
+ * the pack and the raw Week field, or the 400 / 413 to send — a broken pack
+ * gives every error with its path.
+ */
+export async function readPackUpload(
+  req: NextRequest
+): Promise<{ ok: true; parsed: ParsedUpload; weekField: FormDataEntryValue | null } | { ok: false; response: NextResponse }> {
+  const refuse = (status: number, error: string, errors?: { path: string; message: string }[]) => ({
+    ok: false as const,
+    response: NextResponse.json(errors ? { error, errors } : { error }, { status }),
+  })
+  // Room for the multipart envelope around a zip at the size limit.
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_PACK_BYTES + 1024 * 1024) {
+    return refuse(413, "ไฟล์ใหญ่เกิน 20 MB")
+  }
+  const form = await req.formData().catch(() => null)
+  const file = form?.get("file")
+  if (!(file instanceof File)) return refuse(400, "ไม่พบไฟล์ที่อัปโหลด")
+  if (file.size > MAX_PACK_BYTES) return refuse(413, "ไฟล์ใหญ่เกิน 20 MB")
+  const parsed = parseLabPack(new Uint8Array(await file.arrayBuffer()))
+  if (!parsed.ok) return refuse(400, "Lab Pack ใช้ไม่ได้", parsed.errors)
+  return { ok: true, parsed, weekField: form!.get("weekId") }
+}
+
+/** A form's Week field: absent or "" → null, a positive integer → its id, else invalid. */
+export function parseWeekField(value: FormDataEntryValue | null): { ok: true; weekId: number | null } | { ok: false } {
+  if (value === null || value === "") return { ok: true, weekId: null }
+  const id = typeof value === "string" ? parseId(value) : null
+  return id === null ? { ok: false } : { ok: true, weekId: id }
+}

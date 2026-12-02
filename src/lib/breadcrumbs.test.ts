@@ -153,6 +153,7 @@ describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
     expect(labels("problems/new")).toEqual(["โจทย์ปัญหา", "สร้างโจทย์"])
     expect(labels("quizzes/new")).toEqual(["แบบทดสอบ", "นำเข้าแบบทดสอบ"])
     expect(labels("graded-quizzes/new")).toEqual(["แบบทดสอบย่อย", "นำเข้าแบบทดสอบย่อย"])
+    expect(labels("labs/new")).toEqual(["ปฏิบัติการ", "อัปโหลด Lab Pack"])
   })
 
   it("a Quiz round reads Pre-test / Post-test; the Quiz id stays", () => {

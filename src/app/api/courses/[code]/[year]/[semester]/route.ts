@@ -33,7 +33,11 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
   }
 
   // Course Features are optional — omitted keeps the stored setting (#123).
-  const features = parseCourseFeatures(body.features, course.features)
+  const features = parseCourseFeatures(
+    body.features,
+    course.features,
+    typeof body.language === "string" ? body.language : course.language
+  )
   if (!features.ok) {
     return NextResponse.json({ errors: { features: features.error } }, { status: 400 })
   }
