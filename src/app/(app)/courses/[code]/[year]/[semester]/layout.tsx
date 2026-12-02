@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation"
-import { parseCourseSlug } from "@/lib/courses/slug"
+import { buildCoursePath, courseSlugString, parseCourseSlug } from "@/lib/courses/slug"
 import { getCourseAccess } from "@/lib/courses/server"
+import { isFeatureOn } from "@/lib/courses/features"
+import { ReverifyBanner } from "@/components/graded-quizzes/ReverifyBanner"
 
 export default async function CourseLayout({
   children,
@@ -14,6 +16,14 @@ export default async function CourseLayout({
   if (!slug) notFound()
   // Entitlement, not just existence (#73): a user with no link to this course
   // (not on its staff, not enrolled, not Admin) gets a 404 for every page in it.
-  if (!(await getCourseAccess(slug))) notFound()
-  return <>{children}</>
+  const access = await getCourseAccess(slug)
+  if (!access) notFound()
+  // Managers see on every page of the course which Graded Quizzes need verifying again (#180).
+  const banner = access.manager && isFeatureOn(access.course, "graded-quiz")
+  return (
+    <>
+      {banner && <ReverifyBanner courseSlug={courseSlugString(slug)} coursePath={buildCoursePath(slug)} />}
+      {children}
+    </>
+  )
 }

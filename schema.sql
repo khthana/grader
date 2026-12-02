@@ -364,6 +364,10 @@ CREATE TABLE IF NOT EXISTS graded_quiz_versions (
   UNIQUE (graded_quiz_id, version_no)
 );
 
+-- When a "verify ใหม่" of this Version started (#180): claimed only while null or
+-- older than 5 minutes, cleared when it ends — so two verifies never overlap.
+ALTER TABLE graded_quiz_versions ADD COLUMN IF NOT EXISTS verify_started_at TIMESTAMPTZ;
+
 -- Sitting Windows and Graded Attempts (#136) — scripts/migrate-019-graded-quiz-sittings.sql.
 -- One window per (Graded Quiz × Group); group_key '' = ไม่ระบุกลุ่ม. Half-open
 -- [opens_at, closes_at). access_code is drawn anew whenever opens_at is set or moved.

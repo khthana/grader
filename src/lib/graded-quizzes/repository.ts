@@ -211,6 +211,34 @@ export async function setVersionVerification(db: Queryable, versionId: number, r
   )
 }
 
+/** How long a "verify ใหม่" holds its Version before another may take it (a crashed one doesn't block forever). */
+export const VERIFY_CLAIM_MS = 5 * 60_000
+
+/**
+ * Claim the Version for one verify (#180): only when free, or claimed longer than
+ * `VERIFY_CLAIM_MS` ago. True = claimed, stamped `now` — release with the same `now`.
+ */
+export async function claimVerify(db: Queryable, versionId: number, now: Date): Promise<boolean> {
+  const { rows } = await db.query(
+    `UPDATE graded_quiz_versions SET verify_started_at = $2
+     WHERE id = $1::int AND (verify_started_at IS NULL OR verify_started_at < $3)
+     RETURNING id`,
+    [versionId, now, new Date(now.getTime() - VERIFY_CLAIM_MS)]
+  )
+  return rows.length > 0
+}
+
+/**
+ * The verify that claimed `versionId` at `claimedAt` ended (whatever came of it).
+ * Clears only its own claim — one that ran past `VERIFY_CLAIM_MS` may since have been taken.
+ */
+export async function releaseVerify(db: Queryable, versionId: number, claimedAt: Date): Promise<void> {
+  await db.query(
+    `UPDATE graded_quiz_versions SET verify_started_at = NULL WHERE id = $1::int AND verify_started_at = $2`,
+    [versionId, claimedAt]
+  )
+}
+
 type QuizRowWrite = Pick<
   GradedQuizRecord,
   "weekId" | "key" | "title" | "description" | "timeLimitMin" | "timeLimitOverrideMin"
