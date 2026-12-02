@@ -3,7 +3,8 @@
 // Docker and the image (`docker compose build verifier`, or VERIFIER_IMAGE=<tag>).
 // Not part of `npm test`; run `npm run test:verifier`. R1–R10 are the
 // acceptance tests of requirement/SPEC_Lab_Grader.md §10.1; R15 starts a second
-// container with less memory; R16 looks for leftover processes as root.
+// container with less memory; R16 looks for leftover processes as root; closing a
+// slot (#185) runs a container with the server's test-only settings.
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -690,6 +691,8 @@ describe("Runner — what a step is given (ADR 0016 amendment)", () => {
     expect(service).toContain("shm_size: 64m")
     expect(service).toContain('security_opt: ["no-new-privileges:true"]')
     expect(service.match(/^\s+- \/[^\n]*:rw,/gm)).toHaveLength(SANDBOX_TMPFS.length)
+    // The test-only settings (#185) are never deployed.
+    expect(compose).not.toContain("RUNNER_TEST_")
   })
 })
 
@@ -856,3 +859,76 @@ describe("Runner — R16: nothing a step leaves behind reaches the next step or 
     expect(zombies()).toEqual([])
   }, 120_000)
 })
+
+describe("Runner — a slot that can't be cleaned is closed, re-checked, reopened (#185)", () => {
+  // Test-only server settings: a root-only file naming uids the clean-up treats as
+  // never clean, and a short re-check interval. Compose sets neither.
+  const STUCK_FILE = "/root/stuck-uids"
+  // slot_ids: slot 0 = build 20000 / run 20001, slot 1 = build 20002 / run 20003.
+  const RUN_UID = [20001, 20003]
+  let stuck = { container: "", base: "" }
+
+  beforeAll(async () => {
+    stuck = await startRunner([
+      ...SANDBOX_FLAGS,
+      "-e", `RUNNER_TEST_STUCK_UIDS_FILE=${STUCK_FILE}`,
+      "-e", "RUNNER_TEST_RECHECK_S=1",
+    ])
+  }, 30_000)
+
+  afterAll(() => {
+    try {
+      // Already gone when the last test made it exit (it runs with --rm).
+      if (stuck.container && docker("ps", "-aq", "--filter", `id=${stuck.container}`)) docker("rm", "-f", stuck.container)
+    } catch {
+      // removed meanwhile
+    }
+  })
+
+  const setStuck = (uids: number[]) =>
+    docker("exec", stuck.container, "sh", "-c", `printf '%s\\n' ${uids.join(" ")} > ${STUCK_FILE}`)
+  const health = async () =>
+    ((await (await fetch(`${stuck.base}/health`)).json()) as { runner: { running: number; queued: number; concurrency: number; closed: number } }).runner
+  const echo = (id = "echo") => run({}, [{ id, argv: ["echo", "ok"], timeout_s: 5 }], {}, stuck.base)
+  /** Wait (up to `ms`) until `check` holds. */
+  async function until(check: () => Promise<boolean> | boolean, ms: number) {
+    for (const end = Date.now() + ms; Date.now() < end; await pause(200)) if (await check()) return true
+    return check()
+  }
+
+  it("a fresh server reports closed: 0", async () => {
+    expect(await health()).toMatchObject({ concurrency: CONCURRENCY, closed: 0, running: 0 })
+  })
+
+  it("a job on a slot whose uid stays dirty closes it; jobs still run on the other", async () => {
+    // (forced_dirty applies to every clean-up of that uid — after each step and at the job's end.)
+    setStuck([RUN_UID[0]])
+    // A fresh server hands out slot 0 first.
+    expect((await echo()).steps[0].stdout).toBe("ok\n")
+    expect((await health()).closed).toBe(1)
+    for (let i = 0; i < 3; i++) expect((await echo(`more-${i}`)).steps[0].stdout).toBe("ok\n")
+    expect((await health()).closed).toBe(1)
+  }, 30_000)
+
+  it("once clean again, the re-check reopens it", async () => {
+    setStuck([])
+    expect(await until(async () => (await health()).closed === 0, 10_000)).toBe(true)
+    // Both slots take jobs again: two 1 s jobs at once end together, not one after the other.
+    const started = Date.now()
+    const both = await Promise.all([
+      run({}, [{ id: "a", argv: ["sleep", "1"], timeout_s: 5 }], {}, stuck.base),
+      run({}, [{ id: "b", argv: ["sleep", "1"], timeout_s: 5 }], {}, stuck.base),
+    ])
+    expect(both.map((r) => r.steps[0].exit)).toEqual([0, 0])
+    expect(Date.now() - started).toBeLessThan(1900)
+  }, 30_000)
+
+  it("when every slot is closed the server exits (Compose would restart it)", async () => {
+    setStuck(RUN_UID)
+    // One job per slot (at once, so each takes its own); each reply still comes back.
+    await Promise.all([echo("x"), echo("y")])
+    const running = () => docker("ps", "-q", "--filter", `id=${stuck.container}`)
+    expect(await until(() => running() === "", 15_000)).toBe(true)
+  }, 40_000)
+})
+

@@ -36,6 +36,8 @@ can read and execute the build but not write the folder — so a program can't
 change the binary or leave a file for the next step. /tmp is the container's
 (umask 077 for program steps); whatever the slot's uids left there is deleted
 with the job folder. After every step each slot uid's processes are killed.
+A slot whose uids can't be cleaned is closed — no new job — and re-checked every
+RECHECK_S; when the last open slot closes, the server exits (Compose restarts it).
 
 /verify and /run share the RUNNER_CONCURRENCY slots and one waiting line,
 ordered verify > lab > regrade (spec §3.5); both need the Bearer token, and the
@@ -290,6 +292,7 @@ def verify(req):
     try:
         return verify_in(source, flags, stdin, check)
     finally:
+        # Clean: /verify's processes run as VERIFY_UID, never the slot's uids.
         SLOTS.give(slot)
 
 
@@ -371,6 +374,21 @@ MEMORY_MIN_MB, MEMORY_MAX_MB = 16, 1024
 POLL_S = 0.02
 # World-writable places a program could leave something in; cleaned per job.
 SHARED_TMP = ("/tmp", "/var/tmp", "/dev/shm", "/dev/mqueue", "/run/lock")
+# How often a closed slot's uids are cleaned again (#185).
+RECHECK_S = float(os.environ.get("RUNNER_TEST_RECHECK_S", "60"))
+# Test only (never in Compose): a root-owned file listing uids the clean-up must
+# treat as never clean, so closing / reopening / exiting can be tested.
+TEST_STUCK_UIDS_FILE = os.environ.get("RUNNER_TEST_STUCK_UIDS_FILE", "")
+
+
+def forced_dirty(uid):
+    if not TEST_STUCK_UIDS_FILE:
+        return False
+    try:
+        with open(TEST_STUCK_UIDS_FILE, encoding="ascii") as f:
+            return str(uid) in f.read().split()
+    except OSError:
+        return False
 
 
 def slot_ids(slot):
@@ -389,11 +407,14 @@ PRIORITIES = {"verify": 0, "lab": 1, "regrade": 2}
 
 class Slots:
     """RUNNER_CONCURRENCY jobs at once — /verify and /run alike. Up to RUNNER_QUEUE_MAX
-    more wait, best priority first; past that, Busy (a verify is never refused)."""
+    more wait, best priority first; past that, Busy (a verify is never refused).
+    A slot given back dirty is closed: it takes no job until reopen()."""
 
     def __init__(self, concurrency, queue_max):
         self.concurrency, self.queue_max = concurrency, queue_max
         self.free = list(range(concurrency))
+        self.closed = set()
+        self.exiting = False  # every slot closed: the server is about to exit
         self.waiting = []  # (priority, arrival) of every job waiting, kept sorted
         self.arrivals = 0
         self.cond = threading.Condition()
@@ -416,17 +437,40 @@ class Slots:
                 self.cond.notify_all()
             return self.free.pop(0)
 
-    def give(self, slot):
+    def give(self, slot, clean=True):
+        """Back to the free list — or, when its uids couldn't be cleaned, closed.
+        Returns True when that closed the last open slot."""
         with self.cond:
+            if clean:
+                self.free.append(slot)
+                self.cond.notify_all()
+                return False
+            self.closed.add(slot)
+            self.exiting = len(self.closed) == self.concurrency
+            return self.exiting
+
+    def closed_slots(self):
+        with self.cond:
+            return sorted(self.closed)
+
+    def reopen(self, slot):
+        """Back in service — unless the server is already on its way out (a job
+        started now would be killed by the exit)."""
+        with self.cond:
+            if self.exiting:
+                return False
+            self.closed.discard(slot)
             self.free.append(slot)
             self.cond.notify_all()
+            return True
 
     def status(self):
         with self.cond:
             return {
-                "running": self.concurrency - len(self.free),
+                "running": self.concurrency - len(self.free) - len(self.closed),
                 "queued": len(self.waiting),
                 "concurrency": self.concurrency,
+                "closed": len(self.closed),
             }
 
 
@@ -569,7 +613,7 @@ def kill_uid(uid, gid):
                 os._exit(0)
         os.waitpid(pid, 0)
         time.sleep(0.01)
-    return True
+    return not forced_dirty(uid)
 
 
 def step_limits(uid, gid, umask, cpu_s, file_size):
@@ -661,7 +705,7 @@ def run_step(step, jobdir, ids, output_max):
         os.killpg(p.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         pass
-    kill_uid(uid, gid)
+    clean = kill_uid(uid, gid)
     p.wait()
     for t in readers:
         t.join(5)
@@ -685,6 +729,7 @@ def run_step(step, jobdir, ids, output_max):
         "truncated": out_cut or err_cut,
         "duration_ms": int((time.monotonic() - started) * 1000),
         "killed": killed,
+        "clean": clean,  # run_job takes it out: whether the uid was clean after the step
     }
 
 
@@ -745,6 +790,7 @@ def run_job(job):
     build_uid, run_uid, gid = ids = slot_ids(slot)
     job_id = secrets.token_hex(8)
     jobdir = os.path.join(JOBS_DIR, job_id)
+    clean = True
     try:
         make_jobdir(jobdir, job["files"], build_uid, gid)
         results, failed = [], False
@@ -754,19 +800,54 @@ def run_job(job):
                                 "duration_ms": 0, "killed": None, "skipped": True})
                 continue
             r = run_step(step, jobdir, ids, job["output_max"])
+            clean = r.pop("clean", True) and clean
             # Never the files or the output: who ran what, how it ended.
             sys.stderr.write(f"runner: job={job_id} step={step['id']!r} exit={r['exit']} ms={r['duration_ms']} killed={r['killed']}\n")
             failed = failed or r["exit"] != 0 or r["killed"] is not None
             results.append({"id": step["id"], **r})
         return {"identity": TOOLCHAIN, "steps": results}
     finally:
-        kill_uid(build_uid, gid)
-        kill_uid(run_uid, gid)
+        clean = clean_slot(slot) and clean
         shutil.rmtree(jobdir, ignore_errors=True)
-        clean_shared_tmp({build_uid, run_uid})
-        remove_ipc(build_uid, gid)
-        remove_ipc(run_uid, gid)
-        SLOTS.give(slot)
+        give_back(slot, clean)
+
+
+def clean_slot(slot):
+    """Kill both of the slot's uids' processes and delete what they left in /tmp and
+    IPC. Returns whether both uids are clean."""
+    build_uid, run_uid, gid = slot_ids(slot)
+    clean = all([kill_uid(build_uid, gid), kill_uid(run_uid, gid)])
+    clean_shared_tmp({build_uid, run_uid})
+    remove_ipc(build_uid, gid)
+    remove_ipc(run_uid, gid)
+    return clean
+
+
+def left_in(slot):
+    """How many live processes a slot's uids still have."""
+    build_uid, run_uid, _ = slot_ids(slot)
+    return len(uid_pids(build_uid)) + len(uid_pids(run_uid))
+
+
+def give_back(slot, clean):
+    """Free the slot, or close it (no new job) when a clean-up of its uids — after a
+    step or the job — failed. With no open slot left, exit — a second later, so the
+    job's reply still goes out — and let Compose's restart bring the Runner back."""
+    left = 0 if clean else left_in(slot)  # before give: once reopened, a new job's would count
+    if SLOTS.give(slot, clean):
+        sys.stderr.write(f"runner: slot {slot} closed ({left} processes left) — no open slot left, exiting\n")
+        threading.Timer(1.0, os._exit, args=(1,)).start()
+    elif not clean:
+        sys.stderr.write(f"runner: slot {slot} closed ({left} processes left), re-checked every {RECHECK_S:g} s\n")
+
+
+def recheck_closed_slots():
+    """Every RECHECK_S, clean each closed slot's uids again; reopen it once clean."""
+    while True:
+        time.sleep(RECHECK_S)
+        for slot in SLOTS.closed_slots():
+            if clean_slot(slot) and SLOTS.reopen(slot):
+                sys.stderr.write(f"runner: slot {slot} reopened (0 processes left)\n")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -856,4 +937,5 @@ if __name__ == "__main__":
             print(json.dumps({"error": str(e)}))
             sys.exit(2)
     else:
+        threading.Thread(target=recheck_closed_slots, daemon=True).start()
         ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

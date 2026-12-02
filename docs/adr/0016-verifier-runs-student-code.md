@@ -203,3 +203,36 @@ process of the leftover's uid while the job's next step runs as the slot's other
 and none of any slot uid after the job and after the next job. A control test shows
 the reader does see a running step's process. Ten jobs of
 endless forkers in a row leave no zombie of any slot uid.
+
+### A slot whose uids can't be cleaned is closed (#185)
+
+When a clean-up of either slot uid (after one of the job's steps, or at the job's
+end) still finds processes after 2 s, the slot is **closed** once the job ends: it takes no new job, and waiting jobs keep their
+priority order on the open slots. A background thread cleans each closed slot's uids
+again every 60 s and reopens the slot once they're clean. `/health`'s `runner` gains
+`closed`. Closing and reopening are logged with the slot and the number of processes
+left, never a file's contents.
+
+Why close the slot instead of restarting the server at once: a restart would fail
+every job running in the other slot, while a closed slot only slows the Runner down.
+A leftover process can't reach anything on its own uid while no job runs there.
+
+When the last open slot closes, the server logs it and exits with status 1, a second
+later so the job's reply still goes out; from then on no slot reopens, since a job
+started then would die with the server. Compose's `restart: unless-stopped` brings
+it back, and a new container has no leftover process.
+
+Two test-only settings make this testable. Compose sets neither, and a test checks
+that:
+
+- `RUNNER_TEST_STUCK_UIDS_FILE` names a root-owned file of uids the clean-up treats
+  as never clean (a file, not a list in the environment, so a test can clear it while
+  the server runs);
+- `RUNNER_TEST_RECHECK_S` sets the re-check interval.
+
+`verifier/runner.test.ts` ("a slot that can't be cleaned is closed, re-checked,
+reopened") checks three things:
+
+- a job on the stuck slot closes it, and jobs still run on the other slot;
+- clearing the file reopens it;
+- with every slot stuck, the container stops.
