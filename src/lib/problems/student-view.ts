@@ -1,10 +1,11 @@
-import { PROGRAM_RESULT_ID, type GradeResult, type TestResult } from "@/types"
+import { PROGRAM_RESULT_ID, type GradeResult, type TestResult, type UnitFailure } from "@/types"
 import type { ProblemType } from "./problem-type"
 
 // Student View (#84): the one place that decides what a viewer may see of a
 // Problem or a GradeResult. Staff (of this course) see everything raw; a
 // Student never sees a hidden Test Case (#71, PRD.md #22), the Unit Test Code
-// (the grader's answer key), or anything of a unit run (#79). Callers pass the
+// (the grader's answer key), or anything a unit run prints (#79) — only its
+// Unit Check report (#169). Callers pass the
 // viewer's course access and never branch on `staff` to redact.
 
 export interface Viewer {
@@ -38,9 +39,12 @@ export function problemFor<T extends ViewableProblem>(viewer: Viewer, problem: T
 // result may show beyond that depends on where it came from:
 //  - a visible io case: everything.
 //  - the io compile failure: the gcc error (the student's own code) — never output.
-//  - anything else — a hidden case, the unit block, an unknown id: pass/fail only.
+//  - a unit Test Item (#169): its number, and for the failing one the assert's
+//    message, why it failed and the line in the Student's own code — never
+//    what the program printed, the traceback, or any line of the Unit Test Code.
+//  - anything else — a hidden case, an unknown id: pass/fail only.
 //    Any output could leak the hidden input or answer (a program can echo stdin
-//    to stderr); unit code shares the file with the tests, so it can print them.
+//    to stderr; unit code runs beside the tests, so it can print their values).
 // The stored Submission keeps the full results for staff.
 export function gradeResultFor(
   viewer: Viewer,
@@ -51,6 +55,7 @@ export function gradeResultFor(
   const isUnit = problem.problemType === "unit"
   const shown = new Set(isUnit ? [] : sampleTestCases(problem).map((tc) => tc.id))
   const view = (r: TestResult): TestResult => {
+    if (isUnit) return unitItemFor(r)
     if (shown.has(r.testCaseId)) return r
     if (!isUnit && r.testCaseId === PROGRAM_RESULT_ID) {
       return { ...r, expectedOutput: "", actualOutput: "" }
@@ -65,4 +70,29 @@ export function gradeResultFor(
     }
   }
   return { ...result, results: result.results.map(view) }
+}
+
+// One unit Test Item for a Student, built field by field (fails closed).
+function unitItemFor(r: TestResult): TestResult {
+  const item: TestResult = {
+    testCaseId: r.testCaseId,
+    passed: r.passed,
+    executionTime: r.executionTime,
+    expectedOutput: "",
+    actualOutput: "",
+  }
+  const f = r.unitFailure
+  if (!r.passed && f) item.unitFailure = unitFailureFor(f)
+  return item
+}
+
+// The broken-tests and runner reasons carry no detail for a Student.
+function unitFailureFor(f: UnitFailure): UnitFailure {
+  const shown: UnitFailure = { item: f.item, kind: f.kind }
+  if (f.kind === "tests" || f.kind === "runner" || f.kind === "output") return shown
+  if (f.kind === "assertion" && f.message !== undefined) shown.message = f.message
+  if (f.errorType !== undefined) shown.errorType = f.errorType
+  if (f.errorMessage !== undefined) shown.errorMessage = f.errorMessage
+  if (f.line !== undefined) shown.line = f.line
+  return shown
 }

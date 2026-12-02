@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config"
+import { configDefaults, defineConfig } from "vitest/config"
 import { fileURLToPath } from "node:url"
 
 export default defineConfig({
@@ -6,6 +6,8 @@ export default defineConfig({
     environment: "node",
     globals: true,
     include: ["src/**/*.test.ts"],
+    // Needs a real Piston engine — `npm run test:piston`.
+    exclude: [...configDefaults.exclude, "src/**/*.piston.test.ts"],
   },
   resolve: {
     alias: {

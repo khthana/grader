@@ -1,27 +1,19 @@
 import { describe, it, expect } from "vitest"
 import { gradeSubmission, type CodeRunner, type GradableProblem } from "./index"
-import type { TestResult } from "@/types"
+import type { TestResult, UnitCheckReport } from "@/types"
 
 // A fake CodeRunner — the second adapter that earns the seam. Grading is
 // tested with no network and no module mocking; we script the runner's output.
 function fakeRunner(opts: {
   testCases?: (cases: { id: number }[]) => TestResult[]
-  unit?: TestResult
+  unit?: UnitCheckReport
 }): CodeRunner {
   return {
     async runTestCases(_code, cases) {
       return opts.testCases ? opts.testCases(cases) : []
     },
     async runUnitTestBlock() {
-      return (
-        opts.unit ?? {
-          testCaseId: 0,
-          passed: true,
-          actualOutput: "",
-          expectedOutput: "",
-          executionTime: 0,
-        }
-      )
+      return opts.unit ?? { items: 1, passing: 1, failure: null, log: "" }
     },
   }
 }
@@ -97,24 +89,63 @@ describe("gradeSubmission", () => {
     expect(result.pointsMax).toBe(10)
   })
 
-  it("unit mode pass: all-or-nothing pointsEarned = problem.score", async () => {
-    const problem = ioProblem({ problemType: "unit", score: 25, unitTestCode: "assert add(1,2)==3" })
-    const runner = fakeRunner({
-      unit: { testCaseId: 0, passed: true, actualOutput: "", expectedOutput: "", executionTime: 0 },
+  describe("unit mode — Unit Check (#169)", () => {
+    const unit = (score: number) => ioProblem({ problemType: "unit", score, unitTestCode: "assert add(1,2)==3" })
+    const report = (over: Partial<UnitCheckReport>): UnitCheckReport => ({
+      items: 8,
+      passing: 8,
+      failure: null,
+      log: "",
+      ...over,
     })
-    const result = await gradeSubmission(problem, "def add(a,b): return a+b", runner)
-    expect(result.pointsEarned).toBe(25)
-    expect(result.pointsMax).toBe(25)
-  })
 
-  it("unit mode fail: pointsEarned = 0, traceback preserved", async () => {
-    const problem = ioProblem({ problemType: "unit", score: 25, unitTestCode: "assert add(1,2)==3" })
-    const runner = fakeRunner({
-      unit: { testCaseId: 0, passed: false, actualOutput: "", expectedOutput: "", executionTime: 0, error: "AssertionError" },
+    it("every Test Item passing → the full score", async () => {
+      const result = await gradeSubmission(unit(25), "x", fakeRunner({ unit: report({}) }))
+      expect(result).toMatchObject({ pointsEarned: 25, pointsMax: 25, totalTests: 8, passedTests: 8 })
+      expect(result.results.map((r) => [r.testCaseId, r.passed])).toEqual(
+        [1, 2, 3, 4, 5, 6, 7, 8].map((k) => [k, true])
+      )
+      expect(result.feedback).toBe("ผ่านทุกข้อ!")
     })
-    const result = await gradeSubmission(problem, "def add(a,b): return 99", runner)
-    expect(result.pointsEarned).toBe(0)
-    expect(result.results[0].error).toContain("AssertionError")
+
+    it("a Passing Run of k of n → score × k ÷ n, rounded down to 2 decimals", async () => {
+      const failure = { item: 6, kind: "assertion" as const, message: "กรณีลิสต์ว่าง" }
+      const result = await gradeSubmission(
+        unit(10),
+        "x",
+        fakeRunner({ unit: report({ items: 8, passing: 5, failure, log: "Traceback…" }) })
+      )
+      expect(result).toMatchObject({ pointsEarned: 6.25, pointsMax: 10, totalTests: 8, passedTests: 5 })
+      const last = result.results[result.results.length - 1]
+      expect(last).toMatchObject({ testCaseId: 6, passed: false, unitFailure: failure, error: "Traceback…" })
+      expect(result.feedback).toContain("5/8")
+    })
+
+    it("rounds down: 10 × 2 ÷ 3 = 6.66", async () => {
+      const failure = { item: 3, kind: "error" as const }
+      const result = await gradeSubmission(unit(10), "x", fakeRunner({ unit: report({ items: 3, passing: 2, failure }) }))
+      expect(result.pointsEarned).toBe(6.66)
+    })
+
+    it("a load error → 0, reported as the only result", async () => {
+      const failure = { item: 0, kind: "load" as const, errorType: "SyntaxError", line: 7 }
+      const result = await gradeSubmission(unit(10), "x", fakeRunner({ unit: report({ passing: 0, failure }) }))
+      expect(result.pointsEarned).toBe(0)
+      expect(result.results).toEqual([expect.objectContaining({ testCaseId: 0, passed: false, unitFailure: failure })])
+    })
+
+    it("a premature end or a timeout keeps the Passing Run before it", async () => {
+      for (const kind of ["ended", "timeout"] as const) {
+        const failure = { item: 3, kind }
+        const result = await gradeSubmission(unit(10), "x", fakeRunner({ unit: report({ items: 4, passing: 2, failure }) }))
+        expect(result.pointsEarned).toBe(5)
+      }
+    })
+
+    it("no Test Item → 0", async () => {
+      const result = await gradeSubmission(unit(10), "x", fakeRunner({ unit: report({ items: 0, passing: 0 }) }))
+      expect(result).toMatchObject({ pointsEarned: 0, results: [] })
+    })
   })
 
   it("blacklist violation: scores zero without running code; io pointsMax = all cases", async () => {
@@ -133,7 +164,7 @@ describe("gradeSubmission", () => {
     const problem = ioProblem({ problemType: "unit", score: 25, whitelist: ["def"] })
     const runner: CodeRunner = {
       async runTestCases() { return [] },
-      async runUnitTestBlock() { ran = true; return { testCaseId: 0, passed: true, actualOutput: "", expectedOutput: "", executionTime: 0 } },
+      async runUnitTestBlock() { ran = true; return { items: 1, passing: 1, failure: null, log: "" } },
     }
     const result = await gradeSubmission(problem, "x = 1 + 1", runner)
     expect(result.pointsEarned).toBe(0)
@@ -149,7 +180,7 @@ describe("gradeSubmission", () => {
         return [pass(1, "A")]
       },
       async runUnitTestBlock() {
-        return { testCaseId: 0, passed: true, actualOutput: "", expectedOutput: "", executionTime: 0 }
+        return { items: 1, passing: 1, failure: null, log: "" }
       },
     }
     await gradeSubmission(ioProblem({ language: "c" }), "int main(){}", runner)

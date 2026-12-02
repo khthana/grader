@@ -61,29 +61,56 @@ describe("runTestCases — errored", () => {
   })
 })
 
+// The Unit Check adapter (#169): sends the harness, reads its report. The
+// harness itself runs against real Python in unit-check.piston.test.ts.
 describe("runUnitTestBlock", () => {
-  it("passed:true when the combined code exits cleanly (all asserts pass)", async () => {
-    mockPiston({ stdout: "", stderr: "", code: 0 })
-    const result = await runUnitTestBlock("def add(a,b): return a+b", "assert add(1,2) == 3")
-    expect(result.passed).toBe(true)
-  })
+  it("sends the fixed harness, the nonce + codes on stdin, and reads the nonce-tagged report", async () => {
+    const fetchMock = vi.fn(async (_url: string, init: { body: string }) => {
+      const { nonce } = JSON.parse(JSON.parse(init.body).stdin)
+      return {
+        ok: true,
+        json: async () => ({
+          run: { stdout: `
+${nonce} items 2
 
-  it("passed:false with traceback in error when an assert fails (non-zero exit)", async () => {
-    mockPiston({
-      stdout: "",
-      stderr: "Traceback (most recent call last):\n  ...\nAssertionError",
-      code: 1,
+${nonce} loaded
+${nonce} pass 1
+${nonce} pass 2
+${nonce} done
+`, stderr: "", code: 0, signal: null },
+        }),
+      }
     })
-    const result = await runUnitTestBlock("def add(a,b): return 0", "assert add(1,2) == 3")
-    expect(result.passed).toBe(false)
-    expect(result.error).toContain("AssertionError")
+    vi.stubGlobal("fetch", fetchMock)
+    const report = await runUnitTestBlock("def add(a,b): return a+b", "assert add(1,2) == 3")
+    expect(report).toEqual({ items: 2, passing: 2, failure: null, log: "" })
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.files[0].content).not.toContain("assert add(1,2) == 3")
+    expect(JSON.parse(body.stdin)).toMatchObject({ student: "def add(a,b): return a+b", tests: "assert add(1,2) == 3" })
   })
 
-  it("passed:false with error when piston fetch throws", async () => {
+  it("a fresh nonce every run", async () => {
+    const nonces: string[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        nonces.push(JSON.parse(JSON.parse(init.body).stdin).nonce)
+        return { ok: true, json: async () => ({ run: { stdout: "", stderr: "", code: 0, signal: null } }) }
+      })
+    )
+    await runUnitTestBlock("x", "assert x")
+    await runUnitTestBlock("x", "assert x")
+    expect(nonces[0]).not.toBe(nonces[1])
+  })
+
+  it("Piston unreachable → a runner failure, the reason in the staff log", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network error")))
-    const result = await runUnitTestBlock("x = 1", "assert x == 1")
-    expect(result.passed).toBe(false)
-    expect(result.error).toContain("network error")
+    expect(await runUnitTestBlock("x = 1", "assert x == 1")).toEqual({
+      items: 0,
+      passing: 0,
+      failure: { item: 0, kind: "runner" },
+      log: "network error",
+    })
   })
 })
 

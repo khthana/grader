@@ -8,13 +8,13 @@ import {
   type CodeRunner,
   type GradableProblem,
 } from "./index"
-import type { TestResult } from "@/types"
+import type { TestResult, UnitCheckReport } from "@/types"
 
 function result(over: Partial<TestResult>): TestResult {
   return { testCaseId: 1, passed: false, actualOutput: "", expectedOutput: "", executionTime: 0, ...over }
 }
 
-function fakeRunner(opts: { testCases?: TestResult[]; unit?: TestResult }): CodeRunner & {
+function fakeRunner(opts: { testCases?: TestResult[]; unit?: UnitCheckReport }): CodeRunner & {
   calls: { cases: unknown[]; language: string }[]
 } {
   const calls: { cases: unknown[]; language: string }[] = []
@@ -25,7 +25,7 @@ function fakeRunner(opts: { testCases?: TestResult[]; unit?: TestResult }): Code
       return opts.testCases ?? []
     },
     async runUnitTestBlock() {
-      return opts.unit ?? result({ testCaseId: 0, passed: true })
+      return opts.unit ?? { items: 1, passing: 1, failure: null, log: "" }
     },
   }
 }
@@ -78,8 +78,10 @@ describe("verifyReferenceSolution (io)", () => {
 })
 
 describe("verifyReferenceSolution (unit)", () => {
-  it("runs the block once; ok = passed, stderr = the traceback", async () => {
-    const runner = fakeRunner({ unit: result({ testCaseId: 0, passed: false, error: "AssertionError" }) })
+  it("runs the Unit Check once; ok = every Test Item passed, stderr = the staff log", async () => {
+    const runner = fakeRunner({
+      unit: { items: 2, passing: 1, failure: { item: 2, kind: "assertion" }, log: "AssertionError" },
+    })
     const outputs = await verifyReferenceSolution(
       { code: "def f(): pass", problemType: "unit", unitTestCode: "assert f()" },
       "python",

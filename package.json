@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:verifier": "vitest run --config vitest.verifier.config.ts",
+    "test:piston": "vitest run --config vitest.piston.config.ts",
     "db:setup": "tsx scripts/setup-db.ts"
   },
   "dependencies": {

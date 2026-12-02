@@ -280,7 +280,9 @@ written. `buildProblemDraft` is the one place this happens.
 ### Student View (มุมมองนักศึกษา)
 What a viewer may see of a **Problem** or a grading result (#84). Course staff see
 everything. A Student never sees a hidden **Test Case**, the **Unit Test Code**, or
-anything of a unit run beyond pass/fail. Of an io result, they see output only for a
+anything a unit run prints. Of a unit run they see the **Unit Check** report: which
+**Test Items** passed, and for the first failing one its number, its assert message and
+why it failed. Of an io result, they see output only for a
 visible case. `problemFor` / `gradeResultFor` in `student-view.ts` are the one
 definition; the stored **Submission** keeps full results for staff.
 
@@ -325,10 +327,10 @@ A **Week** whose `is_released` flag is `true`. Only Released Weeks are visible t
 ### Problem Type (ประเภทโจทย์)
 One of `"io"` or `"unit"`, set per **Problem** by the Instructor. Controls how the grader runs student code.
 - `"io"` (default) — stdin/stdout comparison: student code reads from stdin, grader compares stdout to expected output. Scored per **Test Case**.
-- `"unit"` — the Instructor writes a single **Unit Test Code** block (assert statements); the student's code is prepended and the block runs once. **All-or-nothing** scoring against the Problem's `score`.
+- `"unit"` — the Instructor writes a single **Unit Test Code** block; it is checked one **Test Item** at a time and scored by the **Passing Run**.
 
 ### Unit Test Mode (โหมด Unit Test)
-A **Problem** grading mode (`problem_type = 'unit'`) where the Instructor writes a single block of Python test code using `assert` statements (stored in `problems.unit_test_code`) instead of per-case stdin/stdout or args/return pairs. At grade time the student's submitted code is prepended before the block and the whole thing runs once in Piston: if every assert passes (exit 0) the student earns the full Problem `score`, otherwise `0` (all-or-nothing). The student sees **pass/fail only** — never the stderr traceback or stdout, because their code runs in the same file as the tests and could print or raise the block itself (#79); course staff and the stored **Submission** keep the traceback. Unit Test problems do **not** use the **Test Case** table. Students write their solution starting from the **Starter Code** the Instructor provides. **Python-only:** the harness runs through the Python runtime, so Unit Test Mode is unavailable in C courses (hidden in the editor and rejected by validation — ADR 0009).
+A **Problem** grading mode (`problem_type = 'unit'`) where the Instructor writes a single block of Python test code using `assert` statements (stored in `problems.unit_test_code`) instead of per-case stdin/stdout or args/return pairs. At grade time the student's code is loaded, then the block's **Test Items** are checked in order, stopping at the first that fails (a **Unit Check**); the score is the Problem's `score` × the **Passing Run** ÷ the number of Test Items, rounded down to 2 decimals. A program that ends before the check completes (e.g. calls `exit`) fails at the Test Item it stopped in. The student sees the Unit Check report — never what the program prints, nor any line of the Unit Test Code; course staff and the stored **Submission** keep everything, the traceback included. Unit Test problems do **not** use the **Test Case** table. Students write their solution starting from the **Starter Code** the Instructor provides. **Python-only:** the harness runs through the Python runtime, so Unit Test Mode is unavailable in C courses (hidden in the editor and rejected by validation — ADR 0009).
 
 ### Starter Code (โค้ดตั้งต้น)
 Optional template code set by the Instructor per **Problem** that pre-populates the student's code editor when they first open the problem. In unit test problems, this is typically the function signature (`def add(a, b):`). Applies to both I/O and unit test problems. A student's saved submission takes precedence over starter code when they return to a problem.
@@ -337,7 +339,17 @@ Optional template code set by the Instructor per **Problem** that pre-populates 
 An **optional** field on a **Unit Test Mode** problem naming the Python function students implement. Stored in `problems.function_name`. Since the grading harness is now a free-form **Unit Test Code** block (which calls whatever it needs), the function name is no longer required — it serves only as a hint for AI generation and the **Starter Code** scaffold.
 
 ### Unit Test Code (โค้ดทดสอบ)
-The single block of Python `assert` statements an Instructor writes for a **Unit Test Mode** problem (`problems.unit_test_code`). The student's submitted code is prepended before this block at grade time. Hidden from students; only its pass/fail outcome is surfaced (the traceback goes to staff only — #79). AI generation and "รันเฉลย" both target this block.
+The single block of Python test code an Instructor writes for a **Unit Test Mode** problem (`problems.unit_test_code`), made of **Test Items**; it must hold at least one. Hidden from students — they see only the **Unit Check** report, which may show an assert's own message (the Instructor decides what that message reveals). AI generation and "รันเฉลย" both target this block.
+
+### Test Item (ข้อ)
+One counted check in a **Unit Test Code** block, numbered from 1 in file order: a top-level `assert`, a top-level statement with an `assert` inside it (a loop counts as one), or a `def test_…()` function (passes when it runs without error). Other statements are setup — one that fails counts as a failure of the next Test Item.
+_Avoid_: test case (that's io mode)
+
+### Unit Check (การตรวจแบบ unit)
+Running a **Unit Test Code** block against a Student's code: the code is loaded (an error there = no Test Item passes, reported with the line in the Student's own code), then each **Test Item** in order until the first that fails. The report: Test Items 1…k passed, and for the failing one its number, its assert message if any, and why — "ค่าที่ได้ไม่ตรงกับที่คาด" for a false assert, else the error type + message and the line in the Student's code it came from.
+
+### Passing Run (ข้อที่ผ่านต่อเนื่อง)
+The number of **Test Items** that passed before the first failure of a **Unit Check** (all of them when none fails). A **Unit Test Mode** Problem's score is its `score` × Passing Run ÷ Test Items.
 
 ### Code Policy (นโยบาย Code)
 An optional set of rules on a **Problem** that restricts what code students may submit. Consists of two independent lists — **Blacklist** and **Whitelist** — checked via whole-word regex before any test runs. A violation rejects the submission immediately with a message identifying which term was flagged. Applies to both `mode:run` and `mode:submit`, and to both I/O and unit test problems.

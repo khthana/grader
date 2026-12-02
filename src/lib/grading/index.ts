@@ -1,7 +1,9 @@
-import type { GradeResult, TestCase, TestResult } from "@/types"
+import type { GradeResult, TestCase, TestResult, UnitCheckReport } from "@/types"
 import { checkCodePolicy } from "@/lib/code-policy"
 import { runTestCases, runUnitTestBlock } from "@/lib/piston"
 import { problemMaxScore, testCaseScore } from "@/lib/problems/score"
+import { unitCheckResults, unitCheckScore } from "./unit-check"
+import { allItemsPassed, unitFeedback } from "./unit-text"
 import { isProblemTypeAllowed, type ProblemType } from "@/lib/problems/problem-type"
 
 // The Piston seam expressed as an interface. Grading depends on this contract,
@@ -9,7 +11,7 @@ import { isProblemTypeAllowed, type ProblemType } from "@/lib/problems/problem-t
 // and the real adapter (pistonRunner) stays the only thing that touches Piston.
 export interface CodeRunner {
   runTestCases(code: string, cases: TestCase[], language: string): Promise<TestResult[]>
-  runUnitTestBlock(studentCode: string, unitTestCode: string): Promise<TestResult>
+  runUnitTestBlock(studentCode: string, unitTestCode: string): Promise<UnitCheckReport>
 }
 
 // Default adapter: the real Piston-backed runner.
@@ -89,11 +91,20 @@ export async function gradeSubmission(
     }
   }
 
-  // Unit mode (#55): single test-code block, all-or-nothing scoring.
+  // Unit mode: a Unit Check (#169) — Test Items one at a time, stopping at the
+  // first failure; score × Passing Run ÷ Test Items.
   if (isUnit) {
-    const result = await runner.runUnitTestBlock(code, problem.unitTestCode)
+    const report = await runner.runUnitTestBlock(code, problem.unitTestCode)
     const pointsMax = problemMaxScore(problem)
-    return summarize([result], result.passed ? pointsMax : 0, pointsMax)
+    const pointsEarned = unitCheckScore(pointsMax, report)
+    return {
+      pointsEarned,
+      pointsMax,
+      totalTests: report.items,
+      passedTests: report.passing,
+      results: unitCheckResults(report),
+      feedback: unitFeedback(report, pointsEarned, pointsMax),
+    }
   }
 
   // io mode: every case runs on both `run` and `submit` — a hidden case keeps
@@ -148,8 +159,8 @@ export async function verifyReferenceSolution(
     if (!isProblemTypeAllowed("unit", language)) {
       throw new Error(`unit mode is not available for ${language}`)
     }
-    const r = await runner.runUnitTestBlock(draft.code, draft.unitTestCode)
-    return [toOutput(r, r.passed)]
+    const report = await runner.runUnitTestBlock(draft.code, draft.unitTestCode)
+    return [{ stdout: "", stderr: report.log, ok: allItemsPassed(report) }]
   }
 
   // Draft cases have no ids yet — number them 1..n; expected output is unknown

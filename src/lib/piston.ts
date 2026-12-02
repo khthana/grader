@@ -1,4 +1,6 @@
-import { PROGRAM_RESULT_ID, TestCase, TestResult } from "@/types"
+import { randomBytes } from "node:crypto"
+import { PROGRAM_RESULT_ID, TestCase, TestResult, type UnitCheckReport } from "@/types"
+import { UNIT_HARNESS, harnessInput, parseUnitHarnessOutput, runnerFailureReport } from "@/lib/grading/unit-check"
 import { DEFAULT_LANGUAGE, getLanguageConfig } from "@/lib/languages"
 
 const PISTON_API = process.env.PISTON_URL ?? "https://emkc.org/api/v2/piston"
@@ -8,6 +10,8 @@ interface PistonPhase {
   stderr: string
   code: number
   signal: string | null
+  status?: string | null
+  message?: string | null
 }
 
 interface PistonResponse {
@@ -41,36 +45,18 @@ async function runCode(
   return res.json()
 }
 
+// Unit Check (#169): run the harness once and read its report — the harness
+// and the report format live in grading/unit-check.ts.
 export async function runUnitTestBlock(
   studentCode: string,
   unitTestCode: string
-): Promise<TestResult> {
-  const harness = `${studentCode}
-
-${unitTestCode}`
+): Promise<UnitCheckReport> {
+  const nonce = randomBytes(4).toString("hex")
   try {
-    const response = await runCode(harness, "")
-    const stdout = response.run.stdout.trim()
-    const stderr = response.run.stderr
-    const passed = response.run.code === 0
-    return {
-      testCaseId: PROGRAM_RESULT_ID,
-      passed,
-      actualOutput: stdout,
-      expectedOutput: "",
-      executionTime: 0,
-      error: passed ? undefined : stderr,
-    } satisfies TestResult
+    const response = await runCode(UNIT_HARNESS, harnessInput(studentCode, unitTestCode, nonce))
+    return parseUnitHarnessOutput(response.run, nonce)
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error"
-    return {
-      testCaseId: PROGRAM_RESULT_ID,
-      passed: false,
-      actualOutput: "",
-      expectedOutput: "",
-      executionTime: 0,
-      error: message,
-    } satisfies TestResult
+    return runnerFailureReport(error instanceof Error ? error.message : "Unknown error")
   }
 }
 

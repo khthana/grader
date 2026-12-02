@@ -334,16 +334,14 @@ describe("POST /api/grade", () => {
 
   // ── Unit Test Mode ───────────────────────────────────────────────────────
 
-  it("unit problem: block passes → passed=true, pointsEarned = problem.score (all-or-nothing)", async () => {
+  it("unit problem: every Test Item passes → pointsEarned = problem.score", async () => {
     const weeks = await listWeeks(db, { code: "C01", year: 2567, semester: 1 })
     const p = await createProblem(db, {
       courseCode: "C01", courseYear: 2567, courseSemester: 1,
       weekId: weeks[0].id, title: "Add fn", score: 25,
       problemType: "unit", unitTestCode: "assert add(1, 2) == 3",
     })
-    mockUnitRun.mockResolvedValue(
-      { testCaseId: 0, passed: true, actualOutput: "", expectedOutput: "", executionTime: 0 },
-    )
+    mockUnitRun.mockResolvedValue({ items: 2, passing: 2, failure: null, log: "" })
     const token = sessionFor("student@kmitl.ac.th")
     const res = await POST(gradeReq({ problemId: p.id, code: "def add(a, b): return a + b", mode: "run" }, token))
     expect(res.status).toBe(200)
@@ -355,7 +353,7 @@ describe("POST /api/grade", () => {
     expect(mockRun).not.toHaveBeenCalled()
   })
 
-  describe("unit problem failure: the test block stays secret from students (#79)", () => {
+  describe("unit problem failure: students get the Unit Check report, never the log (#79, #169)", () => {
     const TESTS = "assert add(1, 2) == 3  # SECRET_TEST"
     // Student code runs in the same file as the tests, so it can echo the file
     // back through the exception message and stdout.
@@ -371,22 +369,26 @@ describe("POST /api/grade", () => {
       })
       pid = p.id
       mockUnitRun.mockImplementation(async (code, tests) => ({
-        testCaseId: 0, passed: false, actualOutput: `${code}
-${tests}`, expectedOutput: "",
-        executionTime: 0, error: `Traceback:
-AssertionError: ${code}
-
+        items: 4,
+        passing: 1,
+        failure: { item: 2, kind: "assertion", message: "กรณีเลขลบ" },
+        log: `--- stdout ---
+${code}
+--- traceback ---
 ${tests}`,
       }))
     })
 
-    it("student gets pass/fail only — no stderr, no stdout", async () => {
+    it("student gets the Passing Run score + the failing Test Item, never the log", async () => {
       const res = await POST(gradeReq({ problemId: pid, code: DUMP, mode: "submit" }, sessionFor("student@kmitl.ac.th")))
       expect(res.status).toBe(200)
       const body = await res.json()
-      expect(body.pointsEarned).toBe(0)
-      expect(body.results[0].passed).toBe(false)
-      expect(body.results[0].hidden).toBe(true)
+      expect(body).toMatchObject({ pointsEarned: 6.25, totalTests: 4, passedTests: 1 })
+      expect(body.results.map((r: { testCaseId: number; passed: boolean }) => [r.testCaseId, r.passed])).toEqual([
+        [1, true],
+        [2, false],
+      ])
+      expect(body.results[1].unitFailure).toEqual({ item: 2, kind: "assertion", message: "กรณีเลขลบ" })
       expect(JSON.stringify(body)).not.toContain("SECRET_TEST")
     })
 
@@ -401,7 +403,7 @@ ${tests}`,
       const res = await POST(gradeReq({ problemId: pid, code: DUMP, mode }, sessionFor("ins@kmitl.ac.th")))
       expect(res.status).toBe(200)
       const body = await res.json()
-      expect(body.results[0].error).toContain("SECRET_TEST")
+      expect(body.results[1].error).toContain("SECRET_TEST")
     })
   })
 

@@ -6,12 +6,12 @@ import { createUser, assignRole } from "@/lib/users/repository"
 import { createEnrollment } from "@/lib/enrollments/repository"
 import { updateCourse } from "@/lib/courses/repository"
 import { setTestRunner, type CodeRunner } from "@/lib/grading"
-import type { TestCase, TestResult } from "@/types"
+import type { TestCase, TestResult, UnitCheckReport } from "@/types"
 import { POST } from "./route"
 
 // A fake CodeRunner (#85) — the route runs through the same seam as grading,
 // so no fetch/piston module mocking.
-function fakeRunner(opts: { testCases?: TestResult[]; unit?: TestResult } = {}) {
+function fakeRunner(opts: { testCases?: TestResult[]; unit?: UnitCheckReport } = {}) {
   const calls = {
     testCases: [] as { code: string; cases: TestCase[]; language: string }[],
     unit: [] as { code: string; unitTestCode: string }[],
@@ -23,7 +23,7 @@ function fakeRunner(opts: { testCases?: TestResult[]; unit?: TestResult } = {}) 
     },
     async runUnitTestBlock(code, unitTestCode) {
       calls.unit.push({ code, unitTestCode })
-      return opts.unit ?? result({ testCaseId: 0, passed: true })
+      return opts.unit ?? { items: 1, passing: 1, failure: null, log: "" }
     },
   }
   return { runner, calls }
@@ -94,8 +94,10 @@ describe("POST /api/courses/[code]/[year]/[semester]/problems/run-reference", ()
     expect(calls.testCases[0].language).toBe("c")
   })
 
-  it("unit mode: runs the block once and returns a single result", async () => {
-    const { runner, calls } = fakeRunner({ unit: result({ testCaseId: 0, passed: false, error: "AssertionError" }) })
+  it("unit mode: runs the Unit Check once and returns a single result", async () => {
+    const { runner, calls } = fakeRunner({
+      unit: { items: 1, passing: 0, failure: { item: 1, kind: "assertion" }, log: "AssertionError" },
+    })
     setTestRunner(runner)
 
     const res = await POST(

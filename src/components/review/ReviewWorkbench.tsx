@@ -8,6 +8,7 @@ import { FaClock, FaCheck } from "react-icons/fa"
 import type { ProblemListItem } from "@/lib/problems/repository"
 import type { SubmissionListItem, SubmissionRecord } from "@/lib/submissions/repository"
 import type { TestResult } from "@/types"
+import { unitFailureItem, unitFailureLine, unitFailureReason } from "@/lib/grading/unit-text"
 import { fullName } from "@/lib/users/name"
 
 const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false })
@@ -290,9 +291,17 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
                           </div>
                           <div className="text-sm">
                             <p className={`font-medium ${r.passed ? "text-green-700" : "text-red-700"}`}>
-                              Test Case #{i + 1}
+                              {r.unitFailure ? (unitFailureItem(r.unitFailure) ?? "ตรวจไม่ได้") : `Test Case #${i + 1}`}
                             </p>
-                            {!r.passed && (
+                            {!r.passed && r.unitFailure && (
+                              <div className="mt-1 space-y-0.5 text-xs text-slate-600">
+                                {r.unitFailure.message && <p>“{r.unitFailure.message}”</p>}
+                                <p>{unitFailureReason(r.unitFailure)}</p>
+                                {unitFailureLine(r.unitFailure) && <p>({unitFailureLine(r.unitFailure)})</p>}
+                                {r.error && <pre className="whitespace-pre-wrap font-mono text-red-500">{r.error}</pre>}
+                              </div>
+                            )}
+                            {!r.passed && !r.unitFailure && (
                               <div className="mt-1 space-y-0.5 font-mono text-xs text-slate-500">
                                 <p>คาดหวัง: {r.expectedOutput || "(ว่าง)"}</p>
                                 <p>ได้: {r.actualOutput || "(ว่าง)"}</p>
