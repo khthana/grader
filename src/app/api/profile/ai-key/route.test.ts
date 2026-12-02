@@ -3,7 +3,7 @@ import { NextRequest } from "next/server"
 import { randomBytes } from "node:crypto"
 import { PUT, DELETE } from "./route"
 import { GET as GET_PROFILE } from "../route"
-import { createUser, assignRole, getStoredAiKey } from "@/lib/users/repository"
+import { createUser, assignRole, getStoredAiKey, setAiModel } from "@/lib/users/repository"
 import { createSessionToken } from "@/lib/auth"
 import { freshDb, setTestDb, type Queryable } from "@/lib/test-support/db"
 import { listLogs } from "@/lib/logs"
@@ -87,7 +87,7 @@ describe("/api/profile/ai-key — Personal AI Key (#173)", () => {
     expect(text).not.toContain(KEY)
     expect(JSON.parse(text)).toEqual({
       verified: true,
-      aiKey: { enabled: true, hasKey: true, last4: "wxyz", unreadable: false },
+      aiKey: { enabled: true, hasKey: true, last4: "wxyz", unreadable: false, model: null, modelGone: false },
     })
     const [, init] = vi.mocked(fetch).mock.calls[0]
     expect((init?.headers as Record<string, string>)["x-api-key"]).toBe(KEY)
@@ -136,8 +136,18 @@ describe("/api/profile/ai-key — Personal AI Key (#173)", () => {
 
     const res = await DELETE(req("DELETE", undefined, ins.session))
     expect(res.status).toBe(200)
-    expect((await res.json()).aiKey).toEqual({ enabled: true, hasKey: false, last4: null, unreadable: false })
-    expect(await getStoredAiKey(db, ins.id)).toEqual({ cipher: null, last4: null })
+    expect((await res.json()).aiKey).toEqual({ enabled: true, hasKey: false, last4: null, unreadable: false, model: null, modelGone: false })
+    expect(await getStoredAiKey(db, ins.id)).toEqual({ cipher: null, last4: null, model: null })
+  })
+
+  it("a new key keeps the AI Model picked; removing the key drops it (#176)", async () => {
+    anthropicAnswers(200)
+    await PUT(req("PUT", { apiKey: KEY }, ins.session))
+    await setAiModel(db, ins.id, "claude-opus-5-5")
+    await PUT(req("PUT", { apiKey: "sk-ant-second-1234" }, ins.session))
+    expect((await getStoredAiKey(db, ins.id)).model).toBe("claude-opus-5-5")
+    await DELETE(req("DELETE", undefined, ins.session))
+    expect((await getStoredAiKey(db, ins.id)).model).toBeNull()
   })
 
   it("logs set and remove with the last four — never the key", async () => {
@@ -162,7 +172,7 @@ describe("/api/profile/ai-key — Personal AI Key (#173)", () => {
     expect((await DELETE(req("DELETE", undefined, ins.session))).status).toBe(409)
 
     const profile = await (await GET_PROFILE(profileReq(ins.session))).json()
-    expect(profile.aiKey).toEqual({ enabled: false, hasKey: false, last4: null, unreadable: false })
+    expect(profile.aiKey).toEqual({ enabled: false, hasKey: false, last4: null, unreadable: false, model: null, modelGone: false })
   })
 
   it("after USER_SECRETS_KEY changes the stored key reads as unreadable; saving a new one fixes it", async () => {
@@ -171,11 +181,11 @@ describe("/api/profile/ai-key — Personal AI Key (#173)", () => {
     vi.stubEnv("USER_SECRETS_KEY", randomBytes(32).toString("base64"))
 
     const profile = await (await GET_PROFILE(profileReq(ins.session))).json()
-    expect(profile.aiKey).toEqual({ enabled: true, hasKey: false, last4: null, unreadable: true })
+    expect(profile.aiKey).toEqual({ enabled: true, hasKey: false, last4: null, unreadable: true, model: null, modelGone: false })
 
     await PUT(req("PUT", { apiKey: KEY }, ins.session))
     const again = await (await GET_PROFILE(profileReq(ins.session))).json()
-    expect(again.aiKey).toEqual({ enabled: true, hasKey: true, last4: "wxyz", unreadable: false })
+    expect(again.aiKey).toEqual({ enabled: true, hasKey: true, last4: "wxyz", unreadable: false, model: null, modelGone: false })
   })
 
   it("while impersonated: set and remove → 403, nothing changes, nothing logged (#174)", async () => {

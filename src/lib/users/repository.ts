@@ -484,14 +484,35 @@ export async function getUserById(db: Queryable, id: number): Promise<UserDetail
 
 // Personal AI Key (#173) — stored encrypted; see `llm/ai-key.ts`.
 export async function getStoredAiKey(db: Queryable, userId: number): Promise<StoredAiKey> {
-  const { rows } = await db.query<{ ai_key_cipher: string | null; ai_key_last4: string | null }>(
-    `SELECT ai_key_cipher, ai_key_last4 FROM users WHERE id = $1`,
+  const { rows } = await db.query<{ ai_key_cipher: string | null; ai_key_last4: string | null; ai_model: string | null }>(
+    `SELECT ai_key_cipher, ai_key_last4, ai_model FROM users WHERE id = $1`,
     [userId],
   )
-  return { cipher: rows[0]?.ai_key_cipher ?? null, last4: rows[0]?.ai_key_last4 ?? null }
+  return {
+    cipher: rows[0]?.ai_key_cipher ?? null,
+    last4: rows[0]?.ai_key_last4 ?? null,
+    model: rows[0]?.ai_model ?? null,
+  }
 }
 
-export async function setStoredAiKey(db: Queryable, userId: number, key: StoredAiKey): Promise<void> {
+// Removing a Personal AI Key takes the AI Model pick with it (#176) — one write.
+export async function clearAiKey(db: Queryable, userId: number): Promise<void> {
+  await db.query(
+    `UPDATE users SET ai_key_cipher = NULL, ai_key_last4 = NULL, ai_model = NULL, updated_at = now() WHERE id = $1`,
+    [userId],
+  )
+}
+
+// The AI Model pick (#176); null = the system default.
+export async function setAiModel(db: Queryable, userId: number, model: string | null): Promise<void> {
+  await db.query(`UPDATE users SET ai_model = $2, updated_at = now() WHERE id = $1`, [userId, model])
+}
+
+export async function setStoredAiKey(
+  db: Queryable,
+  userId: number,
+  key: Pick<StoredAiKey, "cipher" | "last4">,
+): Promise<void> {
   await db.query(
     `UPDATE users SET ai_key_cipher = $2, ai_key_last4 = $3, updated_at = now() WHERE id = $1`,
     [userId, key.cipher, key.last4],

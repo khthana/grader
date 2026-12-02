@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
   nickname      TEXT,
   ai_key_cipher TEXT,                -- Personal AI Key, encrypted (#173; migrate-036)
   ai_key_last4  TEXT,
+  ai_model      TEXT,                -- AI Model pick, NULL = system default (#176; migrate-037)
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()

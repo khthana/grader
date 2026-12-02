@@ -3,11 +3,13 @@
 // Personal AI Key (#173) — an Admin / Instructor's own Anthropic key for
 // "สร้างด้วย AI". The key is typed once and never comes back: the page only
 // ever knows its last four characters. `locked` = an Admin is impersonating
-// the owner: the status shows, nothing can change (#174).
+// the owner: the status shows, nothing can change (#174). With a key the
+// owner picks the AI Model it runs on (#176).
 import { useState } from "react"
 import { useToast } from "@/components/shell/ToastProvider"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import type { AiKeyStatus } from "@/lib/llm/ai-key"
+import { AI_MODELS, aiModelLabel } from "@/lib/llm/models"
 
 export function AiKeyForm({ initial, locked }: { initial: AiKeyStatus; locked: boolean }) {
   const { notify } = useToast()
@@ -39,6 +41,28 @@ export function AiKeyForm({ initial, locked }: { initial: AiKeyStatus; locked: b
       )
     } catch {
       setError("เกิดข้อผิดพลาด กรุณาลองใหม่")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleModel(model: string | null) {
+    setSaving(true)
+    try {
+      const res = await fetch("/api/profile/ai-model", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ model }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        notify("error", data.errors?.model ?? data.error ?? "บันทึกไม่สำเร็จ")
+        return
+      }
+      setStatus(data.aiKey)
+      notify("success", model ? `ใช้ ${aiModelLabel(model)} แล้ว` : "ใช้ AI Model ค่าเริ่มต้นแล้ว")
+    } catch {
+      notify("error", "เกิดข้อผิดพลาด กรุณาลองใหม่")
     } finally {
       setSaving(false)
     }
@@ -80,7 +104,8 @@ export function AiKeyForm({ initial, locked }: { initial: AiKeyStatus; locked: b
           <p className="font-thai text-sm text-slate-700">
             {status.hasKey ? (
               <>
-                มี key ส่วนตัว <span className="font-mono">…{status.last4}</span>
+                มี key ส่วนตัว <span className="font-mono">…{status.last4}</span> · AI Model{" "}
+                {status.model ? aiModelLabel(status.model) : "ค่าเริ่มต้น"}
               </>
             ) : status.unreadable ? (
               "key ที่บันทึกไว้ใช้ไม่ได้แล้ว"
@@ -109,6 +134,32 @@ export function AiKeyForm({ initial, locked }: { initial: AiKeyStatus; locked: b
               >
                 ลบ
               </button>
+            </div>
+          )}
+          {status.hasKey && (
+            <div>
+              <label htmlFor="ai-model" className="mb-1 block font-thai text-sm font-medium text-slate-700">
+                AI Model
+              </label>
+              {status.modelGone && (
+                <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 font-thai text-sm text-amber-800">
+                  AI Model ที่เลือกไว้ไม่มีให้ใช้แล้ว — ตอนนี้ใช้ค่าเริ่มต้น กรุณาเลือกใหม่
+                </p>
+              )}
+              <select
+                id="ai-model"
+                value={status.model ?? ""}
+                onChange={(e) => handleModel(e.target.value || null)}
+                disabled={saving}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-thai text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
+              >
+                <option value="">ค่าเริ่มต้นของระบบ</option>
+                {AI_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label} — {m.note}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
           <div>

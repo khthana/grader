@@ -3,11 +3,14 @@
 // Server-only (node:crypto). The secret is a parameter, so tests need no env;
 // `aiKeyConfig()` reads the env for routes and pages.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
+import { DEFAULT_AI_MODEL, listedPick } from "./models"
 
-// The encrypted key + its last four characters, as stored on `users`.
+// The encrypted key + its last four characters + the AI Model picked (#176),
+// as stored on `users`.
 export interface StoredAiKey {
   cipher: string | null
   last4: string | null
+  model: string | null // null = the system default
 }
 
 // What the profile shows — never the key.
@@ -16,6 +19,8 @@ export interface AiKeyStatus {
   hasKey: boolean // a Personal AI Key that can be read
   last4: string | null
   unreadable: boolean // one is stored but no longer decrypts (the secret changed)
+  model: string | null // the AI Model picked, while it's listed and there is a key
+  modelGone: boolean // a pick no longer in the list — the default meanwhile
 }
 
 export type AiKeySource = "personal" | "system" | "none"
@@ -79,6 +84,8 @@ export function aiKeyStatus(stored: StoredAiKey, secret: Buffer | null): AiKeySt
     last4: plain !== null ? stored.last4 : null,
     // Only a secret that no longer opens it; with none set the feature is just off.
     unreadable: secret !== null && stored.cipher !== null && plain === null,
+    model: plain !== null ? listedPick(stored.model) : null,
+    modelGone: plain !== null && stored.model != null && listedPick(stored.model) === null,
   }
 }
 
@@ -95,14 +102,16 @@ export function resolveAiKey(input: {
 }): ResolvedAiKey {
   const personal = input.impersonating ? null : readPersonal(input.stored, input.secret)
   if (personal !== null) {
-    return { source: "personal", apiKey: personal, last4: input.stored.last4, model: input.model }
+    // The pick runs only on its owner's own key, and only while it's listed (#176).
+    const model = listedPick(input.stored.model) ?? input.model
+    return { source: "personal", apiKey: personal, last4: input.stored.last4, model }
   }
   if (input.systemKey) return { source: "system", apiKey: input.systemKey, last4: null, model: input.model }
   return { source: "none", apiKey: null, last4: null, model: input.model }
 }
 
 // The server's side of it: the secret, the System AI Key and the model.
-export function aiKeyConfig(env: NodeJS.ProcessEnv = process.env): {
+export function aiKeyConfig(env: Record<string, string | undefined> = process.env): {
   secret: Buffer | null
   systemKey: string | null
   model: string
@@ -110,7 +119,7 @@ export function aiKeyConfig(env: NodeJS.ProcessEnv = process.env): {
   return {
     secret: parseSecretsKey(env.USER_SECRETS_KEY),
     systemKey: env.ANTHROPIC_API_KEY || env.LLM_API_KEY || null,
-    model: env.LLM_MODEL || "claude-haiku-4-5-20251001",
+    model: env.LLM_MODEL || DEFAULT_AI_MODEL,
   }
 }
 

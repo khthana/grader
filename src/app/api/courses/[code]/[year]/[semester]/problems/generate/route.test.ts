@@ -3,7 +3,7 @@ import { NextRequest } from "next/server"
 import { randomBytes } from "node:crypto"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
-import { createUser, assignRole, setStoredAiKey } from "@/lib/users/repository"
+import { createUser, assignRole, setStoredAiKey, setAiModel } from "@/lib/users/repository"
 import { createEnrollment } from "@/lib/enrollments/repository"
 import { createProblem } from "@/lib/problems/repository"
 import { createCourse, updateCourse } from "@/lib/courses/repository"
@@ -228,6 +228,27 @@ describe("POST /api/courses/[code]/[year]/[semester]/problems/generate", () => {
       await givePersonalKey(f.ins.id)
       expect((await POST(req({ problemId }), ctx())).status).toBe(200)
       expect(calls().map((c) => c.key)).toEqual([PERSONAL])
+    })
+
+    it("the AI Model picked runs on the Personal AI Key (#176)", async () => {
+      await givePersonalKey(f.ins.id)
+      await setAiModel(f.db, f.ins.id, "claude-opus-5-5")
+      expect((await POST(req({ problemId }), ctx())).status).toBe(200)
+      expect(calls()[0].body.model).toBe("claude-opus-5-5")
+    })
+
+    it("a pick no longer listed → the system default (#176)", async () => {
+      await givePersonalKey(f.ins.id)
+      await setAiModel(f.db, f.ins.id, "claude-old-1")
+      await POST(req({ problemId }), ctx())
+      expect(calls()[0].body.model).toBe("system-model")
+    })
+
+    it("the System AI Key always uses the system default, whatever was picked (#176)", async () => {
+      await givePersonalKey(f.ins.id, PERSONAL, randomBytes(32))
+      await setAiModel(f.db, f.ins.id, "claude-opus-5-5")
+      await POST(req({ problemId }), ctx())
+      expect(calls()[0]).toMatchObject({ key: SYSTEM_KEY, body: { model: "system-model" } })
     })
 
     it("a co-teacher without one uses the System AI Key, never the other teacher's", async () => {

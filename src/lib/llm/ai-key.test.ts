@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { randomBytes } from "node:crypto"
 import {
+  aiKeyConfig,
   aiKeyStatus,
   decryptAiKey,
   encryptAiKey,
@@ -15,10 +16,10 @@ const SECRET = randomBytes(32)
 const OTHER = randomBytes(32)
 const PERSONAL = "sk-ant-api03-personal-abcd"
 
-function stored(plain: string, secret = SECRET): StoredAiKey {
-  return { cipher: encryptAiKey(plain, secret), last4: keyLast4(plain) }
+function stored(plain: string, secret = SECRET, model: string | null = null): StoredAiKey {
+  return { cipher: encryptAiKey(plain, secret), last4: keyLast4(plain), model }
 }
-const NONE: StoredAiKey = { cipher: null, last4: null }
+const NONE: StoredAiKey = { cipher: null, last4: null, model: null }
 
 describe("parseSecretsKey", () => {
   it("takes 32 bytes written as base64", () => {
@@ -62,13 +63,21 @@ describe("keyLast4", () => {
 
 describe("aiKeyStatus", () => {
   it.each([
-    ["off without a secret", NONE, null, { enabled: false, hasKey: false, last4: null, unreadable: false }],
-    ["off, with a key stored — not unreadable, it opens again once the secret is back", stored(PERSONAL), null, { enabled: false, hasKey: false, last4: null, unreadable: false }],
-    ["no key", NONE, SECRET, { enabled: true, hasKey: false, last4: null, unreadable: false }],
-    ["a readable key", stored(PERSONAL), SECRET, { enabled: true, hasKey: true, last4: "abcd", unreadable: false }],
-    ["the secret changed", stored(PERSONAL, OTHER), SECRET, { enabled: true, hasKey: false, last4: null, unreadable: true }],
+    ["off without a secret", NONE, null, { enabled: false, hasKey: false, last4: null, unreadable: false, model: null, modelGone: false }],
+    ["off, with a key stored — not unreadable, it opens again once the secret is back", stored(PERSONAL), null, { enabled: false, hasKey: false, last4: null, unreadable: false, model: null, modelGone: false }],
+    ["no key", NONE, SECRET, { enabled: true, hasKey: false, last4: null, unreadable: false, model: null, modelGone: false }],
+    ["a readable key", stored(PERSONAL), SECRET, { enabled: true, hasKey: true, last4: "abcd", unreadable: false, model: null, modelGone: false }],
+    ["the secret changed", stored(PERSONAL, OTHER), SECRET, { enabled: true, hasKey: false, last4: null, unreadable: true, model: null, modelGone: false }],
   ])("%s", (_name, key, secret, expected) => {
     expect(aiKeyStatus(key, secret)).toEqual(expected)
+  })
+
+  it.each([
+    ["a listed pick", stored(PERSONAL, SECRET, "claude-opus-5-5"), { model: "claude-opus-5-5", modelGone: false }],
+    ["a pick no longer listed → gone, default meanwhile", stored(PERSONAL, SECRET, "claude-old-1"), { model: null, modelGone: true }],
+    ["a pick but the key is unreadable → no choice", stored(PERSONAL, OTHER, "claude-opus-5-5"), { model: null, modelGone: false }],
+  ])("AI Model (#176): %s", (_name, key, expected) => {
+    expect(aiKeyStatus(key, SECRET)).toMatchObject(expected)
   })
 })
 
@@ -97,6 +106,28 @@ describe("resolveAiKey — which key a request uses", () => {
       ...expected,
       model: MODEL,
     })
+  })
+})
+
+describe("resolveAiKey — which AI Model (#176)", () => {
+  const SYS = "system-model"
+  const resolve = (key: StoredAiKey, impersonating = false) =>
+    resolveAiKey({ stored: key, secret: SECRET, systemKey: "sys-key", model: SYS, impersonating }).model
+  it.each([
+    ["a Personal AI Key with a listed pick → the pick", stored(PERSONAL, SECRET, "claude-sonnet-5-5"), false, "claude-sonnet-5-5"],
+    ["a Personal AI Key, no pick → the system default", stored(PERSONAL), false, SYS],
+    ["a pick no longer listed → the system default", stored(PERSONAL, SECRET, "claude-old-1"), false, SYS],
+    ["the System AI Key always uses the system default", stored(PERSONAL, OTHER, "claude-opus-5-5"), false, SYS],
+    ["impersonating → the System AI Key's default, never the pick", stored(PERSONAL, SECRET, "claude-opus-5-5"), true, SYS],
+  ])("%s", (_name, key, impersonating, model) => {
+    expect(resolve(key, impersonating)).toBe(model)
+  })
+})
+
+describe("aiKeyConfig", () => {
+  it("defaults the model to Haiku 5.5", () => {
+    expect(aiKeyConfig({}).model).toBe("claude-haiku-5-5")
+    expect(aiKeyConfig({ LLM_MODEL: "x" }).model).toBe("x")
   })
 })
 
