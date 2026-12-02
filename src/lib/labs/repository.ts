@@ -9,6 +9,7 @@ import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { jsonColumn } from "@/lib/graded-quizzes/repository"
 import type { FixturesReport } from "./fixtures"
+import type { RecheckStatus } from "./identity"
 import type { LabFixture, LabPack } from "./pack"
 import type { RunnerIdentity } from "./runner"
 import { enqueueRun } from "./runs"
@@ -32,6 +33,11 @@ export interface LabRecord {
   currentVersionId: number
   versionNo: number
   fixturesStatus: FixturesStatus
+  /**
+   * A re-check of the current Version after the Runner Identity changed (#166);
+   * failed = no new Lab Window / Extension opens (`identity.ts#windowFixturesStatus`).
+   */
+  recheckStatus: RecheckStatus | null
   /** Result Release (#163): when the results reached Students; null = not released. */
   releasedAt: string | null
   createdAt: string
@@ -52,6 +58,8 @@ export interface LabVersionDetail {
   /** The Runner the Fixtures were checked on; null until checked. */
   identity: RunnerIdentity | null
   checkedAt: string | null
+  /** A re-check after the Runner Identity changed (#166): pending, or failed with its report / reason. */
+  recheck: { status: RecheckStatus; report: FixturesReport | null; error: string | null; at: string | null } | null
   /** The Version's latest Fixtures run in the queue. */
   fixturesRun: { status: RunStatus; queuedAt: string; startedAt: string | null; error: string | null } | null
   createdAt: string
@@ -78,6 +86,7 @@ interface VersionRow {
   lab_id: number
   version_no: number
   fixtures_status: FixturesStatus
+  recheck_status: RecheckStatus | null
 }
 
 const iso = (v: Date | string) => new Date(v).toISOString()
@@ -106,6 +115,7 @@ function toRecord(row: LabRow, current: VersionRow): LabRecord {
     currentVersionId: current.id,
     versionNo: current.version_no,
     fixturesStatus: current.fixtures_status,
+    recheckStatus: current.recheck_status,
     releasedAt: isoOrNull(row.released_at),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -141,7 +151,7 @@ async function versionsByLab<T extends object>(
 /** Each Lab's current Version, by Lab id. */
 async function currentVersions(db: Queryable, labIds: number[]): Promise<Map<number, VersionRow>> {
   const current = new Map<number, VersionRow>()
-  for (const [labId, versions] of await versionsByLab<VersionRow>(db, labIds, "v.fixtures_status")) {
+  for (const [labId, versions] of await versionsByLab<VersionRow>(db, labIds, "v.fixtures_status, v.recheck_status")) {
     const picked = pickCurrent(versions, versions[0].current_version_id)
     if (picked) current.set(labId, picked)
   }
@@ -280,6 +290,9 @@ interface VersionDetailRow extends VersionRow {
   valgrind: string | null
   image_digest: string | null
   checked_at: Date | string | null
+  recheck_report: FixturesReport | string | null
+  recheck_error: string | null
+  rechecked_at: Date | string | null
   created_at: Date | string
 }
 
@@ -301,7 +314,7 @@ export async function getLabForCourse(db: Queryable, course: CourseKey, id: numb
   const versions = (
     await db.query<VersionDetailRow>(
       `SELECT id, lab_id, version_no, pack, overlay, fixtures, notices, fixtures_status, fixtures_report, fixtures_error,
-         compiler, valgrind, image_digest, checked_at, created_at
+         compiler, valgrind, image_digest, checked_at, recheck_status, recheck_report, recheck_error, rechecked_at, created_at
        FROM lab_versions WHERE lab_id = $1 ORDER BY version_no DESC`,
       [id]
     )
@@ -336,6 +349,14 @@ export async function getLabForCourse(db: Queryable, course: CourseKey, id: numb
             ? null
             : { compiler: v.compiler, valgrind: v.valgrind, imageDigest: v.image_digest },
         checkedAt: isoOrNull(v.checked_at),
+        recheck: v.recheck_status
+          ? {
+              status: v.recheck_status,
+              report: v.recheck_report === null ? null : jsonColumn(v.recheck_report),
+              error: v.recheck_error,
+              at: isoOrNull(v.rechecked_at),
+            }
+          : null,
         fixturesRun: run
           ? { status: run.status, queuedAt: iso(run.queued_at), startedAt: isoOrNull(run.started_at), error: run.error }
           : null,

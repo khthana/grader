@@ -8,6 +8,7 @@ import type { Queryable } from "@/lib/db"
 import { submissionWindow } from "@/lib/problems/submission-window"
 import { roundWindow } from "@/lib/quizzes/round-window"
 import { groupLabel, parseInstant } from "@/lib/quizzes/windows"
+import type { RecheckStatus } from "./identity"
 import type { FixturesStatus } from "./repository"
 
 export interface LabWindow {
@@ -101,13 +102,21 @@ function opensLabWindow(stored: LabWindow[], changed: LabWindow[], now: Date): b
   })
 }
 
+/** What the Fixtures gate reads of the Lab's current Version (`LabRecord` has both). */
+export interface LabFixturesGate {
+  fixturesStatus: FixturesStatus
+  /** A re-check after the Runner Identity changed (#166); failed counts as failed Fixtures, pending doesn't. */
+  recheckStatus: RecheckStatus | null
+}
+
 /**
  * The Fixtures gate on a windows change: refused when it opens a submission
- * period on a Version whose Fixtures haven't passed — Students can't submit
- * into an unchecked Lab. Closing or moving deadlines is never refused.
+ * period on a Version whose Fixtures haven't passed, or failed their re-check
+ * on a new Runner Identity — Students can't submit into an unchecked Lab.
+ * Closing or moving deadlines is never refused, so open windows keep working.
  */
-export const labOpenRefused = (status: FixturesStatus, stored: LabWindow[], changed: LabWindow[], now: Date) =>
-  status !== "passed" && opensLabWindow(stored, changed, now)
+export const labOpenRefused = (gate: LabFixturesGate, stored: LabWindow[], changed: LabWindow[], now: Date) =>
+  (gate.fixturesStatus !== "passed" || gate.recheckStatus === "failed") && opensLabWindow(stored, changed, now)
 
 // ── Storage ───────────────────────────────────────────────────────────────────
 interface WindowDbRow {

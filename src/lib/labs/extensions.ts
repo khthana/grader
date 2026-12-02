@@ -6,9 +6,8 @@
 // mark can't disagree. The times read by the Lab Window rule (`labWindowState`).
 import type { Queryable } from "@/lib/db"
 import { groupLabel, parseInstant } from "@/lib/quizzes/windows"
-import type { FixturesStatus } from "./repository"
 import type { RosterStudent } from "./review"
-import { labOpenRefused, labWindowError, labWindowState, type LabWindow, type LabWindowState } from "./windows"
+import { labOpenRefused, labWindowError, type LabFixturesGate, labWindowState, type LabWindow, type LabWindowState } from "./windows"
 
 export const MAX_EXTENSION_REASON_CHARS = 500
 
@@ -76,11 +75,11 @@ export function mergeLabExtension(
 
 /** The Lab Window's Fixtures gate, for one Extension: opening it (new, moved, reopened) needs passed Fixtures. */
 export const extensionOpenRefused = (
-  status: FixturesStatus,
+  gate: LabFixturesGate,
   stored: WindowTimes | null,
   next: WindowTimes,
   now: Date
-) => labOpenRefused(status, stored ? [labWindowFor(null, stored).window!] : [], [labWindowFor(null, next).window!], now)
+) => labOpenRefused(gate, stored ? [labWindowFor(null, stored).window!] : [], [labWindowFor(null, next).window!], now)
 
 // ── Storage ───────────────────────────────────────────────────────────────────
 interface ExtensionDbRow {

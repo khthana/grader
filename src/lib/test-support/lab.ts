@@ -3,9 +3,9 @@
 // this public repo), a zip builder, and a fake LabRunner that answers each
 // Runner step from a script.
 import { zipSync, strToU8 } from "fflate"
-import type { LabRunner, RunnerReply, RunnerRequest, RunnerStepResult } from "@/lib/labs/runner"
+import type { LabRunner, RunnerIdentity, RunnerReply, RunnerRequest, RunnerStepResult } from "@/lib/labs/runner"
 
-export const TEST_IDENTITY = {
+export const TEST_IDENTITY: RunnerIdentity = {
   compiler: "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
   valgrind: "valgrind-3.22.0",
   imageDigest: "ubuntu:24.04@sha256:test",
@@ -93,14 +93,20 @@ export type RunnerScript = Record<string, Scripted | ((step: RunnerRequest["step
  * A LabRunner answering each step from `script` (exact Runner step id, e.g. "io:T2"),
  * else exit 0 with no output. Records every request it was sent.
  */
-export function fakeLabRunner(script: RunnerScript = {}): LabRunner & { requests: RunnerRequest[] } {
+export function fakeLabRunner(
+  script: RunnerScript = {},
+  { identity = TEST_IDENTITY }: { identity?: RunnerIdentity } = {}
+): LabRunner & { requests: RunnerRequest[] } {
   const requests: RunnerRequest[] = []
   return {
     requests,
+    async identity() {
+      return identity
+    },
     async run(request): Promise<RunnerReply> {
       requests.push(request)
       return {
-        identity: TEST_IDENTITY,
+        identity,
         steps: request.steps.map((step) => {
           const entry = script[step.id]
           const answer = typeof entry === "function" ? entry(step) : (entry ?? {})

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest"
 import type { Queryable } from "@/lib/db"
 import { courseFixture } from "@/lib/test-support/db"
 import { createUser } from "@/lib/users/repository"
-import { fakeLabRunner, samplePackZip } from "@/lib/test-support/lab"
+import { fakeLabRunner, samplePackZip, TEST_IDENTITY } from "@/lib/test-support/lab"
 import type { CourseRecord } from "@/lib/courses/types"
 import { parseLabPack } from "./pack"
 import { createLab } from "./repository"
@@ -138,6 +138,7 @@ describe("processNextRun — submission", () => {
   it("the Runner refusing the job → the run errors and the submission notes why", async () => {
     const id = await submit(ann, 0)
     const refusing: LabRunner = {
+      identity: async () => TEST_IDENTITY,
       run: async () => {
         throw new RunnerRejectedError("files too large")
       },

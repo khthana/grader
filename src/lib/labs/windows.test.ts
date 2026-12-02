@@ -96,9 +96,12 @@ describe("labOpenRefused", () => {
     ["moving only the Due Date", [open], [{ ...open, dueAt: at("2026-12-02T12:00:00Z") }], false],
     ["clearing the open instant", [open], [win()], false],
   ] as const)("on a Version not passed: %s → %s", (_name, stored, changed, refused) => {
-    expect(labOpenRefused("pending", [...stored], [...changed], now)).toBe(refused)
-    expect(labOpenRefused("failed", [...stored], [...changed], now)).toBe(refused)
+    expect(labOpenRefused({ fixturesStatus: "pending", recheckStatus: null }, [...stored], [...changed], now)).toBe(refused)
+    expect(labOpenRefused({ fixturesStatus: "failed", recheckStatus: null }, [...stored], [...changed], now)).toBe(refused)
     // A Version whose Fixtures passed opens anything.
-    expect(labOpenRefused("passed", [...stored], [...changed], now)).toBe(false)
+    expect(labOpenRefused({ fixturesStatus: "passed", recheckStatus: null }, [...stored], [...changed], now)).toBe(false)
+    // A re-check on a new Runner Identity (#166): failed refuses like failed Fixtures, pending doesn't.
+    expect(labOpenRefused({ fixturesStatus: "passed", recheckStatus: "failed" }, [...stored], [...changed], now)).toBe(refused)
+    expect(labOpenRefused({ fixturesStatus: "passed", recheckStatus: "pending" }, [...stored], [...changed], now)).toBe(false)
   })
 })

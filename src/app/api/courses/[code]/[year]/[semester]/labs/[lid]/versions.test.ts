@@ -253,7 +253,7 @@ describe("Lab Version → regrade + manual score history (#165)", () => {
     const v1 = (await lab()).versions[0].id
     await upload(samplePackZip())
     await work()
-    const refusing = { run: async () => Promise.reject(new RunnerRejectedError("bad")) }
+    const refusing = { identity: async () => TEST_IDENTITY, run: async () => Promise.reject(new RunnerRejectedError("bad")) }
     expect(await work(refusing as never)).toMatchObject({ kind: "regrade", outcome: "error" })
     expect(await row(ann)).toMatchObject({ status: "checked" })
     expect((await studentPage(ann)).submissions[0].versionId).toBe(v1)

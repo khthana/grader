@@ -64,6 +64,11 @@ export default async function CourseLabsPage({ params }: PageProps) {
                   </p>
                 </div>
                 <FixturesStatusBadge status={lab.fixturesStatus} />
+                {lab.recheckStatus === "failed" && (
+                  <span className="ml-1 rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700">
+                    รุ่นเครื่องตรวจใหม่: fixtures ไม่ผ่าน
+                  </span>
+                )}
               </Link>
             </li>
           ))}

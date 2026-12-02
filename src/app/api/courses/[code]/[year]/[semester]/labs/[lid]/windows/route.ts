@@ -7,6 +7,7 @@ import { safeLog } from "@/lib/logs"
 import { groupLabel, quizGroups } from "@/lib/quizzes/windows"
 import { readJsonObject } from "@/lib/quizzes/route-helpers"
 import { findLabForCourse, labNotFound } from "@/lib/labs/route-helpers"
+import { openRefusedReason } from "@/lib/labs/identity"
 import { labOpenRefused, labWindowGrid, listLabWindows, mergeLabWindowChanges, saveLabWindows } from "@/lib/labs/windows"
 
 type Params = { code: string; year: string; semester: string; lid: string }
@@ -27,7 +28,7 @@ export const GET = courseRoute<Params>({ manage: true, feature: "lab" }, async (
 /**
  * `{ windows: [{ groupKey, opensAt?, dueAt?, closesAt? }] }` — ISO instants,
  * "now" or null (omitted keeps it). All or nothing. Opening a window needs the
- * current Version's Fixtures to have passed — else 409.
+ * current Version's Fixtures to have passed (and no failed re-check, #166) — else 409.
  */
 export const PUT = courseRoute<Params>({ manage: true, feature: "lab" }, async (req, auth, { lid }) => {
   const db = getDb()
@@ -41,9 +42,13 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "lab" }, async (
   const groups = await quizGroups(db, auth.course, stored)
   const merged = mergeLabWindowChanges(body.windows, { stored, groups, now })
   if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 })
-  if (labOpenRefused(lab.fixturesStatus, stored, merged.windows, now)) {
+  if (labOpenRefused(lab, stored, merged.windows, now)) {
     return NextResponse.json(
-      { error: "Lab Version ปัจจุบันยังตรวจ fixtures ไม่ผ่าน — เปิดรับงานไม่ได้", fixturesStatus: lab.fixturesStatus },
+      {
+        error: `${openRefusedReason(lab.recheckStatus)} — เปิดรับงานไม่ได้`,
+        fixturesStatus: lab.fixturesStatus,
+        recheckStatus: lab.recheckStatus,
+      },
       { status: 409 }
     )
   }

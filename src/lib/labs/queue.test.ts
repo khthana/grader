@@ -117,6 +117,9 @@ describe("processNextRun — fixtures", () => {
   it("the Runner unreachable → the run goes back to the queue, the Version stays pending", async () => {
     const { labId } = await newLab()
     const down: LabRunner = {
+      identity: async () => {
+        throw new RunnerUnavailableError("ECONNREFUSED")
+      },
       run: async () => {
         throw new RunnerUnavailableError("ECONNREFUSED")
       },
@@ -130,6 +133,7 @@ describe("processNextRun — fixtures", () => {
   it("the Runner refusing the job → the run errors and the Version fails with the reason", async () => {
     const { labId } = await newLab()
     const refusing: LabRunner = {
+      identity: async () => TEST_IDENTITY,
       run: async () => {
         throw new RunnerRejectedError("files too large")
       },

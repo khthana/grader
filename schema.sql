@@ -539,6 +539,14 @@ CREATE TABLE IF NOT EXISTS lab_versions (
   valgrind         TEXT,
   image_digest     TEXT,
   checked_at       TIMESTAMPTZ,
+  -- #166 A re-check after the Runner Identity changed, kept apart from
+  -- fixtures_status: pending / failed (no new Lab Windows) / NULL = none or passed.
+  -- recheck_identity = the identity it was queued for (one re-check per change).
+  recheck_status   TEXT CHECK (recheck_status IS NULL OR recheck_status IN ('pending', 'failed')),
+  recheck_identity TEXT,
+  recheck_report   JSONB,
+  recheck_error    TEXT,
+  rechecked_at     TIMESTAMPTZ,
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
   UNIQUE (lab_id, version_no)

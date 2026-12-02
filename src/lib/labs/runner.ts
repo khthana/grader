@@ -60,6 +60,12 @@ export interface LabRunner {
    * wrongly (try again later), `RunnerRejectedError` when it refuses the job itself (HTTP 400).
    */
   run(request: RunnerRequest): Promise<RunnerReply>
+  /**
+   * The Runner Identity it runs now (`GET /health`) — the lab-worker compares it
+   * with what each Lab's current Version was checked on (#166). Rejects with
+   * `RunnerUnavailableError` when the Runner can't be reached.
+   */
+  identity(): Promise<RunnerIdentity>
 }
 
 export class RunnerUnavailableError extends Error {
@@ -80,9 +86,30 @@ export class RunnerRejectedError extends Error {
 /** Every step's own timeout plus waiting for a slot; a job that outlasts this is retried later. */
 const REQUEST_TIMEOUT_MS = 10 * 60_000
 
+/** How long the HTTP adapter reuses the identity `/health` gave — the worker asks before every run. */
+const IDENTITY_TTL_MS = 30_000
+
 /** The Runner at `url` (the Verifier service — `RUNNER_URL`, else `VERIFIER_URL`) with its Bearer token. */
 export function createHttpLabRunner({ url, token }: { url: string; token: string }): LabRunner {
+  let known: { identity: RunnerIdentity; at: number } | null = null
   return {
+    async identity() {
+      if (known && Date.now() - known.at < IDENTITY_TTL_MS) return known.identity
+      let body: { toolchain?: RunnerIdentity } | null
+      try {
+        const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(10_000) })
+        body = res.ok ? await res.json() : null
+      } catch (err) {
+        throw new RunnerUnavailableError(err instanceof Error ? err.message : String(err))
+      }
+      const t = body?.toolchain
+      if (!t) throw new RunnerUnavailableError("/health ไม่บอกรุ่นเครื่องตรวจ")
+      known = {
+        identity: { compiler: t.compiler ?? null, valgrind: t.valgrind ?? null, imageDigest: t.imageDigest ?? null },
+        at: Date.now(),
+      }
+      return known.identity
+    },
     async run(request) {
       let res: Response
       try {

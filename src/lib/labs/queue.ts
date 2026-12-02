@@ -7,6 +7,7 @@ import { withTransaction, type Queryable } from "@/lib/db"
 import { safeLog } from "@/lib/logs"
 import { checkSubmission } from "./check"
 import { checkFixtures } from "./fixtures"
+import { isRecheck, queueRechecksFor, setRecheckResult } from "./recheck"
 import { applyRegrade, enqueueRegrades, regradeIfBehind } from "./regrade"
 import { getVersionBundle, promoteVersion, setFixturesResult, type PromotedVersion } from "./repository"
 import { RunnerUnavailableError, type LabRunner } from "./runner"
@@ -22,8 +23,13 @@ export interface ProcessedRun {
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-/** Claims and runs the next queued run; null when the queue is empty. */
+/**
+ * Claims and runs the next queued run; null when the queue is empty. First, a
+ * Runner Identity change queues a re-check of the Fixtures it affects (#166) —
+ * a Fixtures run, so it is claimed ahead of Students' work.
+ */
 export async function processNextRun(db: Queryable, runner: LabRunner, now: Date): Promise<ProcessedRun | null> {
+  await queueRechecksFor(db, runner, now)
   const run = await claimNextRun(db, now)
   if (!run) return null
   const done = (outcome: ProcessedRun["outcome"]): ProcessedRun => ({ runId: run.id, kind: run.kind, outcome })
@@ -43,7 +49,10 @@ export async function processNextRun(db: Queryable, runner: LabRunner, now: Date
     // regrade leaves the submission as it was — its old result still stands.
     await withTransaction(async (tx) => {
       if (!(await finishRun(tx, run, { status: "error", error: message(err) }, now))) return
-      if (run.kind === "fixtures") await setFixturesResult(tx, run.labVersionId, { error: message(err) }, now)
+      if (run.kind === "fixtures") {
+        const store = (await isRecheck(tx, run.labVersionId)) ? setRecheckResult : setFixturesResult
+        await store(tx, run.labVersionId, { error: message(err) }, now)
+      }
       else if (run.kind === "submission" && run.submissionId !== null) {
         await setSubmissionResult(tx, run.submissionId, run.labVersionId, { error: message(err) }, now)
       }
@@ -55,7 +64,8 @@ export async function processNextRun(db: Queryable, runner: LabRunner, now: Date
 /**
  * A Version's Fixtures, each checked like a Student's submission: all as
  * expected → passed. A newer Version that passes becomes the Lab's current one
- * and every Counted Lab Submission is queued for a regrade on it (#165).
+ * and every Counted Lab Submission is queued for a regrade on it (#165). A
+ * re-check after the Runner Identity changed (#166) stores only its own result.
  */
 async function runFixtures(db: Queryable, runner: LabRunner, run: ClaimedRun, now: Date): Promise<void> {
   const bundle = await getVersionBundle(db, run.labVersionId)
@@ -64,6 +74,10 @@ async function runFixtures(db: Queryable, runner: LabRunner, run: ClaimedRun, no
   const promoted = await withTransaction(async (tx): Promise<{ version: PromotedVersion; regraded: number } | null> => {
     // Stored only while this claim still holds the run — a run taken back as stuck is someone else's now.
     if (!(await finishRun(tx, run, { status: "done", result: { passed: report.passed } }, now))) return null
+    if (await isRecheck(tx, run.labVersionId)) {
+      await setRecheckResult(tx, run.labVersionId, { report }, now)
+      return null
+    }
     await setFixturesResult(tx, run.labVersionId, { report }, now)
     if (!report.passed) return null
     const version = await promoteVersion(tx, run.labVersionId, now)

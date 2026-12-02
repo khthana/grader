@@ -11,7 +11,7 @@ import { LabActions } from "@/components/labs/LabActions"
 import { RefreshWhilePending } from "@/components/labs/RefreshWhilePending"
 import { weekOptions } from "@/components/labs/WeekSelect"
 import { LabPackSummary } from "@/components/labs/LabPackSummary"
-import { FixturesReport } from "@/components/labs/FixturesReport"
+import { FixturesReport, RecheckWarning } from "@/components/labs/FixturesReport"
 import { LabWindows } from "@/components/labs/LabWindows"
 import { LabRelease } from "@/components/labs/LabRelease"
 import { LabExtensions } from "@/components/labs/LabExtensions"
@@ -61,7 +61,7 @@ export default async function LabPage({ params }: PageProps) {
   return (
     <div className="font-thai">
       <CrumbLabels names={{ "[lid]": lab.title }} />
-      <RefreshWhilePending pending={lab.versions.some((v) => v.fixturesStatus === "pending")} />
+      <RefreshWhilePending pending={lab.versions.some((v) => v.fixturesStatus === "pending" || v.recheck?.status === "pending")} />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-primary">{lab.title}</h1>
@@ -113,7 +113,10 @@ export default async function LabPage({ params }: PageProps) {
                 {v.fixturesStatus === "failed" ? " ต่อไป" : " เมื่อ fixtures ผ่าน"}
               </p>
             )}
-            <FixturesReport version={v} />
+            <div className="flex flex-col gap-3">
+              {v.id === lab.currentVersionId && <RecheckWarning version={v} />}
+              <FixturesReport version={v} />
+            </div>
             <details className="mt-4">
               <summary className="cursor-pointer text-sm text-secondary">ดู pack</summary>
               <div className="mt-3">

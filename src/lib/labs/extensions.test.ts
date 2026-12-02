@@ -101,18 +101,18 @@ describe("extensionOpenRefused — the Fixtures gate", () => {
   const next = { opensAt: h(-1), dueAt: h(24), closesAt: h(48), reason: "x" }
 
   it("a new Extension on a Version whose Fixtures haven't passed", () => {
-    expect(extensionOpenRefused("failed", null, next, now)).toBe(true)
-    expect(extensionOpenRefused("pending", null, next, now)).toBe(true)
-    expect(extensionOpenRefused("passed", null, next, now)).toBe(false)
+    expect(extensionOpenRefused({ fixturesStatus: "failed", recheckStatus: null }, null, next, now)).toBe(true)
+    expect(extensionOpenRefused({ fixturesStatus: "pending", recheckStatus: null }, null, next, now)).toBe(true)
+    expect(extensionOpenRefused({ fixturesStatus: "passed", recheckStatus: null }, null, next, now)).toBe(false)
   })
 
   it("moving only its Close Date earlier is never refused", () => {
     const stored = ext({ opensAt: next.opensAt })
-    expect(extensionOpenRefused("failed", stored, { ...next, closesAt: h(30) }, now)).toBe(false)
+    expect(extensionOpenRefused({ fixturesStatus: "failed", recheckStatus: null }, stored, { ...next, closesAt: h(30) }, now)).toBe(false)
   })
 
   it("reopening a closed Extension is", () => {
     const stored = ext({ opensAt: h(-10), dueAt: h(-5), closesAt: h(-3) })
-    expect(extensionOpenRefused("failed", stored, { ...stored, closesAt: h(5) }, now)).toBe(true)
+    expect(extensionOpenRefused({ fixturesStatus: "failed", recheckStatus: null }, stored, { ...stored, closesAt: h(5) }, now)).toBe(true)
   })
 })

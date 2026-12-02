@@ -12,6 +12,7 @@ import {
   mergeLabExtension,
   saveLabExtension,
 } from "@/lib/labs/extensions"
+import { openRefusedReason } from "@/lib/labs/identity"
 import type { LabAuth } from "@/lib/labs/route-helpers"
 import { resolveLabForManager } from "@/lib/labs/review-route"
 import { extensionsResponse } from "@/lib/labs/route-helpers"
@@ -33,7 +34,8 @@ async function resolve(auth: LabAuth, params: Params) {
 /**
  * Set one Student's Lab Extension (#164): `{ opensAt, dueAt?, closesAt, reason }`
  * — ISO, "now" or null, omitted keeps the stored one. It replaces their Group's
- * window. Opening it on a Version whose Fixtures haven't passed → 409.
+ * window. Opening it on a Version whose Fixtures haven't passed (or failed a
+ * re-check, #166) → 409.
  */
 export const PUT = courseRoute<Params>({ feature: "lab" }, async (req, auth, params) => {
   const found = await resolve(auth, params)
@@ -43,9 +45,13 @@ export const PUT = courseRoute<Params>({ feature: "lab" }, async (req, auth, par
   const stored = await getLabExtension(db, lab.id, student.userId)
   const merged = mergeLabExtension(await readJsonObject(req), { stored, now })
   if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 })
-  if (extensionOpenRefused(lab.fixturesStatus, stored, merged.extension, now)) {
+  if (extensionOpenRefused(lab, stored, merged.extension, now)) {
     return NextResponse.json(
-      { error: "Lab Version ปัจจุบันยังตรวจ fixtures ไม่ผ่าน — ขยายเวลาให้เปิดรับงานไม่ได้", fixturesStatus: lab.fixturesStatus },
+      {
+        error: `${openRefusedReason(lab.recheckStatus)} — ขยายเวลาให้เปิดรับงานไม่ได้`,
+        fixturesStatus: lab.fixturesStatus,
+        recheckStatus: lab.recheckStatus,
+      },
       { status: 409 }
     )
   }
