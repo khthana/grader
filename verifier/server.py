@@ -512,10 +512,13 @@ def parse_run(req):
 
 _UID_LINE = re.compile(r"^Uid:\s+(\d+)", re.M)
 _RSS_LINE = re.compile(r"^VmRSS:\s+(\d+) kB", re.M)
+_STATE_LINE = re.compile(r"^State:\s+(\S)", re.M)
 
 
 def uid_pids(uid):
-    """Every process of this uid, with its resident memory (bytes)."""
+    """Every live process of this uid, with its resident memory (bytes). A zombie
+    (or a process already dead) isn't one: tini, PID 1, reaps an orphan, and
+    run_step reaps the step's own process once its clean-up is done."""
     found = []
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
@@ -528,26 +531,45 @@ def uid_pids(uid):
         uid_line = _UID_LINE.search(status)
         if not uid_line or int(uid_line.group(1)) != uid:
             continue
+        state = _STATE_LINE.search(status)
+        if state and state.group(1) in "ZX":  # zombie, dead
+            continue
         rss = _RSS_LINE.search(status)
         found.append((int(entry), int(rss.group(1)) * 1024 if rss else 0))
     return found
 
 
+KILL_UID_S = 2.0  # how long kill_uid keeps trying before it reports the uid not clean
+
+
 def kill_uid(uid, gid):
-    """Kill every process of this uid — whatever a step started, in its group or not."""
-    for _ in range(20):
-        if not uid_pids(uid):
-            return
+    """Kill every process of this uid — whatever a step started, in its group or not.
+
+    Each round stops them all (SIGSTOP), so a process forking in a loop can't make
+    new children between the kills, then kills them (SIGKILL); rounds go on until
+    the uid has no live process, for at most KILL_UID_S. Returns whether it's clean."""
+    deadline = time.monotonic() + KILL_UID_S
+    while uid_pids(uid):
+        if time.monotonic() >= deadline:
+            time.sleep(0.05)  # the last round's SIGKILLs may still be landing
+            alive = len(uid_pids(uid))
+            if alive:
+                sys.stderr.write(f"runner: uid {uid} not clean after {KILL_UID_S:g} s, {alive} processes left\n")
+            return not alive
         pid = os.fork()
         if pid == 0:  # child: become the uid and signal everything it owns (kill(-1) spares the caller)
             try:
                 become(uid, gid, 0o077)
-                os.kill(-1, signal.SIGKILL)
-            except OSError:
-                pass
-            os._exit(0)
+                for sig in (signal.SIGSTOP, signal.SIGKILL):
+                    try:
+                        os.kill(-1, sig)
+                    except OSError:  # nothing left to signal
+                        pass
+            finally:
+                os._exit(0)
         os.waitpid(pid, 0)
         time.sleep(0.01)
+    return True
 
 
 def step_limits(uid, gid, umask, cpu_s, file_size):

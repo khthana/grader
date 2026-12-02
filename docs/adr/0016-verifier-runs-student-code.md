@@ -171,3 +171,35 @@ only past 1024 MB) allocates 800 MB and writes every page. The test checks that:
 The container is smaller because at 1.5 GB the server's poll stops a step before the
 kernel would. The kill order itself is pinned by the test "every step is the OOM
 killer's first pick (oom_score_adj 1000), the server is not".
+
+### R16 — nothing a step leaves behind survives it (#184)
+
+After every step (and again when the job ends) the server cleans the step's uid. It
+forks a child that becomes that uid and sends `kill(-1, SIGSTOP)`, then
+`kill(-1, SIGKILL)`. Stopping first means a process forking in a loop can't make new
+children between the kills. The rounds go on until the uid has no live process, for
+at most 2 s (with one last count 50 ms after the final round, so processes still
+dying aren't counted); the routine reports whether the uid is clean, and logs the uid
+and the number of processes left when it isn't. It used to try 20 times, 10 ms apart, and give
+up without a word. Closing a slot whose uid stays dirty is #185.
+
+A zombie isn't a live process: counting a uid's processes skips state `Z` (and
+`X`). tini, PID 1, reaps them, so a zombie waiting for it no longer makes a clean
+uid look dirty.
+
+`verifier/runner.test.ts` ("R16: nothing a step leaves behind reaches the next step
+or job") starts each leftover kind, tagged with a random marker, from a program step
+and from a write step:
+
+- a `setsid` process still holding the step's stdout (the server mustn't wait for
+  its EOF);
+- a double-forked daemon;
+- a process with `trap '' TERM HUP`;
+- an endless forker.
+
+Each step ends at once. The test reads the container's process table as root with
+`docker exec` (a Python `/proc` reader; the image has no `ps`) and expects no live
+process of the leftover's uid while the job's next step runs as the slot's other uid,
+and none of any slot uid after the job and after the next job. A control test shows
+the reader does see a running step's process. Ten jobs of
+endless forkers in a row leave no zombie of any slot uid.

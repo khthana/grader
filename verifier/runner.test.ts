@@ -3,7 +3,7 @@
 // Docker and the image (`docker compose build verifier`, or VERIFIER_IMAGE=<tag>).
 // Not part of `npm test`; run `npm run test:verifier`. R1–R10 are the
 // acceptance tests of requirement/SPEC_Lab_Grader.md §10.1; R15 starts a second
-// container with less memory.
+// container with less memory; R16 looks for leftover processes as root.
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -51,6 +51,8 @@ async function startRunner(flags: string[]): Promise<{ container: string; base: 
     throw e
   }
 }
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** A Python script printing `expr(p)` for the server's process (PID 1 is tini). */
 const forServer = (expr: string) =>
@@ -403,7 +405,6 @@ describe("Runner — one line shared with /verify (spec 3.5)", () => {
       output_max_kb: 64,
       ...(priority ? { priority } : {}),
     })
-  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const COMPILE_OK = { source: "int main() {}\n", flags: "-std=c++17", check: "compile-ok" }
 
   it("/verify needs the same Bearer token", async () => {
@@ -749,5 +750,109 @@ describe("Runner — R15: a full container kills the step, never the server", ()
     // …and it still runs the next job.
     const next = await run({}, [{ id: "echo", argv: ["echo", "ok"], timeout_s: 5 }], {}, lowMem.base)
     expect(next.steps[0].stdout).toBe("ok\n")
+  }, 120_000)
+})
+
+describe("Runner — R16: nothing a step leaves behind reaches the next step or job", () => {
+  /**
+   * Every process in the container as `uid state args`, read as root from outside
+   * the sandbox (the image has no ps). A zombie shows state Z.
+   */
+  const PROCS = [
+    "import os",
+    "for p in filter(str.isdigit, os.listdir('/proc')):",
+    "    try:",
+    "        st = open(f'/proc/{p}/status').read()",
+    "        uid = st.split('\\nUid:')[1].split()[0]",
+    "        state = st.split('\\nState:')[1].split()[0]",
+    "        args = open(f'/proc/{p}/cmdline', 'rb').read().replace(b'\\x00', b' ').decode(errors='replace')",
+    "        print(uid, state, args)",
+    "    except (OSError, IndexError):",
+    "        pass",
+  ].join("\n")
+  interface Proc {
+    uid: number
+    state: string
+    args: string
+  }
+  const procs = (): Proc[] =>
+    docker("exec", container, "python3", "-c", PROCS)
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => {
+        const [uid, state, ...args] = l.split(" ")
+        return { uid: Number(uid), state, args: args.join(" ") }
+      })
+  // slot_ids: the build uid is 20000 + 2·slot, the run uid 20001 + 2·slot.
+  const slotUid = (uid: number) => uid >= 20000 && uid < 30000
+  const buildUid = (uid: number) => slotUid(uid) && uid % 2 === 0
+  const runUid = (uid: number) => slotUid(uid) && uid % 2 === 1
+  /** Live processes of a slot uid of this kind (a build or a run uid), shown for the failure message. */
+  const live = (kind: (uid: number) => boolean) =>
+    procs()
+      .filter((p) => kind(p.uid) && p.state !== "Z")
+      .map((p) => `${p.uid} ${p.state} ${p.args}`)
+
+  /** Each leftover kind, started by a step that then ends at once. */
+  const LEFTOVERS: Record<string, (m: string) => string> = {
+    // Still holds the step's stdout: the server must not wait for its EOF.
+    "setsid holding stdout": (m) => `setsid sh -c 'while :; do sleep 1; done' ${m} &`,
+    "double-forked daemon": (m) => `( setsid sh -c 'while :; do sleep 1; done' ${m} </dev/null >/dev/null 2>&1 & ) &`,
+    "trap '' TERM HUP": (m) => `sh -c 'trap "" TERM HUP; while :; do sleep 1; done' ${m} </dev/null >/dev/null 2>&1 &`,
+    "endless forker": (m) => `sh -c 'while :; do sh -c "sleep 30; :" ${m} 2>/dev/null & sleep 0.02; done' ${m} </dev/null >/dev/null 2>&1 &`,
+  }
+  const marker = () => `leftover-${Math.random().toString(36).slice(2, 10)}`
+  const leftover = (kind: string, write: boolean, m = marker()): Step => ({
+    id: kind,
+    argv: ["bash", "-c", `${LEFTOVERS[kind](m)} sleep 0.3; echo started`],
+    timeout_s: 10,
+    write,
+  })
+
+  it("the probe sees a step's processes while the step runs (so an empty result means something)", async () => {
+    const m = marker()
+    const job = run({}, [leftover("setsid holding stdout", false, m), { id: "alive", argv: ["sh", "-c", "sleep 3; :", m], timeout_s: 10 }])
+    let seen: string[] = []
+    for (let i = 0; i < 30 && !seen.some((l) => l.includes("sleep 3")); i++) {
+      await pause(100)
+      seen = live(runUid)
+    }
+    expect(seen.filter((l) => l.includes(m))).toHaveLength(1) // the step's own sh; the leftover is gone
+    await job
+    expect(live(runUid)).toEqual([])
+  }, 30_000)
+
+  for (const write of [false, true]) {
+    for (const kind of Object.keys(LEFTOVERS)) {
+      it(`${write ? "a write step's" : "a program step's"} ${kind}: no process of its uid after the step, the job or the next job`, async () => {
+        const [mine, other] = write ? [buildUid, runUid] : [runUid, buildUid]
+        // The next step runs as the slot's other uid and keeps the job going while we look.
+        const job = run({}, [leftover(kind, write), { id: "wait", argv: ["sleep", "4"], timeout_s: 10, write: !write }])
+        let next: string[] = []
+        for (let i = 0; i < 40 && !next.some((l) => l.includes("sleep 4")); i++) {
+          await pause(100)
+          next = live(other)
+        }
+        expect(next.some((l) => l.includes("sleep 4")), "the next step never started").toBe(true)
+        const during = live(mine)
+        const reply = await job
+        expect(reply.steps[0]).toMatchObject({ exit: 0, killed: null, stdout: "started\n" })
+        expect(reply.steps[0].duration_ms).toBeLessThan(1500)
+        expect(during).toEqual([])
+        expect(live(slotUid)).toEqual([])
+        await run({}, [{ id: "next", argv: ["true"], timeout_s: 5 }])
+        expect(live(slotUid)).toEqual([])
+      }, 30_000)
+    }
+  }
+
+  it("many jobs in a row leave no zombie of any slot uid", async () => {
+    for (let i = 0; i < 10; i++) {
+      await run({}, [leftover("endless forker", false), leftover("endless forker", true)])
+    }
+    const zombies = () => procs().filter((p) => slotUid(p.uid) && p.state === "Z")
+    // tini reaps the orphans; give it up to 3 s.
+    for (let i = 0; i < 30 && zombies().length; i++) await pause(100)
+    expect(zombies()).toEqual([])
   }, 120_000)
 })
