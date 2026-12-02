@@ -591,3 +591,16 @@ CREATE INDEX IF NOT EXISTS lab_submissions_owner ON lab_submissions (lab_id, use
 -- A submission / regrade run names the submission it checks.
 ALTER TABLE lab_runs ADD COLUMN IF NOT EXISTS submission_id INTEGER REFERENCES lab_submissions(id) ON DELETE CASCADE;
 
+
+-- One row per (submission × rubric item); `bulk` = given with "ให้ manual เต็ม".
+CREATE TABLE IF NOT EXISTS lab_manual_scores (
+  submission_id INTEGER       NOT NULL REFERENCES lab_submissions(id) ON DELETE CASCADE,
+  rubric_id     TEXT          NOT NULL,
+  points        NUMERIC(6,2)  NOT NULL,
+  graded_by     INTEGER       REFERENCES users(id) ON DELETE SET NULL,
+  graded_at     TIMESTAMPTZ   NOT NULL,
+  bulk          BOOLEAN       NOT NULL DEFAULT FALSE,
+  PRIMARY KEY (submission_id, rubric_id)
+);
+
+ALTER TABLE lab_submissions ADD COLUMN IF NOT EXISTS manual_comment TEXT NOT NULL DEFAULT '';

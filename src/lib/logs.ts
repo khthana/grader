@@ -36,6 +36,7 @@ export type LogAction =
   | "lab.update"
   | "lab.delete"
   | "lab.window"
+  | "lab.score"
   | "syllabus.update"
   | "material.update"
   | "material.publish"

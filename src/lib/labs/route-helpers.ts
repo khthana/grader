@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import type { Queryable } from "@/lib/db"
-import type { CourseKey } from "@/lib/courses/types"
+import type { CourseKey, CourseRecord } from "@/lib/courses/types"
 import { parseId } from "@/lib/quizzes/route-helpers"
 import { parseLabPack, type LabPackResult } from "./pack"
 import { getLabForCourse } from "./repository"
@@ -9,6 +9,11 @@ import { getLabForCourse } from "./repository"
 export const MAX_PACK_BYTES = 20 * 1024 * 1024
 
 export const labNotFound = () => NextResponse.json({ error: "Not found" }, { status: 404 })
+
+export const forbidden = (error: string) => NextResponse.json({ error }, { status: 403 })
+
+/** What a Lab route needs of `courseRoute`'s auth. */
+export type LabAuth = { course: CourseRecord; user: { id: number }; staff: boolean; manager: boolean }
 
 /** The Lab named by the `lid` route param, if it is this course's. */
 export async function findLabForCourse(db: Queryable, course: CourseKey, lid: string) {

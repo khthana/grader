@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { stripCode, tailComment, findHints } from "./source"
+import { stripCode, tailComment, findHints, hintLines } from "./source"
 import type { LabHint } from "./pack"
 
 describe("stripCode", () => {
@@ -21,6 +21,31 @@ describe("stripCode", () => {
 
   it("keeps line breaks after a // comment so code on the next line stays separate", () => {
     expect(stripCode("a // x\nb")).toBe("a \nb")
+  })
+
+  it("keeps every line break inside a /* */ comment or a literal, so line numbers still line up", () => {
+    const src = 'a /* one\ntwo\nthree */ b\nc "x\\\ny" d\ne'
+    const code = stripCode(src)
+    expect(code.split("\n")).toHaveLength(src.split("\n").length)
+    expect(code.split("\n")[2]).toContain("b")
+    expect(code.split("\n")[4]).toContain("d")
+  })
+})
+
+describe("hintLines (#162)", () => {
+  const hints: LabHint[] = [
+    { id: "printf", label: "printf", rule: { match: "\\b(printf|scanf)\\s*\\(" } },
+    { id: "no-string", label: "no string", rule: { absent: "\\bstring\\b" } },
+    { id: "no-tail-comment", label: "tail", rule: { special: "no-tail-comment" } },
+  ]
+
+  it("the 1-based lines each match hint is raised on; never in a comment or a string", () => {
+    const src = `#include <cstdio>\n/* printf(\n */\nint main() {\n  printf("x");\n  puts("scanf(");\n  scanf("%d", &n);\n}\n`
+    expect(hintLines(hints, src)).toEqual({ printf: [5, 7] })
+  })
+
+  it("no lines for absent / special hints, or when nothing matches", () => {
+    expect(hintLines(hints, "int main() {}\n")).toEqual({})
   })
 })
 

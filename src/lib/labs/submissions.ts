@@ -140,6 +140,38 @@ export async function listLabSubmissions(db: Queryable, labId: number, userId: n
   return summarize(db, rows, rows[0]?.id ?? null)
 }
 
+export interface CountedSubmission extends LabSubmissionSummary {
+  userId: number
+  result: LabResult | null
+}
+
+/** Every Student's Counted Lab Submission (their latest) of a Lab, by user id. */
+export async function listCountedSubmissions(db: Queryable, labId: number): Promise<Map<number, CountedSubmission>> {
+  const { rows } = await db.query<SubmissionRow>(
+    `SELECT ${COLS} FROM lab_submissions WHERE lab_id = $1 ORDER BY submitted_at DESC, id DESC`,
+    [labId]
+  )
+  const latest = new Map<number, SubmissionRow>()
+  for (const r of rows) if (!latest.has(r.user_id)) latest.set(r.user_id, r)
+  const counted = [...latest.values()]
+  const summaries = await summarize(db, counted, null)
+  return new Map(
+    counted.map((r, k) => [
+      r.user_id,
+      { ...summaries[k], counted: true, userId: r.user_id, result: r.result === null ? null : jsonColumn(r.result) },
+    ])
+  )
+}
+
+/** Each of one Student's submissions' result (null until checked), by id. */
+export async function listSubmissionResults(db: Queryable, labId: number, userId: number): Promise<Map<number, LabResult | null>> {
+  const { rows } = await db.query<{ id: number; result: LabResult | string | null }>(
+    `SELECT id, result FROM lab_submissions WHERE lab_id = $1 AND user_id = $2`,
+    [labId, userId]
+  )
+  return new Map(rows.map((r) => [r.id, r.result === null ? null : jsonColumn(r.result)]))
+}
+
 /** One submission of this Lab, everything included; null when it is another Lab's or missing. */
 export async function getLabSubmission(db: Queryable, labId: number, id: number): Promise<LabSubmissionRecord | null> {
   const { rows } = await db.query<

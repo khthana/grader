@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
@@ -61,6 +62,12 @@ export default async function LabPage({ params }: PageProps) {
         <div>
           <h1 className="text-2xl font-semibold text-primary">{lab.title}</h1>
           <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
+          <Link
+            href={`${buildCoursePath(slug)}/labs/${lab.id}/review`}
+            className="mt-2 inline-block text-sm text-secondary hover:underline"
+          >
+            ตรวจงาน →
+          </Link>
         </div>
         <LabActions
           courseSlug={courseSlugString(slug)}

@@ -3,16 +3,11 @@
 // Student's submission is "not found", exactly like one that doesn't exist.
 import { NextResponse } from "next/server"
 import type { Queryable } from "@/lib/db"
-import type { CourseRecord } from "@/lib/courses/types"
 import { parseId } from "@/lib/quizzes/route-helpers"
 import type { LabPack } from "./pack"
-import { findLabForCourse, labNotFound } from "./route-helpers"
+import { findLabForCourse, forbidden, labNotFound, type LabAuth } from "./route-helpers"
 import { labViewer, resolveStudentLab, studentLabWindow, type StudentLab } from "./student-access"
 import { getLabSubmission, type LabSubmissionRecord } from "./submissions"
-
-type LabAuth = { course: CourseRecord; user: { id: number }; staff: boolean; manager: boolean }
-
-const forbidden = (error: string) => NextResponse.json({ error }, { status: 403 })
 
 /**
  * For a Student-only route: the Lab as this Student sees it, or 403 (staff) /

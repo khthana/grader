@@ -58,6 +58,8 @@ export const COURSE_PAGES = [
   "labs",
   "labs/new",
   "labs/[lid]",
+  "labs/[lid]/review",
+  "labs/[lid]/review/[userId]",
   "materials",
   "materials/[week]/[kind]",
   "problems",
