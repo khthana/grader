@@ -77,6 +77,13 @@ describe("checkSubmission — the Runner request", () => {
     await checkSubmission({ pack: packOf((p) => (p.steps[1].bin = "lab")), overlay: {} }, files(), runner)
     expect(runner.requests[0].steps[1].argv).toEqual(["./lab"])
   })
+
+  it("queues a submission as lab unless told otherwise", async () => {
+    const runner = fakeLabRunner()
+    await checkSubmission({ pack: packOf(), overlay: {} }, files(), runner)
+    await checkSubmission({ pack: packOf(), overlay: {} }, files(), runner, "regrade")
+    expect(runner.requests.map((r) => r.priority)).toEqual(["lab", "regrade"])
+  })
 })
 
 describe("checkSubmission — the result", () => {

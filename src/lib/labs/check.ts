@@ -11,6 +11,7 @@ import { scoreRubric, type CheckCaseDetail, type IoCaseDetail, type StepOutcome 
 import {
   RunnerUnavailableError,
   type LabRunner,
+  type RunnerPriority,
   type RunnerIdentity,
   type RunnerStep,
   type RunnerStepResult,
@@ -45,6 +46,7 @@ export async function checkSubmission(
   bundle: { pack: LabPack; overlay: Record<string, Uint8Array> },
   files: Record<string, Uint8Array>,
   runner: LabRunner,
+  priority: RunnerPriority = "lab",
 ): Promise<LabCheck> {
   const { pack, overlay } = bundle
   const plan = pack.steps.map((step) => ({ step, runs: runnerSteps(step, pack) }))
@@ -60,6 +62,7 @@ export async function checkSubmission(
     steps: plan.flatMap((p) => p.runs),
     output_max_kb: pack.limits.outputMaxKb,
     stop_on_fail: false,
+    priority,
   })
   const byId = new Map(reply.steps.map((r) => [r.id, r]))
 

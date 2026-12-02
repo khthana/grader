@@ -14,12 +14,21 @@ export interface RunnerStep {
   memory_mb?: number
 }
 
+/**
+ * Where a job waits in the Runner's one line, shared with the Quiz Verifier's
+ * `/verify` (spec §3.5): an instructor's check first, then a Student's
+ * submission, then a regrade.
+ */
+export type RunnerPriority = "verify" | "lab" | "regrade"
+
 export interface RunnerRequest {
   /** Relative path → base64 bytes. */
   files: Record<string, string>
   steps: RunnerStep[]
   output_max_kb?: number
   stop_on_fail?: boolean
+  /** Default `lab`. */
+  priority?: RunnerPriority
 }
 
 export interface RunnerStepResult {

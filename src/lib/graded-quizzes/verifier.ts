@@ -82,7 +82,8 @@ export class VerifierRejectedError extends Error {
 const VERIFIER_URL = process.env.VERIFIER_URL ?? "http://localhost:2100"
 /**
  * One program: up to four 30 s builds and five 5 s runs, plus waiting its turn
- * (the service builds two at a time) — a request that outlasts this is pending.
+ * (it shares the Runner's RUNNER_CONCURRENCY slots, ahead of every Lab job) —
+ * a request that outlasts this is pending.
  */
 const REQUEST_TIMEOUT_MS = 5 * 60_000
 
@@ -92,7 +93,8 @@ export const httpVerifier: QuizVerifier = {
     try {
       res = await fetch(`${VERIFIER_URL}/verify`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        // The same Bearer token as the Runner's /run (ADR 0016).
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.RUNNER_TOKEN ?? ""}` },
         body: JSON.stringify(request),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })

@@ -62,7 +62,8 @@ export async function checkFixtures(
 ): Promise<FixturesReport> {
   const fixtures: FixtureCheck[] = []
   for (const fixture of bundle.fixtures) {
-    const { result } = await checkSubmission(bundle, fixture.files, runner)
+    // The instructor checking a pack goes ahead of Students' submissions.
+    const { result } = await checkSubmission(bundle, fixture.files, runner, "verify")
     fixtures.push({ name: fixture.name, mismatches: compareExpected(result, fixture.expected), result })
   }
   return {

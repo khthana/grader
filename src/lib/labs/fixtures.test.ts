@@ -68,6 +68,8 @@ describe("checkFixtures", () => {
       runner,
     )
     expect(runner.requests).toHaveLength(2)
+    // An instructor's check waits ahead of Students' submissions (spec 3.5).
+    expect(runner.requests.map((r) => r.priority)).toEqual(["verify", "verify"])
     expect(report.passed).toBe(false)
     expect(report.identity).toEqual(TEST_IDENTITY)
     expect(report.fixtures.map((f) => [f.name, f.mismatches])).toEqual([

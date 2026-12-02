@@ -71,10 +71,11 @@ services:
   # network only (shared with the app, nothing else; never published). Each
   # program runs under a seccomp filter with no Internet sockets, so it reaches
   # neither the outside nor the app. Per run: 5 s, 64 KB of output.
-  # Also the Runner for Labs (ADR 0016, #158): POST /run with a Bearer
-  # RUNNER_TOKEN (unset = every /run refused) runs Student code — each job slot
-  # as its own uids, RUNNER_CONCURRENCY at once, RUNNER_QUEUE_MAX more waiting
-  # (then 429). The server is root inside so it can drop every process to its
+  # Also the Runner for Labs (ADR 0016, #158): POST /run runs Student code —
+  # each job slot as its own uids. /verify and /run both need the Bearer
+  # RUNNER_TOKEN and share one line: RUNNER_CONCURRENCY at once, the rest
+  # waiting verify > lab > regrade, RUNNER_QUEUE_MAX of them (then 429 — never
+  # for a verify). The server is root inside so it can drop every process to its
   # own uid: it keeps only the capabilities that takes.
   verifier:
     build: ./verifier
@@ -87,7 +88,7 @@ services:
     cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL]
     security_opt: ["no-new-privileges:true"]
     environment:
-      RUNNER_TOKEN:       ${RUNNER_TOKEN:-}
+      RUNNER_TOKEN:       ${RUNNER_TOKEN:?RUNNER_TOKEN is required — set it in .env}
       RUNNER_CONCURRENCY: ${RUNNER_CONCURRENCY:-2}
       RUNNER_QUEUE_MAX:   ${RUNNER_QUEUE_MAX:-8}
       RUNNER_MAX_FILES_MB: ${RUNNER_MAX_FILES_MB:-5}
@@ -115,7 +116,7 @@ services:
     environment:
       DATABASE_URL:           postgresql://grader:grader@db:5432/grader
       RUNNER_URL:             http://verifier:8080
-      RUNNER_TOKEN:           ${RUNNER_TOKEN:-}
+      RUNNER_TOKEN:           ${RUNNER_TOKEN:?RUNNER_TOKEN is required — set it in .env}
       LAB_WORKER_CONCURRENCY: ${LAB_WORKER_CONCURRENCY:-2}
 
   # ── Next.js app ──────────────────────────────────────────────────────────────
@@ -147,6 +148,8 @@ services:
       ANTHROPIC_API_KEY:    ${ANTHROPIC_API_KEY:-}
       ATTACHMENTS_DIR:      /data/attachments
       VERIFIER_URL:         http://verifier:8080
+      # The Verifier's /verify needs the same Bearer token as the Runner's /run.
+      RUNNER_TOKEN:         ${RUNNER_TOKEN:?RUNNER_TOKEN is required — set it in .env}
       # Admin impersonation in this production build ("true" = on; logged).
       ALLOW_IMPERSONATION:  ${ALLOW_IMPERSONATION:-false}
     volumes:

@@ -90,3 +90,27 @@ the sandbox is the security boundary.
   private (umask 077) and deleted when its job ends, but a program can take a name
   another job's program then fails to create. That needs both to be running at the
   same moment, and only fails that test.
+
+## Amendment (2026-12-02): one line and one token for `/verify` and `/run`
+
+The spec's designer accepted the merged service on four conditions. Three are met;
+the fourth stays rejected for the reason above.
+
+- **One line (spec §3.5).** `/verify` and `/run` now share the `RUNNER_CONCURRENCY`
+  slots and one waiting line, best priority first: `verify` > `lab` > `regrade`.
+  Same priority = first come. `/verify` always waits as `verify`. A `/run` job says
+  its own `priority` (default `lab`): a Lab's Fixtures check sends `verify`, a
+  Student's submission `lab`, a regrade (#165) `regrade`. Past `RUNNER_QUEUE_MAX`
+  waiting, a job gets 429, except a `verify` job, which is never refused (an
+  instructor importing a quiz waits instead of failing). The old fixed "two
+  `/verify` builds at a time" is gone.
+- **One token.** `/verify` needs the same Bearer `RUNNER_TOKEN` as `/run`; unset =
+  every request is refused. The service is still reachable only on the internal
+  `verifier-net` (never published). The app, the lab-worker and the verifier all
+  read the token from `.env`, and Compose refuses to start without it.
+- **Generic `/run`.** It was already generic. The Quiz Verifier still runs its
+  checks itself; making it a client of `/run` is the next step
+  (`CHANGE_Quiz_Verifier_Runner.md`).
+- **The Docker socket stays unmounted.** Mounting `/var/run/docker.sock` would let
+  any bug in the Runner become root on the VPS. The in-container sandbox above
+  passes R1–R10 without it.

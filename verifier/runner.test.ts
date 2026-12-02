@@ -248,7 +248,7 @@ int main() {
     // It runs in a folder it owns; the server must never open a name in it.
     const res = await fetch(`${base}/verify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}` },
       body: JSON.stringify({
         source: `#include <initializer_list>
 #include <unistd.h>
@@ -299,6 +299,66 @@ int main() { for (const char* n : {"out.txt", "err.txt", "o", "e"}) { unlink(n);
     expect(refused.length).toBeGreaterThan(0)
     expect(refused[0].headers.get("retry-after")).toMatch(/^\d+$/)
     expect(over.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(CONCURRENCY)
+  })
+})
+
+describe("Runner — one line shared with /verify (spec 3.5)", () => {
+  const sleeper = (seconds: number, priority?: string) =>
+    post({
+      files: {},
+      steps: [{ id: "sleep", argv: ["sleep", String(seconds)], timeout_s: 10 }],
+      output_max_kb: 64,
+      ...(priority ? { priority } : {}),
+    })
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const COMPILE_OK = { source: "int main() {}\n", flags: "-std=c++17", check: "compile-ok" }
+
+  it("/verify needs the same Bearer token", async () => {
+    const body = JSON.stringify(COMPILE_OK)
+    const bare = await fetch(`${base}/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body })
+    expect(bare.status).toBe(401)
+    const wrong = await fetch(`${base}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer wrong" },
+      body,
+    })
+    expect(wrong.status).toBe(401)
+  })
+
+  it("refuses an unknown priority", async () => {
+    expect((await sleeper(0, "urgent")).status).toBe(400)
+    const res = await post({ files: {}, steps: [], output_max_kb: 64, priority: ["verify"] })
+    expect(res.status).toBe(400)
+  })
+
+  it("a waiting job goes verify, then lab, then regrade — whatever order they came in", async () => {
+    const done: string[] = []
+    const track = (name: string, p: Promise<Response>) => p.then((r) => (r.ok ? done.push(name) : done.push(`${name}:${r.status}`)))
+    // Fill every slot, then queue regrade, lab and verify in that order.
+    const busy = Array.from({ length: CONCURRENCY }, () => sleeper(2))
+    await pause(500)
+    const regrade = track("regrade", sleeper(1, "regrade"))
+    await pause(200)
+    const lab = track("lab", sleeper(1, "lab"))
+    await pause(200)
+    // The queue is full (QUEUE_MAX), but an instructor's check still waits its turn.
+    const verify = track("verify", sleeper(0, "verify"))
+    await Promise.all([...busy, regrade, lab, verify])
+    expect(done).toEqual(["verify", "lab", "regrade"])
+  })
+
+  it("/verify takes a Runner slot: it waits while every slot is busy", async () => {
+    const busy = Array.from({ length: CONCURRENCY }, () => sleeper(3))
+    await pause(500)
+    const started = Date.now()
+    const res = await fetch(`${base}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify(COMPILE_OK),
+    })
+    expect(res.status).toBe(200)
+    expect(Date.now() - started).toBeGreaterThanOrEqual(2000)
+    await Promise.all(busy)
   })
 })
 

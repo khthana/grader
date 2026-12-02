@@ -11,9 +11,10 @@ It is also the Runner for Labs (ADR 0016, #158): `/run` takes files + steps —
 argv from the instructor's Lab Pack, Student files — and reports each step. It
 knows nothing about Labs, rubrics or scores.
 
-  POST /verify  { source, flags, stdin?, check: "stdout" | "compile-ok" | "compile-error" }
+  POST /verify  Bearer RUNNER_TOKEN; { source, flags, stdin?, check: "stdout" | "compile-ok" | "compile-error" }
   POST /run     Bearer RUNNER_TOKEN; { files: {path: base64}, steps: [{id, argv, stdin?,
-                timeout_s, write?, memory_mb?}], output_max_kb?, stop_on_fail? }
+                timeout_s, write?, memory_mb?}], output_max_kb?, stop_on_fail?,
+                priority?: "verify" | "lab" (default) | "regrade" }
                 → { identity, steps: [{id, exit, stdout, stderr, truncated, duration_ms, killed}] }
   GET  /health  → the toolchain (= Runner Identity) and the Runner's jobs running / waiting
   python3 server.py --cli   reads one /verify request on stdin, prints the reply (docker test)
@@ -34,6 +35,10 @@ can read and execute the build but not write the folder — so a program can't
 change the binary or leave a file for the next step. /tmp is the container's
 (umask 077 for program steps); whatever the slot's uids left there is deleted
 with the job folder. After every step each slot uid's processes are killed.
+
+/verify and /run share the RUNNER_CONCURRENCY slots and one waiting line,
+ordered verify > lab > regrade (spec §3.5); both need the Bearer token, and the
+service listens only on the internal Compose network.
 """
 import base64
 import binascii
@@ -81,9 +86,6 @@ FLAG = re.compile(
 
 # /verify's processes run as this user (Dockerfile); the server itself is root.
 VERIFY_UID = 10001
-
-# At most two programs build at once — a big import queues rather than starving the box.
-BUSY = threading.Semaphore(2)
 
 
 def first_line(cmd):
@@ -271,7 +273,17 @@ def verify(req):
         message = f"flag ที่ Verifier ไม่อนุญาต: {' '.join(refused)}"
         return {"toolchain": TOOLCHAIN, "compile": {"ok": False, "stderr": message, "warnings": []}, "runs": None}
 
-    with BUSY, tempfile.TemporaryDirectory(prefix="verify-") as workdir:
+    # One of the Runner's slots, ahead of every Lab job (spec §3.5) — never refused.
+    slot = SLOTS.take("verify")
+    try:
+        return verify_in(source, flags, stdin, check)
+    finally:
+        SLOTS.give(slot)
+
+
+def verify_in(source, flags, stdin, check):
+    """One /verify request's programs, while holding a slot."""
+    with tempfile.TemporaryDirectory(prefix="verify-") as workdir:
         with open(os.path.join(workdir, "main.cpp"), "w", encoding="utf-8") as f:
             f.write(source)
         if os.geteuid() == 0:
@@ -338,35 +350,52 @@ class Busy(Exception):
     pass
 
 
+# Who goes first when jobs wait (spec §3.5): an instructor's verify, then a
+# Student's Lab submission, then a regrade. Same priority = arrival order.
+PRIORITIES = {"verify": 0, "lab": 1, "regrade": 2}
+
+
 class Slots:
-    """RUNNER_CONCURRENCY jobs at once; up to RUNNER_QUEUE_MAX more wait; past that, Busy."""
+    """RUNNER_CONCURRENCY jobs at once — /verify and /run alike. Up to RUNNER_QUEUE_MAX
+    more wait, best priority first; past that, Busy (a verify is never refused)."""
 
     def __init__(self, concurrency, queue_max):
         self.concurrency, self.queue_max = concurrency, queue_max
         self.free = list(range(concurrency))
-        self.waiting = 0
+        self.waiting = []  # (priority, arrival) of every job waiting, kept sorted
+        self.arrivals = 0
         self.cond = threading.Condition()
 
-    def take(self):
+    def take(self, priority="lab"):
+        rank = PRIORITIES[priority]
         with self.cond:
-            if not self.free and self.waiting >= self.queue_max:
+            if not self.free and len(self.waiting) >= self.queue_max and priority != "verify":
                 raise Busy()
-            self.waiting += 1
+            ticket = (rank, self.arrivals)
+            self.arrivals += 1
+            self.waiting.append(ticket)
+            self.waiting.sort()
             try:
-                while not self.free:
+                while not (self.free and self.waiting[0] == ticket):
                     self.cond.wait()
             finally:
-                self.waiting -= 1
+                self.waiting.remove(ticket)
+                # Whoever is next now may be able to go too.
+                self.cond.notify_all()
             return self.free.pop(0)
 
     def give(self, slot):
         with self.cond:
             self.free.append(slot)
-            self.cond.notify()
+            self.cond.notify_all()
 
     def status(self):
         with self.cond:
-            return {"running": self.concurrency - len(self.free), "queued": self.waiting, "concurrency": self.concurrency}
+            return {
+                "running": self.concurrency - len(self.free),
+                "queued": len(self.waiting),
+                "concurrency": self.concurrency,
+            }
 
 
 SLOTS = Slots(RUNNER_CONCURRENCY, RUNNER_QUEUE_MAX)
@@ -437,7 +466,16 @@ def parse_run(req):
     stop_on_fail = req.get("stop_on_fail", False)
     if not isinstance(stop_on_fail, bool):
         raise BadRequest("stop_on_fail must be a boolean")
-    return {"files": decoded, "steps": parsed, "output_max": output_max_kb * 1024, "stop_on_fail": stop_on_fail}
+    priority = req.get("priority", "lab")
+    if not isinstance(priority, str) or priority not in PRIORITIES:
+        raise BadRequest(f"priority must be one of {', '.join(PRIORITIES)}")
+    return {
+        "files": decoded,
+        "steps": parsed,
+        "output_max": output_max_kb * 1024,
+        "stop_on_fail": stop_on_fail,
+        "priority": priority,
+    }
 
 
 _UID_LINE = re.compile(r"^Uid:\s+(\d+)", re.M)
@@ -641,7 +679,7 @@ def run_job(job):
     """Run one parsed /run request: wait for a slot (Busy when the queue is full), run, clean up."""
     if os.geteuid() != 0:
         raise OSError("the Runner needs the server to run as root (it drops to a uid per step)")
-    slot = SLOTS.take()
+    slot = SLOTS.take(job["priority"])
     build_uid, run_uid, gid = ids = slot_ids(slot)
     job_id = secrets.token_hex(8)
     jobdir = os.path.join(JOBS_DIR, job_id)
@@ -697,6 +735,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/verify":
             return self.reply(404, {"error": "not found"})
         length = self.body_length()
+        if not self.authorized():
+            self.drain(length)
+            return self.reply(401, {"error": "unauthorized"})
         if length <= 0 or length > BODY_LIMIT:
             return self.reply(400, {"error": "body required (≤ 1 MB)"})
         try:
@@ -706,9 +747,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_run(self):
         length = self.body_length()
-        if not RUNNER_TOKEN or not secrets.compare_digest(
-            self.headers.get("Authorization", "").encode(), f"Bearer {RUNNER_TOKEN}".encode()
-        ):
+        if not self.authorized():
             self.drain(length)
             return self.reply(401, {"error": "unauthorized"})
         if length <= 0:
@@ -727,6 +766,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001 — the caller gets a reply; the log gets the kind, not the files
             sys.stderr.write(f"runner: failed: {type(e).__name__}: {e}\n")
             self.reply(500, {"error": "the Runner failed"})
+
+    def authorized(self):
+        """Bearer RUNNER_TOKEN on /verify and /run; unset = every request refused."""
+        return bool(RUNNER_TOKEN) and secrets.compare_digest(
+            self.headers.get("Authorization", "").encode(), f"Bearer {RUNNER_TOKEN}".encode()
+        )
 
     def drain(self, length):
         """Read a refused body so the client sees the reply, not a reset connection."""
