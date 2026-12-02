@@ -1,3 +1,4 @@
+import { hasTestItem, NO_TEST_ITEM_ERROR } from "@/lib/grading/unit-check"
 import { isProblemTypeAllowed, toProblemType } from "./problem-type"
 
 export interface ProblemInput {
@@ -43,6 +44,8 @@ export function validateProblemInput(input: ProblemInput): {
   if (input.problemType === "unit") {
     if (!input.unitTestCode?.trim()) {
       errors.unitTestCode = "ต้องระบุ Unit Test Code สำหรับโจทย์ประเภท Unit Test"
+    } else if (!hasTestItem(input.unitTestCode)) {
+      errors.unitTestCode = NO_TEST_ITEM_ERROR
     }
   } else {
     const cases = input.testCases ?? []

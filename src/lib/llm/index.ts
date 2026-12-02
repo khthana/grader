@@ -42,7 +42,10 @@ export async function generateTestPlan(problem: {
   const prompt = isUnit
     ? `You are a programming test designer. Given the following Python unit-test problem, write:
 1. A correct Python function implementation
-2. A single block of Python unit-test code using assert statements that covers normal values, edge cases, and boundary values (8-10 assertions). The student's function will be prepended before this block, so call the function(s) directly. Do not redefine the function.
+2. A single block of Python unit-test code: 8-10 top-level assert statements, each on one line, covering normal values, edge cases, and boundary values, ordered from the easiest case to the hardest. The student's code is loaded before this block, so call the function(s) directly. Do not redefine the function.
+   Students are graded on how many asserts pass in a row and are shown the message of the first one that fails, so give every assert a short Thai message naming the case it checks, and never put the input or the expected value in the message. For example:
+   assert add(0, 0) == 0, "บวกศูนย์กับศูนย์"
+   assert add(-3, 5) == 2, "บวกจำนวนลบกับจำนวนบวก"
 
 Return ONLY valid JSON with no markdown, no explanation:
 {"solution":"<Python function code>","unit_test_code":"<Python assert statements, newline-separated>"}

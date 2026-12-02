@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { validateProblemInput } from "./validation"
+import { NO_TEST_ITEM_ERROR } from "@/lib/grading/unit-check"
 
 const validInput = {
   title: "Hello World",
@@ -77,6 +78,29 @@ describe("validateProblemInput", () => {
     const result = validateProblemInput({ ...validInput, problemType: "unit", unitTestCode: "" })
     expect(result.valid).toBe(false)
     expect(result.errors.unitTestCode).toBeTruthy()
+  })
+
+  it.each([
+    ["setup only", "x = 1\nprint(x)"],
+    ["a comment mentioning assert", "# assert add(1, 2) == 3\nx = 1"],
+    ["a helper def that isn't a test", "def helper():\n    return 1"],
+    ["an assert only inside a helper def", "def check(x):\n    assert add(x, 0) == x"],
+    ["a unittest-style class", "class TestAdd:\n    def test_zero(self):\n        assert add(0, 0) == 0"],
+    ["an async def test_", "async def test_add():\n    assert add(1, 1) == 2"],
+    ["a decorated helper", "@cache\ndef helper(x):\n    assert x"],
+  ])("unit problem whose Unit Test Code has no Test Item (%s) → error (#171)", (_name, unitTestCode) => {
+    const result = validateProblemInput({ ...validInput, problemType: "unit", unitTestCode })
+    expect(result.errors.unitTestCode).toBe(NO_TEST_ITEM_ERROR)
+  })
+
+  it.each([
+    ["a top-level assert", "assert add(1, 2) == 3"],
+    ["an assert inside a loop", "for a in [1, 2]:\n    assert add(a, 0) == a"],
+    ["a def test_ function", "def test_add():\n    pass"],
+    ["an assert after a helper def", "def double(x):\n    return x * 2\n\nassert add(double(1), 0) == 2"],
+    ["an assert with a trailing comment", "assert add(1, 1) == 2  # basic"],
+  ])("unit problem with a Test Item (%s) → valid (#171)", (_name, unitTestCode) => {
+    expect(validateProblemInput({ ...validInput, problemType: "unit", unitTestCode, testCases: [] }).valid).toBe(true)
   })
 
   it("unit problem with unitTestCode → valid (no test cases required)", () => {

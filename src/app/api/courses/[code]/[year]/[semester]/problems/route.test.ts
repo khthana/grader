@@ -1,3 +1,4 @@
+import { NO_TEST_ITEM_ERROR } from "@/lib/grading/unit-check"
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { NextRequest } from "next/server"
 import { GET, POST } from "./route"
@@ -87,6 +88,12 @@ describe("POST /api/courses/[code]/[year]/[semester]/problems — language inher
     expect(res.status).toBe(400)
     const body = await res.json()
     expect(body.errors.problemType).toBeTruthy()
+  })
+
+  it("rejects unit mode whose Unit Test Code has no Test Item (400, #171)", async () => {
+    const res = await POST(req(problemBody({ problemType: "unit", unitTestCode: "x = 1", testCases: [] })), ctx())
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.unitTestCode).toBe(NO_TEST_ITEM_ERROR)
   })
 
   it("allows unit mode in a Python course", async () => {

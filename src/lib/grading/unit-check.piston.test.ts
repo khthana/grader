@@ -9,6 +9,7 @@ const up = await fetch(`${PISTON}/runtimes`, { signal: AbortSignal.timeout(3000)
   .then((r) => r.ok)
   .catch(() => false)
 const { runUnitTestBlock } = await import("@/lib/piston")
+const { hasTestItem } = await import("./unit-check")
 
 const ADD = "def add(a, b):\n    return a + b\n"
 
@@ -142,6 +143,24 @@ describe.skipIf(!up)("Unit Check harness on Piston (#169)", () => {
     const report = await runUnitTestBlock(ADD, tests)
     expect(report).toMatchObject({ items: 80, failure: { kind: "output" } })
     expect(report.passing).toBeLessThan(80)
+  })
+
+  // #171: saving's lexical rule agrees with the harness on whether a block has
+  // any Test Item at all.
+  it.each([
+    ["top-level assert", "assert add(1, 1) == 2", true],
+    ["assert in a loop", "for a in [1, 2]:\n    assert add(a, 0) == a", true],
+    ["def test_", "def test_add():\n    assert add(1, 1) == 2", true],
+    ["decorated def test_", "import functools\n@functools.lru_cache\ndef test_add():\n    assert add(1, 1) == 2", true],
+    ["assert after a helper", "def double(x):\n    return x * 2\nassert add(double(1), 0) == 2", true],
+    ["assert only in a helper", "def check(x):\n    assert add(x, 0) == x", false],
+    ["unittest-style class", "class TestAdd:\n    def test_zero(self):\n        assert add(0, 0) == 0", false],
+    ["async def test_", "async def test_add():\n    assert add(1, 1) == 2", false],
+    ["setup only", "x = add(1, 1)", false],
+    ["commented assert", "# assert add(1, 1) == 2\nx = 1", false],
+  ])("hasTestItem agrees with the harness: %s", async (_name, tests, expected) => {
+    expect(hasTestItem(tests)).toBe(expected)
+    expect((await runUnitTestBlock(ADD, tests)).items > 0).toBe(expected)
   })
 
   it("an infinite loop is a timeout at the Test Item in progress", async () => {

@@ -114,6 +114,21 @@ describe("generateTestPlan", () => {
     expect(prompt).toContain("unit_test_code")
   })
 
+  it("problemType='unit' → asks for one-line asserts, easy to hard, case-naming messages without values (#171)", async () => {
+    mockFetch({
+      content: [{ text: JSON.stringify({ solution: "def add(a,b): return a+b", unit_test_code: "assert add(1,2)==3" }) }],
+    })
+    await generateTestPlan({ title: "Add", description: "Write add(a,b)", problemType: "unit" })
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string) as { messages: Array<{ content: string }> }
+    const prompt = body.messages[0].content
+    expect(prompt).toMatch(/one line/i)
+    expect(prompt).toMatch(/top-level/i)
+    expect(prompt).toMatch(/easiest .* hardest/i)
+    expect(prompt).toMatch(/message/i)
+    expect(prompt).toMatch(/never .*(input|expected).*value/i)
+    expect(prompt).toContain('assert add(0, 0) == 0, "')
+  })
+
   it("problemType='io' → returns inputs[], not unitTestCode", async () => {
     mockFetch(CLEAN_RESPONSE)
     const result = await generateTestPlan({ title: "Square", description: "Print n squared", problemType: "io" })

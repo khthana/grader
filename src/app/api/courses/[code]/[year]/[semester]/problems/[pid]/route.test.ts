@@ -1,3 +1,4 @@
+import { NO_TEST_ITEM_ERROR } from "@/lib/grading/unit-check"
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { NextRequest } from "next/server"
 import { GET, PUT } from "./route"
@@ -105,6 +106,24 @@ describe("PUT /api/courses/[code]/[year]/[semester]/problems/[pid] — unit mode
       score: 30,
       testCases: [],
     })
+  })
+
+  it("editing a unit problem's Unit Test Code down to no Test Item is 400, nothing saved (#171)", async () => {
+    const unit = await createProblem(f.db, {
+      courseCode: f.course.code,
+      courseYear: f.course.year,
+      courseSemester: f.course.semester,
+      weekId,
+      title: "U",
+      problemType: "unit",
+      unitTestCode: "assert f()",
+    })
+    problemId = unit.id
+
+    const res = await PUT(req({ unitTestCode: "def f():\n    return 1" }), ctx())
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.unitTestCode).toBe(NO_TEST_ITEM_ERROR)
+    expect((await getProblemById(f.db, problemId))?.unitTestCode).toBe("assert f()")
   })
 
   it("a unit problem never stores Test Cases, even when the body sends some (#83)", async () => {

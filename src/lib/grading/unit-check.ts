@@ -180,6 +180,29 @@ export function harnessInput(studentCode: string, unitTestCode: string, nonce: s
   return JSON.stringify({ nonce, student: studentCode, tests: unitTestCode })
 }
 
+export const NO_TEST_ITEM_ERROR = "โค้ดทดสอบต้องมี assert หรือฟังก์ชัน test_ อย่างน้อย 1 ข้อ"
+
+// Whether Unit Test Code has a Test Item at all (#171) — a lexical check, no
+// runner, following the harness's `plan` above line by line: a top-level
+// `def test_…`, or a top-level statement (with its indented block) that holds
+// an `assert`; a block under another `def`, `async def`, `class` or decorator is
+// setup. Comments are ignored. The exact count stays the harness's (an assert
+// inside a string still passes here — saving is not meant to parse Python).
+export function hasTestItem(unitTestCode: string): boolean {
+  let setupBlock = false
+  for (const raw of unitTestCode.split("\n")) {
+    const line = raw.replace(/#.*/, "")
+    if (!line.trim()) continue
+    if (!/^\s/.test(line)) {
+      // A new top-level statement.
+      if (/^def\s+test_/.test(line)) return true
+      setupBlock = /^(def|async\s+def|class)\b|^@/.test(line)
+    }
+    if (!setupBlock && /\bassert\b/.test(line)) return true
+  }
+  return false
+}
+
 // What the harness program left behind (Piston's run phase).
 export interface HarnessRun {
   stdout: string
