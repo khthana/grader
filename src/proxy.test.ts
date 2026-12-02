@@ -54,5 +54,6 @@ describe("proxy (route protection)", () => {
     const res = proxy(request("/login?error=session_ended", validSession()))
     expect(res.headers.get("location")).toBeNull()
     expect(res.cookies.get("session")?.value).toBe("")
+    expect(res.cookies.get("impersonator")?.value).toBe("")
   })
 })

@@ -32,6 +32,28 @@ export const SESSION_COOKIE_OPTIONS = {
   path: "/",
   maxAge: SESSION_DURATION_MS / 1000,
 }
+
+// What setting / clearing the auth cookies needs of a response.
+interface CookieJar {
+  cookies: { set(name: string, value: string, options: typeof SESSION_COOKIE_OPTIONS): unknown }
+}
+
+const EXPIRED = { ...SESSION_COOKIE_OPTIONS, maxAge: 0 }
+
+// Sign someone in. A saved Admin session (`impersonator`) left in this browser
+// is dropped: otherwise "exit impersonation" would hand it to whoever signs in
+// next.
+export function startSession(res: CookieJar, token: string) {
+  res.cookies.set("session", token, SESSION_COOKIE_OPTIONS)
+  res.cookies.set("impersonator", "", EXPIRED)
+}
+
+// Sign out (logout, a dead session): both the session and any saved Admin
+// session go, so the next person on this browser can't exit into it.
+export function endSession(res: CookieJar) {
+  res.cookies.set("session", "", EXPIRED)
+  res.cookies.set("impersonator", "", EXPIRED)
+}
 const SESSION_SECRET = process.env.SESSION_SECRET || "dev-session-secret"
 
 function toBase64Url(value: string) {

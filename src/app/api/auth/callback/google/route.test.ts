@@ -53,6 +53,9 @@ describe("GET /api/auth/callback/google", () => {
     stubGoogle("g@kmitl.ac.th")
     const res = await callback()
     expect(res.cookies.get("session")?.value).toBeTruthy()
+    // A saved impersonator session left in this browser goes too.
+    expect(res.cookies.get("impersonator")?.value).toBe("")
+    expect(res.cookies.get("impersonator")?.maxAge).toBe(0)
   })
 
   it("refuses a deactivated account: no cookie, back to /login?error=inactive (#75)", async () => {

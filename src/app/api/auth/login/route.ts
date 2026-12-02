@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createSessionToken, SESSION_COOKIE_OPTIONS } from "@/lib/auth"
+import { createSessionToken, startSession } from "@/lib/auth"
 import { verifyPassword } from "@/lib/password"
 import { getDb } from "@/lib/db"
 import { findUserByEmail } from "@/lib/users/repository"
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
   })
 
   const response = NextResponse.json({ ok: true })
-  response.cookies.set("session", sessionToken, SESSION_COOKIE_OPTIONS)
+  startSession(response, sessionToken)
 
   return response
 }

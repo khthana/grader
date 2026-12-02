@@ -59,6 +59,13 @@ describe("POST /api/auth/login", () => {
     expect(payload?.name).toBe("Jane Teacher")
   })
 
+  it("drops a saved impersonator session left in this browser", async () => {
+    const res = await POST(loginRequest({ email: "teacher@kmitl.ac.th", password: "Secret123!" }))
+    const cookie = res.cookies.get("impersonator")
+    expect(cookie?.value).toBe("")
+    expect(cookie?.maxAge).toBe(0)
+  })
+
   it("returns 403 (reason: inactive) and no cookie for a deactivated account (#75)", async () => {
     const u = await findUserByEmail(db, "teacher@kmitl.ac.th")
     await setUserActive(db, u!.id, false)

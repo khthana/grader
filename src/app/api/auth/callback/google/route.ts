@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createSessionToken, SESSION_COOKIE_OPTIONS } from '@/lib/auth'
+import { createSessionToken, startSession } from '@/lib/auth'
 import { getDb } from '@/lib/db'
 import { findUserByEmail } from '@/lib/users/repository'
 import { OAUTH_STATE_COOKIE, OAUTH_STATE_COOKIE_OPTIONS, oauthStateMatches } from '@/lib/oauth-state'
@@ -104,6 +104,6 @@ async function handleCallback(req: NextRequest): Promise<NextResponse> {
   })
 
   const response = NextResponse.redirect(new URL('/', baseUrl))
-  response.cookies.set('session', sessionToken, SESSION_COOKIE_OPTIONS)
+  startSession(response, sessionToken)
   return response
 }
