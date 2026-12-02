@@ -68,16 +68,20 @@ export async function queueRechecks(db: Queryable, live: RunnerIdentity, now: Da
   return queued
 }
 
-/** `queueRechecks` on the identity the Runner reports now; nothing when it can't be reached (the run itself retries). */
-export async function queueRechecksFor(db: Queryable, runner: LabRunner, now: Date): Promise<number> {
-  let live: RunnerIdentity
+/** The identity the Runner reports now; null when it can't be reached. */
+export async function liveIdentity(runner: LabRunner): Promise<RunnerIdentity | null> {
   try {
-    live = await runner.identity()
+    return await runner.identity()
   } catch (err) {
-    if (err instanceof RunnerUnavailableError) return 0
+    if (err instanceof RunnerUnavailableError) return null
     throw err
   }
-  return queueRechecks(db, live, now)
+}
+
+/** `queueRechecks` on the identity the Runner reports now; nothing when it can't be reached (the run itself retries). */
+export async function queueRechecksFor(db: Queryable, runner: LabRunner, now: Date): Promise<number> {
+  const live = await liveIdentity(runner)
+  return live ? queueRechecks(db, live, now) : 0
 }
 
 /** A Fixtures run on a Version whose Fixtures already passed is a re-check (only `queueRechecks` queues one). */

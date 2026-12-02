@@ -20,6 +20,8 @@ import { toQuestionDraft } from "@/lib/quizzes/import"
 import { copySyllabus } from "@/lib/syllabus/repository"
 import { copyMaterials } from "@/lib/materials/repository"
 import { copyGradedQuizzes } from "@/lib/graded-quizzes/repository"
+import { copyLabs } from "@/lib/labs/copy"
+import type { RunnerIdentity } from "@/lib/labs/runner"
 
 export type DuplicateResult =
   | { ok: true; course: CourseRecord }
@@ -29,7 +31,9 @@ export async function duplicateCourseOffering(
   db: Queryable,
   source: CourseKey,
   target: { year: number; semester: number },
-  actorId: number
+  actorId: number,
+  /** The Lab Runner's identity now (null = unknown) — a copied Lab passed on it needs no new Fixtures check (#167). */
+  { runnerIdentity = null }: { runnerIdentity?: RunnerIdentity | null } = {}
 ): Promise<DuplicateResult> {
   if (source.year === target.year && source.semester === target.semester) {
     return { ok: false, reason: "same-as-source" }
@@ -142,6 +146,10 @@ export async function duplicateCourseOffering(
   // Teaching Materials (#112, ADR 0012): all of them, Unplanned included, at the
   // same week + Kind — every copy unpublished until staff publish it again.
   await copyMaterials(db, source, course, actorId)
+
+  // Labs (#167, ADR 0017): each Lab's current Version as Version 1, Week by
+  // number; its Fixtures queued unless the source passed on `runnerIdentity`.
+  await copyLabs(db, source, course, { weekIds: weekIdMap, actorId, live: runnerIdentity })
 
   return { ok: true, course }
 }

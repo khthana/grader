@@ -14,6 +14,15 @@ import { saveSyllabus } from "@/lib/syllabus/repository"
 import { saveMaterial } from "@/lib/materials/repository"
 import { createAttachment, findMaterialId } from "@/lib/materials/attachments/repository"
 import { seedGradedQuiz } from "@/lib/test-support/graded-quiz"
+import { parseLabPack } from "@/lib/labs/pack"
+import { addLabVersion, createLab, getLabForCourse, listLabs, setLabReleased } from "@/lib/labs/repository"
+import { processNextRun } from "@/lib/labs/queue"
+import { saveLabWindows } from "@/lib/labs/windows"
+import { saveLabExtension } from "@/lib/labs/extensions"
+import { createLabSubmission } from "@/lib/labs/submissions"
+import { saveManualScores } from "@/lib/labs/manual-repository"
+import { setTestLabRunner, RunnerUnavailableError } from "@/lib/labs/runner"
+import { fakeLabRunner, samplePackJson, samplePackZip, TEST_IDENTITY, zipPack } from "@/lib/test-support/lab"
 
 describe("POST /api/courses/[code]/[year]/[semester]/duplicate", () => {
   let f: CourseFixture
@@ -202,5 +211,145 @@ describe("POST /api/courses/[code]/[year]/[semester]/duplicate", () => {
     const tx = await duplicateFailingOn(/INSERT INTO graded_quiz_versions/)
     expect(tx).toContain("INSERT INTO quizzes")
     expect(tx).toContain("INSERT INTO graded_quizzes")
+  })
+
+  describe("Labs (#167)", () => {
+    const target = () => ({ code: f.course.code, year: f.course.year, semester: 2 })
+    let labId: number
+
+    beforeEach(async () => {
+      await updateCourse(f.db, f.course, {
+        nameTh: f.course.nameTh,
+        nameEn: f.course.nameEn,
+        language: "cpp",
+        features: { syllabus: true, materials: true, quizzes: false, programming: true, "graded-quiz": true, lab: true },
+        labCategory: { scaleTo: 20, dropLowest: 1 },
+      })
+      const parsed = parseLabPack(samplePackZip())
+      if (!parsed.ok) throw new Error("pack")
+      const week3 = (await listWeeks(f.db, f.course))[2]
+      labId = (await createLab(f.db, f.course, { weekId: week3.id, bundle: parsed, createdBy: f.ins.id })).labId
+      expect(await processNextRun(f.db, fakeLabRunner(), new Date())).toMatchObject({ kind: "fixtures", outcome: "done" })
+      // Everything the copy must leave behind: a window, an Extension, a submission
+      // with manual scores, the release and an older Version.
+      const student = (await f.db.query(`SELECT id FROM users WHERE email = 'stu@kmitl.ac.th'`)).rows[0].id as number
+      const now = new Date()
+      const later = new Date(now.getTime() + 3_600_000)
+      await saveLabWindows(f.db, labId, [{ groupKey: "", opensAt: now, dueAt: later, closesAt: later }])
+      await saveLabExtension(f.db, labId, student, { opensAt: now, dueAt: null, closesAt: later, reason: "ป่วย" }, f.ins.id)
+      const lab = (await getLabForCourse(f.db, f.course, labId))!
+      const sid = await createLabSubmission(f.db, {
+        labId,
+        versionId: lab.currentVersionId,
+        userId: student,
+        files: { "lab.cpp": { text: "int main() {}\n", sha256: "x" } },
+        submittedAt: now,
+        isLate: false,
+      })
+      await processNextRun(f.db, fakeLabRunner(), new Date())
+      await saveManualScores(f.db, sid, { scores: { R5: 2 } }, { actorId: f.ins.id, now })
+      await setLabReleased(f.db, f.course, labId, now)
+      await addLabVersion(f.db, labId, { bundle: parsed, createdBy: f.ins.id }) // pending, not current
+    })
+    afterEach(() => setTestLabRunner(null))
+
+    async function duplicate() {
+      const res = await POST(req({ year: f.course.year, semester: 2 }, sessionFor(f.ins.email)), ctx())
+      expect(res.status).toBe(201)
+      const [copy] = await listLabs(f.db, target())
+      return copy
+    }
+    const targetRuns = async (copyId: number) =>
+      (
+        await f.db.query(
+          `SELECT r.kind, r.status FROM lab_runs r JOIN lab_versions v ON v.id = r.lab_version_id WHERE v.lab_id = $1::int`,
+          [copyId]
+        )
+      ).rows
+
+    it("the Runner on the identity the source passed on: the current Version → Version 1, passed at once; nothing else copied", async () => {
+      setTestLabRunner(fakeLabRunner())
+      const copy = await duplicate()
+      expect(copy).toMatchObject({ title: "Lab ตัวอย่าง", versionNo: 1, fixturesStatus: "passed", recheckStatus: null, releasedAt: null })
+      expect(await targetRuns(copy.id)).toEqual([])
+
+      const detail = (await getLabForCourse(f.db, target(), copy.id))!
+      expect(detail.versions).toHaveLength(1)
+      expect(detail.versions[0]).toMatchObject({ versionNo: 1, identity: TEST_IDENTITY })
+      // Week by number.
+      expect((await listWeeks(f.db, target())).find((w) => w.id === detail.weekId)?.weekNo).toBe(3)
+      for (const table of ["lab_windows", "lab_extensions", "lab_submissions"])
+        expect((await f.db.query(`SELECT 1 FROM ${table} WHERE lab_id = $1::int`, [copy.id])).rows).toEqual([])
+      expect(
+        (await f.db.query(`SELECT 1 FROM lab_manual_scores m JOIN lab_submissions s ON s.id = m.submission_id WHERE s.lab_id = $1::int`, [copy.id])).rows
+      ).toEqual([])
+
+      // The Course setting goes with it: the Lab switch and the Lab Category Score.
+      const course = (await getCourseByKey(f.db, target()))!
+      expect(course.features).toMatchObject({ lab: true, quizzes: false })
+      expect(course.labCategory).toEqual({ scaleTo: 20, dropLowest: 1 })
+    })
+
+    it("another Runner Identity: the copy's Fixtures are pending and queued for a check", async () => {
+      setTestLabRunner(fakeLabRunner({}, { identity: { ...TEST_IDENTITY, compiler: "g++ 14" } }))
+      const copy = await duplicate()
+      expect(copy).toMatchObject({ versionNo: 1, fixturesStatus: "pending" })
+      expect(await targetRuns(copy.id)).toEqual([{ kind: "fixtures", status: "queued" }])
+      const detail = (await getLabForCourse(f.db, target(), copy.id))!
+      expect(detail.versions[0].identity).toBeNull()
+    })
+
+    it("the Runner unreachable: checked again too — the duplication still succeeds", async () => {
+      setTestLabRunner({
+        ...fakeLabRunner(),
+        identity: async () => {
+          throw new RunnerUnavailableError("ECONNREFUSED")
+        },
+      })
+      const copy = await duplicate()
+      expect(copy.fixturesStatus).toBe("pending")
+      expect(await targetRuns(copy.id)).toEqual([{ kind: "fixtures", status: "queued" }])
+    })
+
+    it("copies the current Version, not the newest: a Version 3 not yet passed stays behind", async () => {
+      // Version 2 (pending from beforeEach) passes and becomes current; then a Version 3 with another overlay waits.
+      expect(await processNextRun(f.db, fakeLabRunner(), new Date())).toMatchObject({ kind: "fixtures", outcome: "done" })
+      const other = parseLabPack(
+        zipPack({
+          "pack.json": samplePackJson(),
+          "overlay/check.cpp": "// another version\n",
+          "fixtures/01.cpp": "int main() {}\n",
+          "fixtures/expected.json": { "01.cpp": { "steps.build.ok": true } },
+        })
+      )
+      if (!other.ok) throw new Error("pack")
+      await addLabVersion(f.db, labId, { bundle: other, createdBy: f.ins.id })
+      const source = (await getLabForCourse(f.db, f.course, labId))!
+      expect(source.versionNo).toBe(2)
+
+      setTestLabRunner(fakeLabRunner())
+      const copy = await duplicate()
+      const overlay = async (versionId: number) =>
+        (await f.db.query(`SELECT overlay FROM lab_versions WHERE id = $1::int`, [versionId])).rows[0].overlay
+      expect(await overlay(copy.currentVersionId)).toEqual(await overlay(source.currentVersionId))
+      expect(await overlay(copy.currentVersionId)).not.toEqual(await overlay(source.versions[0].id))
+      expect(copy).toMatchObject({ versionNo: 1, fixturesStatus: "passed" })
+    })
+
+    it("a Lab switched off is copied switched off", async () => {
+      await updateCourse(f.db, f.course, {
+        nameTh: f.course.nameTh,
+        nameEn: f.course.nameEn,
+        features: { syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true, lab: false },
+      })
+      setTestLabRunner(fakeLabRunner())
+      await duplicate()
+      expect((await getCourseByKey(f.db, target()))!.features.lab).toBe(false)
+    })
+
+    it("copies Labs in the same transaction — a failure copying a Version rolls back", async () => {
+      setTestLabRunner(fakeLabRunner())
+      expect(await duplicateFailingOn(/INSERT INTO lab_versions/)).toContain("INSERT INTO labs")
+    })
   })
 })

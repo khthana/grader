@@ -30,3 +30,21 @@ export const openRefusedReason = (recheck: RecheckStatus | null): string =>
   recheck === "failed"
     ? "รุ่นเครื่องตรวจเปลี่ยน และ fixtures ของ Lab Version ปัจจุบันไม่ผ่านแล้ว"
     : "Lab Version ปัจจุบันยังตรวจ fixtures ไม่ผ่าน"
+
+/**
+ * Course Duplication (#167): a copied Lab Version is `passed` at once only when
+ * its source passed — with no re-check waiting or failed — on the very identity
+ * the Runner reports now (`live`; null = unreachable). Otherwise its Fixtures
+ * are queued, like any new Version.
+ */
+export function copyKeepsFixtures(
+  source: { fixturesStatus: FixturesStatus; recheckStatus: RecheckStatus | null; identity: RunnerIdentity | null },
+  live: RunnerIdentity | null
+): boolean {
+  return (
+    live !== null &&
+    source.fixturesStatus === "passed" &&
+    source.recheckStatus === null &&
+    identityKey(source.identity) === identityKey(live)
+  )
+}

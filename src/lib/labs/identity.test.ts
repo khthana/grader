@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { identityKey, needsRecheck } from "./identity"
+import { copyKeepsFixtures, identityKey, needsRecheck } from "./identity"
 
 const A = { compiler: "g++ 13.3.0", valgrind: "valgrind-3.22.0", imageDigest: "sha256:a" }
 const B = { ...A, compiler: "g++ 14.2.0" }
@@ -32,5 +32,22 @@ describe("needsRecheck (#166)", () => {
   it("a Version whose Fixtures are pending or failed is never re-checked (its own check decides)", () => {
     expect(needsRecheck({ ...passed, fixturesStatus: "pending" }, B)).toBe(false)
     expect(needsRecheck({ ...passed, fixturesStatus: "failed" }, B)).toBe(false)
+  })
+})
+
+describe("copyKeepsFixtures (#167)", () => {
+  const source = { fixturesStatus: "passed" as const, recheckStatus: null, identity: A }
+
+  it("passed on the identity the Runner reports now → kept passed", () => {
+    expect(copyKeepsFixtures(source, A)).toBe(true)
+  })
+
+  it("another identity, the Runner unreachable, a re-check waiting or failed, or not passed → checked again", () => {
+    expect(copyKeepsFixtures(source, B)).toBe(false)
+    expect(copyKeepsFixtures(source, null)).toBe(false)
+    expect(copyKeepsFixtures({ ...source, recheckStatus: "pending" }, A)).toBe(false)
+    expect(copyKeepsFixtures({ ...source, recheckStatus: "failed" }, A)).toBe(false)
+    expect(copyKeepsFixtures({ ...source, fixturesStatus: "pending" }, A)).toBe(false)
+    expect(copyKeepsFixtures({ ...source, fixturesStatus: "failed" }, A)).toBe(false)
   })
 })

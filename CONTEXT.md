@@ -200,12 +200,17 @@ settings, and the **Syllabus** (general information,
 Teaching Plan and Assessment Components — the new term's starting point; a course
 without one gets none), and every **Teaching Material** (same week number and Material
 Kind, Unplanned ones included) with its **Attachments** (same names, sharing the stored
-files — after the copy each term's Attachment is its own). Term-specific state is deliberately reset: **Due Date** / **Close
+files — after the copy each term's Attachment is its own), and every **Lab** (its current
+**Lab Version** only — pack, overlay and Fixtures — as Version 1, Week by `week_no`) with the
+**Lab Category Score** settings. A copied Lab's Fixtures are checked again (pending, queued)
+unless the source's passed on the **Runner Identity** the Runner reports at the copy — then
+the copy is passed at once. Term-specific state is deliberately reset: **Due Date** / **Close
 Date** are cleared, every Week starts as an unreleased (hidden) **Released Week**, and no
 **Round Window**, **Sitting Window** or **Make-up Sitting** is copied (a copied Quiz or
-Graded Quiz is unlocked and unreleased), and every Teaching Material starts
-unpublished.
-**Enrollments**, **Submissions**, **Quiz Attempts** and **Graded Attempts** are never copied — a new term has a new roster and a
+Graded Quiz is unlocked and unreleased), every Teaching Material starts
+unpublished, and no **Lab Window**, **Lab Extension**, Lab run, manual score, Result Release
+or older Lab Version is copied.
+**Enrollments**, **Submissions**, **Quiz Attempts**, **Graded Attempts** and **Lab Submissions** are never copied — a new term has a new roster and a
 clean gradebook. The copy is atomic (all-or-nothing).
 
 ### Roster (รายชื่อนักศึกษา)
