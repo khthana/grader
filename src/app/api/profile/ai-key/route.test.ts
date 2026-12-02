@@ -178,6 +178,32 @@ describe("/api/profile/ai-key — Personal AI Key (#173)", () => {
     expect(again.aiKey).toEqual({ enabled: true, hasKey: true, last4: "wxyz", unreadable: false })
   })
 
+  it("while impersonated: set and remove → 403, nothing changes, nothing logged (#174)", async () => {
+    anthropicAnswers(200)
+    await PUT(req("PUT", { apiKey: KEY }, ins.session))
+    const admin = await signIn(db, "admin@kmitl.ac.th", "Admin")
+    const asIns = (r: NextRequest) => {
+      r.cookies.set("impersonator", admin.session)
+      return r
+    }
+
+    const put = await PUT(asIns(req("PUT", { apiKey: "sk-ant-admin-typed-0000" }, ins.session)))
+    expect(put.status).toBe(403)
+    expect((await put.json()).reason).toBe("impersonating")
+    expect((await DELETE(asIns(req("DELETE", undefined, ins.session)))).status).toBe(403)
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+    expect((await getStoredAiKey(db, ins.id)).last4).toBe("wxyz")
+    const { logs } = await listLogs(db, { action: "user.ai-key", page: 1, pageSize: 10 })
+    expect(logs).toHaveLength(1)
+  })
+
+  it("an impersonator cookie that doesn't verify changes nothing — the owner may still edit", async () => {
+    anthropicAnswers(200)
+    const r = req("PUT", { apiKey: KEY }, ins.session)
+    r.cookies.set("impersonator", "forged.token")
+    expect((await PUT(r)).status).toBe(200)
+  })
+
   it("GET /api/profile gives a TA / Student no aiKey, and never the key to anyone", async () => {
     anthropicAnswers(200)
     await PUT(req("PUT", { apiKey: KEY }, ins.session))

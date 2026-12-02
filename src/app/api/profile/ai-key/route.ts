@@ -2,7 +2,7 @@
 // with Anthropic before it is saved, stored encrypted, never sent back: every
 // answer carries only the AiKeyStatus (last four characters).
 import { NextRequest, NextResponse } from "next/server"
-import { getUserFromRequest } from "@/lib/auth-guard"
+import { getUserFromRequest, isImpersonatingRequest } from "@/lib/auth-guard"
 import { getDb } from "@/lib/db"
 import { safeLog } from "@/lib/logs"
 import { verifyAnthropicKey } from "@/lib/llm"
@@ -17,6 +17,16 @@ async function gate(request: NextRequest): Promise<Gate> {
   if (!user) return { ok: false, response: NextResponse.json({ error: "Not authenticated" }, { status: 401 }) }
   if (!canHavePersonalAiKey(user.roles)) {
     return { ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) }
+  }
+  // An Admin impersonating the owner may see the status, never change it (#174).
+  if (isImpersonatingRequest(request)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "แก้ key ส่วนตัวไม่ได้ระหว่างสวมสิทธิ์", reason: "impersonating" },
+        { status: 403 },
+      ),
+    }
   }
   const { secret } = aiKeyConfig()
   if (!secret) {

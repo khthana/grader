@@ -83,7 +83,20 @@ describe("resolveAiKey — which key a request uses", () => {
     ["nothing → none", NONE, SECRET, null, { source: "none", apiKey: null, last4: null }],
     ["unreadable and no System AI Key → none", stored(PERSONAL, OTHER), SECRET, null, { source: "none", apiKey: null, last4: null }],
   ])("%s", (_name, key, secret, systemKey, expected) => {
-    expect(resolveAiKey({ stored: key, secret, systemKey, model: MODEL })).toEqual({ ...expected, model: MODEL })
+    expect(resolveAiKey({ stored: key, secret, systemKey, model: MODEL, impersonating: false })).toEqual({ ...expected, model: MODEL })
+  })
+
+  it.each([
+    ["a readable key → System AI Key", stored(PERSONAL), SECRET, "sys-key", { source: "system", apiKey: "sys-key", last4: null }],
+    ["a readable key, no System AI Key → none", stored(PERSONAL), SECRET, null, { source: "none", apiKey: null, last4: null }],
+    ["unreadable → System AI Key", stored(PERSONAL, OTHER), SECRET, "sys-key", { source: "system", apiKey: "sys-key", last4: null }],
+    ["feature off → System AI Key", stored(PERSONAL), null, "sys-key", { source: "system", apiKey: "sys-key", last4: null }],
+    ["no key → System AI Key", NONE, SECRET, "sys-key", { source: "system", apiKey: "sys-key", last4: null }],
+  ])("impersonating, %s — never personal (#174)", (_name, key, secret, systemKey, expected) => {
+    expect(resolveAiKey({ stored: key, secret, systemKey, model: MODEL, impersonating: true })).toEqual({
+      ...expected,
+      model: MODEL,
+    })
   })
 })
 

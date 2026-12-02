@@ -5,6 +5,7 @@ import { getProblemForCourse } from "@/lib/problems/repository"
 import { AnthropicError, generateTestPlan } from "@/lib/llm"
 import { aiKeyConfig, resolveAiKey } from "@/lib/llm/ai-key"
 import { getStoredAiKey } from "@/lib/users/repository"
+import { isImpersonatingRequest } from "@/lib/auth-guard"
 import { canGenerateTests, isProblemType, toProblemType, type ProblemType } from "@/lib/problems/problem-type"
 
 export const POST = courseRoute<{ code: string; year: string; semester: string }>(
@@ -59,9 +60,16 @@ export const POST = courseRoute<{ code: string; year: string; semester: string }
       )
     }
 
-    // Personal AI Key first, else the System AI Key (#173).
+    // Personal AI Key first, else the System AI Key (#173) — never the
+    // Personal AI Key of someone being impersonated (#174).
     const { secret, systemKey, model } = aiKeyConfig()
-    const ai = resolveAiKey({ stored: await getStoredAiKey(getDb(), auth.user.id), secret, systemKey, model })
+    const ai = resolveAiKey({
+      stored: await getStoredAiKey(getDb(), auth.user.id),
+      secret,
+      systemKey,
+      model,
+      impersonating: isImpersonatingRequest(request),
+    })
     if (ai.source === "none" || !ai.apiKey) {
       return NextResponse.json({ error: "LLM not configured" }, { status: 503 })
     }

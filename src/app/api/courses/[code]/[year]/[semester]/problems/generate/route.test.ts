@@ -288,6 +288,27 @@ describe("POST /api/courses/[code]/[year]/[semester]/problems/generate", () => {
       expect(calls().map((c) => c.key)).toEqual([PERSONAL])
     })
 
+    describe("while an Admin impersonates the key's owner (#174)", () => {
+      function impersonated(body: unknown): NextRequest {
+        const r = req(body)
+        r.cookies.set("impersonator", sessionFor("admin@kmitl.ac.th"))
+        return r
+      }
+
+      it("their Personal AI Key is never sent — the System AI Key is", async () => {
+        await givePersonalKey(f.ins.id)
+        expect((await POST(impersonated({ problemId }), ctx())).status).toBe(200)
+        expect(calls().map((c) => c.key)).toEqual([SYSTEM_KEY])
+      })
+
+      it("without a System AI Key → 503, nothing sent", async () => {
+        vi.stubEnv("ANTHROPIC_API_KEY", "")
+        await givePersonalKey(f.ins.id)
+        expect((await POST(impersonated({ problemId }), ctx())).status).toBe(503)
+        expect(fetch).not.toHaveBeenCalled()
+      })
+    })
+
     it("no key at all → 503, Anthropic never asked", async () => {
       vi.stubEnv("ANTHROPIC_API_KEY", "")
       const res = await POST(req({ problemId }), ctx())

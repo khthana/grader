@@ -84,14 +84,16 @@ export function aiKeyStatus(stored: StoredAiKey, secret: Buffer | null): AiKeySt
 
 // The Personal AI Key when there is a readable one, else the System AI Key,
 // else none. A Personal AI Key that fails at use time is its owner's error —
-// callers never retry with the System AI Key.
+// callers never retry with the System AI Key. Someone impersonating the owner
+// never gets it (#174).
 export function resolveAiKey(input: {
   stored: StoredAiKey
   secret: Buffer | null
   systemKey: string | null
   model: string
+  impersonating: boolean // required: forgetting it must not hand out the key
 }): ResolvedAiKey {
-  const personal = readPersonal(input.stored, input.secret)
+  const personal = input.impersonating ? null : readPersonal(input.stored, input.secret)
   if (personal !== null) {
     return { source: "personal", apiKey: personal, last4: input.stored.last4, model: input.model }
   }

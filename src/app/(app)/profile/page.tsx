@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { SESSION_ENDED_PATH } from "@/lib/auth"
-import { getCurrentUser } from "@/lib/session"
+import { getCurrentUser, isImpersonating } from "@/lib/session"
 import { getDb } from "@/lib/db"
 import { findUserByEmail, getStoredAiKey, getUserById } from "@/lib/users/repository"
 import { fullName } from "@/lib/users/name"
@@ -33,7 +33,7 @@ export default async function ProfilePage() {
       />
       {aiKey && (
         <div className="mt-6">
-          <AiKeyForm initial={aiKey} />
+          <AiKeyForm initial={aiKey} locked={await isImpersonating()} />
         </div>
       )}
     </div>

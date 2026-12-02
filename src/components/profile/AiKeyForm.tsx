@@ -2,13 +2,14 @@
 
 // Personal AI Key (#173) — an Admin / Instructor's own Anthropic key for
 // "สร้างด้วย AI". The key is typed once and never comes back: the page only
-// ever knows its last four characters.
+// ever knows its last four characters. `locked` = an Admin is impersonating
+// the owner: the status shows, nothing can change (#174).
 import { useState } from "react"
 import { useToast } from "@/components/shell/ToastProvider"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import type { AiKeyStatus } from "@/lib/llm/ai-key"
 
-export function AiKeyForm({ initial }: { initial: AiKeyStatus }) {
+export function AiKeyForm({ initial, locked }: { initial: AiKeyStatus; locked: boolean }) {
   const { notify } = useToast()
   const [status, setStatus] = useState(initial)
   const [apiKey, setApiKey] = useState("")
@@ -71,6 +72,23 @@ export function AiKeyForm({ initial }: { initial: AiKeyStatus }) {
 
       {!status.enabled ? (
         <p className="font-thai text-sm text-slate-400">ผู้ดูแลระบบยังไม่ได้เปิดใช้ key ส่วนตัว</p>
+      ) : locked ? (
+        <div className="space-y-2">
+          <p className="rounded-lg bg-amber-50 px-3 py-2 font-thai text-sm text-amber-800">
+            แก้ไม่ได้ระหว่างสวมสิทธิ์
+          </p>
+          <p className="font-thai text-sm text-slate-700">
+            {status.hasKey ? (
+              <>
+                มี key ส่วนตัว <span className="font-mono">…{status.last4}</span>
+              </>
+            ) : status.unreadable ? (
+              "key ที่บันทึกไว้ใช้ไม่ได้แล้ว"
+            ) : (
+              "ไม่มี key ส่วนตัว"
+            )}
+          </p>
+        </div>
       ) : (
         <div className="space-y-4">
           {status.unreadable && (

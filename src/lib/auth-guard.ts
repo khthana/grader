@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { resolveSessionUser } from "./session-user"
+import { verifySessionToken } from "./auth"
 import type { UserWithRoles } from "./users/repository"
 
 // Resolve the signed-in user (with roles) from a request's session cookie.
@@ -8,6 +9,13 @@ export async function getUserFromRequest(
   request: NextRequest
 ): Promise<UserWithRoles | null> {
   return resolveSessionUser(request.cookies.get("session")?.value)
+}
+
+// True when an Admin is impersonating — a valid `impersonator` token (the
+// request-side twin of session.ts#isImpersonating).
+export function isImpersonatingRequest(request: NextRequest): boolean {
+  const token = request.cookies.get("impersonator")?.value
+  return !!token && !!verifySessionToken(token)
 }
 
 type AdminGuard =
