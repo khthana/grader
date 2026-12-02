@@ -5,6 +5,7 @@ import {
   bulkFullScores,
   canReuseScores,
   canScore,
+  carryManualScores,
   isReviewed,
   MANUAL_STEPS,
   manualItems,
@@ -110,5 +111,45 @@ describe("canReuseScores — a new submission may take the earlier one's points"
 describe("bulkFullScores", () => {
   it("full manual points on every manual item", () => {
     expect(bulkFullScores(pack)).toEqual({ R2: 1, R5: 2 })
+  })
+})
+
+describe("carryManualScores — a new Lab Version keeps or clears each manual score (#165)", () => {
+  const withRubric = (edit: (rubric: Record<string, unknown>[]) => Record<string, unknown>[]): LabPack => {
+    const json = samplePackJson()
+    const rubric = edit(json.rubric as Record<string, unknown>[])
+    const p = parseLabPackJson({ ...json, rubric, max_points: rubric.reduce((t, i) => t + Number(i.max), 0) })
+    if (!p.ok) throw new Error(JSON.stringify(p.errors))
+    return p.pack
+  }
+
+  it("the same rubric id and the same manual full marks: kept", () => {
+    expect(carryManualScores(pack, pack, { R2: 1, R5: 1.5 })).toEqual({ kept: { R2: 1, R5: 1.5 }, moved: [] })
+  })
+
+  it("a label or the automatic part changing doesn't matter", () => {
+    const next = withRubric((r) => r.map((i) => (i.id === "R2" ? { ...i, label: "ผลลัพธ์", auto: { points: 1, all: ["build.ok"] }, max: 2 } : i)))
+    expect(carryManualScores(pack, next, { R2: 1 })).toEqual({ kept: { R2: 1 }, moved: [] })
+  })
+
+  it("the manual full marks changed: moved, with the reason", () => {
+    const next = withRubric((r) => r.map((i) => (i.id === "R5" ? { ...i, max: 3, manual: { points: 3 } } : i)))
+    expect(carryManualScores(pack, next, { R2: 1, R5: 2 })).toEqual({
+      kept: { R2: 1 },
+      moved: [{ rubricId: "R5", points: 2, reason: "คะแนนเต็มส่วนผู้สอนเปลี่ยนจาก 2 เป็น 3" }],
+    })
+  })
+
+  it("the item gone, or no longer with a manual part: moved", () => {
+    const next = withRubric((r) =>
+      r.filter((i) => i.id !== "R5").map((i) => (i.id === "R2" ? { ...i, max: 2, manual: undefined } : i))
+    )
+    expect(carryManualScores(pack, next, { R2: 1, R5: 2 })).toEqual({
+      kept: {},
+      moved: [
+        { rubricId: "R2", points: 1, reason: "ข้อ R2 ไม่มีส่วนที่ผู้สอนให้คะแนนแล้ว" },
+        { rubricId: "R5", points: 2, reason: "ข้อ R5 ไม่มีส่วนที่ผู้สอนให้คะแนนแล้ว" },
+      ],
+    })
   })
 })

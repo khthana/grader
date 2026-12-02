@@ -32,10 +32,12 @@ export interface PoolLike {
 // Run `fn` inside a single DB transaction. Checks out one connection so BEGIN /
 // COMMIT / ROLLBACK apply to the same client (a pooled `query` could otherwise
 // span connections). Both pg and the pg-mem adapter expose `connect()`.
+// `on` = the pool to use when the caller was handed one (the lab-worker).
 export async function withTransaction<T>(
-  fn: (tx: Queryable) => Promise<T>
+  fn: (tx: Queryable) => Promise<T>,
+  on: Queryable = getDb()
 ): Promise<T> {
-  const pool = getDb() as unknown as PoolLike
+  const pool = on as unknown as PoolLike
   const client = await pool.connect()
   try {
     await client.query("BEGIN")

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { currentVersionOf } from "@/lib/labs/repository"
 import { getDb, withTransaction } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { studentLabPage } from "@/lib/labs/student-access"
@@ -58,9 +59,10 @@ export const POST = courseRoute<Params>({ feature: "lab" }, async (req, auth, { 
   if (!takesSubmissions(student.state)) {
     return NextResponse.json({ error: "Lab นี้ปิดรับงานแล้ว", state: student.state }, { status: 403 })
   }
-  // The window opened on a Version whose Fixtures passed; a newer one still
-  // being checked (or failed) takes no submissions until it passes.
-  const current = student.lab.versions[0]
+  // Submissions go to the current Version (a newer one takes over only once its
+  // Fixtures pass, #165); refused while the current one hasn't passed (Version 1
+  // still being checked or failed).
+  const current = currentVersionOf(student.lab)
   if (current.fixturesStatus !== "passed") {
     return NextResponse.json({ error: "Lab นี้ยังไม่พร้อมรับงาน — รอผู้สอนตรวจ Lab", reason: "not-verified" }, { status: 403 })
   }

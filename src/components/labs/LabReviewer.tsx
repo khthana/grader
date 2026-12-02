@@ -279,6 +279,19 @@ export function LabReviewer({
                     </li>
                   ))}
                 </ul>
+                {review.history.length > 0 && (
+                  <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+                    <p className="mb-1 font-medium">คะแนนที่ล้างเมื่อเปลี่ยน Version</p>
+                    <ul className="flex flex-col gap-1">
+                      {review.history.map((h, k) => (
+                        <li key={k}>
+                          {h.rubricId} {h.points} คะแนน · {h.byName ?? "—"}
+                          {h.bulk ? " (ให้ manual เต็ม)" : ""} · {time(h.givenAt)} — Version {h.versionNo}: {h.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <label className="mt-3 flex flex-col gap-1 text-slate-600">
                   คอมเมนต์ถึงนักศึกษา
                   <textarea

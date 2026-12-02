@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { currentVersionOf } from "@/lib/labs/repository"
 import { getDb, withTransaction } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { safeLog } from "@/lib/logs"
@@ -24,7 +25,7 @@ export const POST = courseRoute<Params>({ feature: "lab" }, async (req, auth, { 
   const db = getDb()
   const lab = await resolveLabForManager(db, auth, lid)
   if (lab instanceof NextResponse) return lab
-  if (manualItems(lab.versions[0].pack).length === 0) {
+  if (manualItems(currentVersionOf(lab).pack).length === 0) {
     return NextResponse.json({ error: "Lab นี้ไม่มีส่วนที่ผู้สอนให้คะแนน" }, { status: 400 })
   }
   const ids = (await readJsonObject(req))?.submissionIds

@@ -5,6 +5,7 @@ import type { LabResult, LabStepLog } from "./check"
 import { canReuseScores, isReviewed, manualItems, manualTotal, reviewState, type ManualItem, type ReviewState } from "./manual"
 import type { ManualReview } from "./manual-repository"
 import type { LabPack } from "./pack"
+import type { ManualHistoryEntry } from "./manual-repository"
 import { hintLines } from "./source"
 import { labSubmissionFor, type LabSubmissionView } from "./student-view"
 import type { LabSubmissionRecord, LabSubmissionStatus, LabSubmissionSummary } from "./submissions"
@@ -124,6 +125,8 @@ export interface StudentReview {
   logs: { id: string; step: string }[]
   items: ManualItem[]
   manual: ManualReview
+  /** Manual scores a new Lab Version cleared from this submission (#165), oldest first. */
+  history: ManualHistoryEntry[]
   reviewed: boolean
   /** The latest earlier submission with manual points — shown for reference. */
   earlier: ReviewEarlier | null
@@ -142,8 +145,10 @@ export function studentReview(input: {
   reviews: Map<number, ManualReview>
   /** The earlier submissions' results, by id (for "ใช้คะแนนเดิม"). */
   results: Map<number, LabResult | null>
+  /** The shown submission's cleared manual scores. */
+  history?: ManualHistoryEntry[]
 }): StudentReview {
-  const { student, roster, submissions, record, pack, reviews, results } = input
+  const { student, roster, submissions, record, pack, reviews, results, history = [] } = input
   const at = roster.findIndex((r) => r.userId === student.userId)
   const nav = {
     prevUserId: at > 0 ? roster[at - 1].userId : null,
@@ -161,6 +166,7 @@ export function studentReview(input: {
       logs: [],
       items: [],
       manual: empty,
+      history: [],
       reviewed: false,
       earlier: null,
       ...nav,
@@ -192,6 +198,7 @@ export function studentReview(input: {
     logs: (record.logs ?? []).map((l: LabStepLog) => ({ id: l.id, step: l.step })),
     items: manualItems(pack),
     manual,
+    history,
     reviewed: isReviewed(pack, record, manual.scores),
     earlier:
       earlierSub && earlierReview

@@ -1,7 +1,9 @@
 // Labs (ADR 0017, #160): a Lab and its Lab Versions. Every Lab Pack upload is a
 // new Version the system numbers; a Version is usable only once its Fixtures
-// pass, which the lab-worker checks from the queue (`queue.ts`). Course-scoped
-// reads only — an id from another course reads as null.
+// pass, which the lab-worker checks from the queue (`queue.ts`). The Lab's
+// current Version (`labs.current_version_id`) is Version 1 at first, then each
+// newer Version whose Fixtures pass (`promoteVersion`, #165) — one that fails
+// never replaces it. Course-scoped reads only — an id from another course reads as null.
 
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
@@ -26,7 +28,8 @@ export interface LabRecord {
   title: string
   weekId: number | null
   weekNo: number | null
-  /** The current (latest) Version. */
+  /** The current Version — Students submit to it and are scored on it (#165). */
+  currentVersionId: number
   versionNo: number
   fixturesStatus: FixturesStatus
   /** Result Release (#163): when the results reached Students; null = not released. */
@@ -64,6 +67,7 @@ interface LabRow {
   title: string
   week_id: number | null
   week_no: number | null
+  current_version_id: number | null
   released_at: Date | string | null
   created_at: Date | string
   updated_at: Date | string
@@ -85,7 +89,7 @@ const fromBase64 = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([name, b64]) => [name, new Uint8Array(Buffer.from(b64, "base64"))]))
 
 const LAB_SELECT = `
-  SELECT l.id, l.title, l.week_id, w.week_no, l.released_at, l.created_at, l.updated_at
+  SELECT l.id, l.title, l.week_id, w.week_no, l.current_version_id, l.released_at, l.created_at, l.updated_at
   FROM labs l
   LEFT JOIN weeks w ON w.id = l.week_id`
 // pg-mem takes no alias on UPDATE / DELETE, so the writes use the bare columns.
@@ -99,6 +103,7 @@ function toRecord(row: LabRow, current: VersionRow): LabRecord {
     title: row.title,
     weekId: row.week_id,
     weekNo: row.week_no,
+    currentVersionId: current.id,
     versionNo: current.version_no,
     fixturesStatus: current.fixtures_status,
     releasedAt: isoOrNull(row.released_at),
@@ -107,17 +112,38 @@ function toRecord(row: LabRow, current: VersionRow): LabRecord {
   }
 }
 
-/** Each Lab's latest Version, by Lab id. */
-async function currentVersions(db: Queryable, labIds: number[]): Promise<Map<number, VersionRow>> {
-  const current = new Map<number, VersionRow>()
-  if (labIds.length === 0) return current
-  const { rows } = await db.query<VersionRow>(
-    `SELECT id, lab_id, version_no, fixtures_status FROM lab_versions WHERE lab_id = ANY($1::int[])`,
+/** The Lab's current Version among its Versions: the one it points at (else, unset, the newest). */
+function pickCurrent<V extends { id: number; version_no: number }>(versions: V[], currentId: number | null): V | undefined {
+  return (
+    versions.find((v) => v.id === currentId) ??
+    versions.reduce<V | undefined>((newest, v) => (!newest || v.version_no > newest.version_no ? v : newest), undefined)
+  )
+}
+
+/** Each Lab's Versions with the id of its current one, by Lab id. */
+async function versionsByLab<T extends object>(
+  db: Queryable,
+  labIds: number[],
+  cols: string
+): Promise<Map<number, (T & { id: number; lab_id: number; version_no: number; current_version_id: number | null })[]>> {
+  type Row = T & { id: number; lab_id: number; version_no: number; current_version_id: number | null }
+  const byLab = new Map<number, Row[]>()
+  if (labIds.length === 0) return byLab
+  const { rows } = await db.query<Row>(
+    `SELECT v.id, v.lab_id, v.version_no, ${cols}, l.current_version_id
+     FROM lab_versions v JOIN labs l ON l.id = v.lab_id WHERE v.lab_id = ANY($1::int[])`,
     [labIds]
   )
-  for (const row of rows) {
-    const seen = current.get(row.lab_id)
-    if (!seen || row.version_no > seen.version_no) current.set(row.lab_id, row)
+  for (const row of rows) byLab.set(row.lab_id, [...(byLab.get(row.lab_id) ?? []), row])
+  return byLab
+}
+
+/** Each Lab's current Version, by Lab id. */
+async function currentVersions(db: Queryable, labIds: number[]): Promise<Map<number, VersionRow>> {
+  const current = new Map<number, VersionRow>()
+  for (const [labId, versions] of await versionsByLab<VersionRow>(db, labIds, "v.fixtures_status")) {
+    const picked = pickCurrent(versions, versions[0].current_version_id)
+    if (picked) current.set(labId, picked)
   }
   return current
 }
@@ -139,8 +165,73 @@ export async function createLab(
   )
   const labId = rows[0].id
   const versionId = await insertVersion(db, labId, 1, input.bundle, input.createdBy, now)
+  await db.query(`UPDATE labs SET current_version_id = $2 WHERE id = $1`, [labId, versionId])
   await enqueueRun(db, { kind: "fixtures", labVersionId: versionId }, now)
   return { labId, versionId }
+}
+
+/**
+ * A new Version of a Lab (#165) — numbered after the last — with its Fixtures
+ * run queued. It is not current until its Fixtures pass (`promoteVersion`).
+ * Run inside a transaction by the caller.
+ */
+export async function addLabVersion(
+  db: Queryable,
+  labId: number,
+  input: { bundle: LabBundle & { notices: string[] }; createdBy: number; now?: Date }
+): Promise<{ versionId: number; versionNo: number }> {
+  const now = input.now ?? new Date()
+  const { rows } = await db.query<{ n: number | null }>(`SELECT MAX(version_no) AS n FROM lab_versions WHERE lab_id = $1`, [labId])
+  const versionNo = Number(rows[0]?.n ?? 0) + 1
+  const versionId = await insertVersion(db, labId, versionNo, input.bundle, input.createdBy, now)
+  await db.query(`UPDATE labs SET updated_at = $2 WHERE id = $1`, [labId, now])
+  await enqueueRun(db, { kind: "fixtures", labVersionId: versionId }, now)
+  return { versionId, versionNo }
+}
+
+/** A Version that just became its Lab's current one. */
+export interface PromotedVersion {
+  labId: number
+  title: string
+  versionNo: number
+  /** Who uploaded it — the regrade it starts is logged as theirs. */
+  createdBy: number | null
+  createdByEmail: string | null
+}
+
+/**
+ * Makes a Version whose Fixtures just passed the Lab's current one — when it
+ * is newer than the current one (an older Version passing late never takes
+ * over). Null when it didn't become current.
+ */
+export async function promoteVersion(db: Queryable, versionId: number, now: Date): Promise<PromotedVersion | null> {
+  const { rows } = await db.query<{
+    lab_id: number
+    version_no: number
+    created_by: number | null
+    email: string | null
+    title: string
+    current_version_id: number | null
+  }>(
+    `SELECT v.lab_id, v.version_no, v.created_by, u.email, l.title, l.current_version_id
+     FROM lab_versions v JOIN labs l ON l.id = v.lab_id LEFT JOIN users u ON u.id = v.created_by WHERE v.id = $1`,
+    [versionId]
+  )
+  const v = rows[0]
+  if (!v || v.current_version_id === versionId) return null
+  const was = v.current_version_id
+  if (was !== null) {
+    const current = await db.query<{ version_no: number }>(`SELECT version_no FROM lab_versions WHERE id = $1`, [was])
+    if (current.rows[0] && current.rows[0].version_no > v.version_no) return null
+  }
+  // Only over the Version read above — a concurrent promotion of a newer one wins.
+  const moved = await db.query(
+    was === null
+      ? `UPDATE labs SET current_version_id = $2, updated_at = $3 WHERE id = $1 AND current_version_id IS NULL RETURNING id`
+      : `UPDATE labs SET current_version_id = $2, updated_at = $3 WHERE id = $1 AND current_version_id = $4 RETURNING id`,
+    was === null ? [v.lab_id, versionId, now] : [v.lab_id, versionId, now, was]
+  )
+  return moved.rows.length ? { labId: v.lab_id, title: v.title, versionNo: v.version_no, createdBy: v.created_by, createdByEmail: v.email } : null
 }
 
 async function insertVersion(
@@ -215,7 +306,8 @@ export async function getLabForCourse(db: Queryable, course: CourseKey, id: numb
       [id]
     )
   ).rows
-  if (!versions[0]) return null
+  const current = pickCurrent(versions, rows[0].current_version_id)
+  if (!current) return null
   const runs = (
     await db.query<RunRow>(
       `SELECT lab_version_id, status, queued_at, started_at, error FROM lab_runs
@@ -226,7 +318,7 @@ export async function getLabForCourse(db: Queryable, course: CourseKey, id: numb
   // In id order, so each Version keeps its newest run.
   const lastRun = new Map(runs.map((r) => [r.lab_version_id, r]))
   return {
-    ...toRecord(rows[0], versions[0]),
+    ...toRecord(rows[0], current),
     versions: versions.map((v) => {
       const run = lastRun.get(v.id)
       return {
@@ -280,23 +372,23 @@ export async function setLabReleased(db: Queryable, course: CourseKey, id: numbe
   return rows.length > 0
 }
 
-/** Each Version's pack of these Labs: lab id → { current (latest) pack, version id → pack }. */
+/** The current Version of a Lab read with its Versions. */
+export function currentVersionOf(lab: LabDetail): LabVersionDetail {
+  return lab.versions.find((v) => v.id === lab.currentVersionId)!
+}
+
+/** Each Version's pack of these Labs: lab id → { current Version's pack, version id → pack }. */
 export async function listLabPacks(
   db: Queryable,
   labIds: number[]
 ): Promise<Map<number, { current: LabPack; byVersion: Map<number, LabPack> }>> {
   const out = new Map<number, { current: LabPack; byVersion: Map<number, LabPack> }>()
-  if (labIds.length === 0) return out
-  const { rows } = await db.query<{ id: number; lab_id: number; version_no: number; pack: LabPack | string }>(
-    `SELECT id, lab_id, version_no, pack FROM lab_versions WHERE lab_id = ANY($1::int[]) ORDER BY version_no`,
-    [labIds]
-  )
-  for (const row of rows) {
-    const pack = jsonColumn(row.pack)
-    const entry = out.get(row.lab_id) ?? { current: pack, byVersion: new Map<number, LabPack>() }
-    entry.byVersion.set(row.id, pack)
-    entry.current = pack // in version order: the last one is the latest
-    out.set(row.lab_id, entry)
+  for (const [labId, versions] of await versionsByLab<{ pack: LabPack | string }>(db, labIds, "v.pack")) {
+    const current = pickCurrent(versions, versions[0].current_version_id)!
+    out.set(labId, {
+      current: jsonColumn(current.pack),
+      byVersion: new Map(versions.map((v) => [v.id, jsonColumn(v.pack)])),
+    })
   }
   return out
 }
@@ -308,6 +400,15 @@ export async function deleteLab(db: Queryable, course: CourseKey, id: number): P
     [...courseParams(course), id]
   )
   return rows.length > 0
+}
+
+/** A Version's pack and number; null when it is gone. */
+export async function getVersionPack(db: Queryable, versionId: number): Promise<{ pack: LabPack; versionNo: number } | null> {
+  const { rows } = await db.query<{ pack: LabPack | string; version_no: number }>(
+    `SELECT pack, version_no FROM lab_versions WHERE id = $1`,
+    [versionId]
+  )
+  return rows[0] ? { pack: jsonColumn(rows[0].pack), versionNo: rows[0].version_no } : null
 }
 
 /** A Version's bundle for checking (the lab-worker); null when it is gone. */

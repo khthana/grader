@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { currentVersionOf } from "@/lib/labs/repository"
 import { getDb } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { labResultsCsv, loadLabResults } from "@/lib/labs/results"
@@ -14,7 +15,7 @@ export const GET = courseRoute<Params>({ feature: "lab" }, async (_req, auth, { 
   const db = getDb()
   const lab = await resolveLabForManager(db, auth, lid)
   if (lab instanceof NextResponse) return lab
-  const csv = labResultsCsv(lab.versions[0].pack, await loadLabResults(db, auth.course, lab))
+  const csv = labResultsCsv(currentVersionOf(lab).pack, await loadLabResults(db, auth.course, lab))
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

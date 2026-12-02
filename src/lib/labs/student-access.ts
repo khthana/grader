@@ -6,7 +6,7 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { studentGroupKey } from "@/lib/quizzes/quiz-access"
-import { listLabs, type LabDetail } from "./repository"
+import { currentVersionOf, listLabs, type LabDetail } from "./repository"
 import { getLabExtension, labWindowFor, listStudentExtensions } from "./extensions"
 import { findLabForCourse } from "./route-helpers"
 import { listLabSubmissions } from "./submissions"
@@ -62,7 +62,7 @@ export async function resolveStudentLab(
 /** A Lab's page for this Student: what to upload (the current Version's files), their window, their submissions. */
 export async function studentLabPage(db: Queryable, student: StudentLab, userId: number): Promise<StudentLabPage> {
   const { lab, window, state } = student
-  return labPageForStudent(lab, lab.versions[0].pack, window, state, await listLabSubmissions(db, lab.id, userId))
+  return labPageForStudent(lab, currentVersionOf(lab).pack, window, state, await listLabSubmissions(db, lab.id, userId))
 }
 
 export interface StudentLabItem {

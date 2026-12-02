@@ -13,15 +13,19 @@ type Preview = { pack: LabPack; overlayFiles: string[]; fixtureNames: string[]; 
 /**
  * Upload a Lab Pack zip as a new Lab (#160): check it (preview, nothing saved),
  * then save — Version 1, whose Fixtures the lab-worker checks in the background.
+ * With `labId`, the zip becomes that Lab's next Version (#165) — current once
+ * its Fixtures pass, which regrades every Counted Lab Submission.
  */
 export function LabUploadForm({
   courseSlug,
   coursePath,
-  weeks,
+  weeks = [],
+  labId,
 }: {
   courseSlug: string
   coursePath: string
-  weeks: WeekOption[]
+  weeks?: WeekOption[]
+  labId?: number
 }) {
   const router = useRouter()
   const { notify } = useToast()
@@ -56,6 +60,15 @@ export function LabUploadForm({
   }
 
   async function handleSave() {
+    if (labId !== undefined) {
+      const { res, body } = await send(`/api/courses/${courseSlug}/labs/${labId}/versions`)
+      if (!res.ok) return failed(body, "บันทึกไม่สำเร็จ")
+      notify("success", `บันทึก Version ${body.versionNo} แล้ว — กำลังตรวจ fixtures`)
+      setFile(null)
+      setPreview(null)
+      router.refresh()
+      return
+    }
     const { res, body } = await send(`/api/courses/${courseSlug}/labs`)
     if (!res.ok) return failed(body, "บันทึกไม่สำเร็จ")
     notify("success", `สร้าง Lab "${body.lab.title}" แล้ว — กำลังตรวจ fixtures`)
@@ -88,7 +101,7 @@ export function LabUploadForm({
               }}
             />
           </label>
-          <WeekSelect weeks={weeks} value={weekId} onChange={setWeekId} />
+          {labId === undefined && <WeekSelect weeks={weeks} value={weekId} onChange={setWeekId} />}
         </div>
 
         {errors.length > 0 && (
@@ -117,7 +130,7 @@ export function LabUploadForm({
             title={preview ? undefined : "กดตรวจและดูตัวอย่างก่อนบันทึก"}
             className="rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover disabled:opacity-50"
           >
-            บันทึก Lab
+            {labId === undefined ? "บันทึก Lab" : "บันทึก Version ใหม่"}
           </button>
         </div>
       </div>

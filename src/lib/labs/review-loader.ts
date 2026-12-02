@@ -5,9 +5,9 @@ import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { listLiveRoster } from "@/lib/graded-quizzes/live"
 import { manualItems, type ManualItem } from "./manual"
-import { listManualReviews } from "./manual-repository"
+import { listManualHistory, listManualReviews } from "./manual-repository"
 import type { LabPack } from "./pack"
-import type { LabDetail } from "./repository"
+import { currentVersionOf, type LabDetail } from "./repository"
 import { listLabExtensions } from "./extensions"
 import { reviewRows, studentReview, type ReviewRow, type StudentReview } from "./review"
 import { getLabSubmission, listCountedSubmissions, listLabSubmissions, listSubmissionResults } from "./submissions"
@@ -33,7 +33,7 @@ export async function loadLabReview(db: Queryable, course: CourseKey, lab: LabDe
     [...counted.values()].map((s) => s.id)
   )
   return {
-    items: manualItems(lab.versions[0].pack),
+    items: manualItems(currentVersionOf(lab).pack),
     rows: reviewRows(roster, counted, (id) => versionPack(lab, id), reviews, new Set((await listLabExtensions(db, lab.id)).keys())),
   }
 }
@@ -67,5 +67,6 @@ export async function loadStudentReview(
       submissions.map((s) => s.id)
     ),
     results: await listSubmissionResults(db, lab.id, userId),
+    history: record ? await listManualHistory(db, record.id) : [],
   })
 }

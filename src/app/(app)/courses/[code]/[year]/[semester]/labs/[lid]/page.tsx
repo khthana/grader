@@ -16,6 +16,7 @@ import { LabWindows } from "@/components/labs/LabWindows"
 import { LabRelease } from "@/components/labs/LabRelease"
 import { LabExtensions } from "@/components/labs/LabExtensions"
 import { LabStudentPanel } from "@/components/labs/LabStudentPanel"
+import { LabUploadForm } from "@/components/labs/LabUploadForm"
 import { labViewer, resolveStudentLab, studentLabPage } from "@/lib/labs/student-access"
 
 interface PageProps {
@@ -24,7 +25,7 @@ interface PageProps {
 
 // One Lab. Instructor/Admin: its Lab Windows and every Version (newest first)
 // with its pack and Fixtures report (#160, #161), Lab Extensions (#164), the Result Release switch +
-// results CSV (#163). A Student: once their Group's
+// results CSV (#163), uploading a new Version (#165 — current once its Fixtures pass). A Student: once their Group's
 // window has opened, the upload form, their submissions and results (#161).
 export default async function LabPage({ params }: PageProps) {
   const { code, year, semester, lid } = await params
@@ -85,6 +86,14 @@ export default async function LabPage({ params }: PageProps) {
         <LabWindows courseSlug={courseSlugString(slug)} labId={lab.id} />
         <LabExtensions courseSlug={courseSlugString(slug)} labId={lab.id} />
         <LabRelease courseSlug={courseSlugString(slug)} labId={lab.id} />
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <h2 className="font-medium text-slate-800">อัปโหลด Version ใหม่</h2>
+          <p className="mb-3 text-xs text-slate-400">
+            ใช้แทน Version {lab.versionNo} เมื่อ fixtures ผ่าน แล้วงานที่นับคะแนนของทุกคนจะถูกตรวจใหม่ — คะแนน manual
+            คงไว้ถ้าข้อ rubric มี id และคะแนนเต็มเดิม ไม่อย่างนั้นย้ายไปประวัติและรอตรวจใหม่
+          </p>
+          <LabUploadForm courseSlug={courseSlugString(slug)} coursePath={buildCoursePath(slug)} labId={lab.id} />
+        </section>
         {lab.versions.map((v) => (
           <section key={v.id} className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="mb-3 font-medium text-slate-800">
@@ -92,7 +101,18 @@ export default async function LabPage({ params }: PageProps) {
               <span className="ml-2 text-xs font-normal text-slate-400">
                 {new Date(v.createdAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}
               </span>
+              {v.id === lab.currentVersionId && (
+                <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-700">
+                  Version ปัจจุบัน
+                </span>
+              )}
             </h2>
+            {v.versionNo > lab.versionNo && (
+              <p className="mb-3 text-sm text-amber-700">
+                ยังไม่ใช้ — {v.fixturesStatus === "failed" ? "fixtures ไม่ผ่าน จึงยังใช้" : "จะแทน"} Version {lab.versionNo}
+                {v.fixturesStatus === "failed" ? " ต่อไป" : " เมื่อ fixtures ผ่าน"}
+              </p>
+            )}
             <FixturesReport version={v} />
             <details className="mt-4">
               <summary className="cursor-pointer text-sm text-secondary">ดู pack</summary>

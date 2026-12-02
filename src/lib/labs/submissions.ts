@@ -86,12 +86,17 @@ export async function createLabSubmission(
   return submissionId
 }
 
-/** Each submission's latest run (status + id), by submission id. */
+/**
+ * Each submission's latest run (status + id), by submission id. A regrade
+ * counts only once done (#165): while it waits, runs or fails, the submission
+ * still reads as its last check — its old result stands.
+ */
 async function latestRuns(db: Queryable, ids: number[]): Promise<Map<number, { id: number; status: RunStatus }>> {
   const byId = new Map<number, { id: number; status: RunStatus }>()
   if (ids.length === 0) return byId
   const { rows } = await db.query<{ id: number; submission_id: number; status: RunStatus }>(
-    `SELECT id, submission_id, status FROM lab_runs WHERE submission_id = ANY($1::int[]) ORDER BY id`,
+    `SELECT id, submission_id, status FROM lab_runs
+     WHERE submission_id = ANY($1::int[]) AND (kind <> 'regrade' OR status = 'done') ORDER BY id`,
     [ids]
   )
   for (const r of rows) byId.set(r.submission_id, { id: r.id, status: r.status })
@@ -208,19 +213,28 @@ export async function getSubmissionToCheck(
   }
 }
 
-/** Stores what checking a submission gave, or why it couldn't be checked. */
+/**
+ * Stores what checking a submission on `versionId` gave, or why it couldn't be
+ * checked — only while the submission is still on that Version (a regrade
+ * onto a newer one may have landed first, #165). False when not stored.
+ */
 export async function setSubmissionResult(
   db: Queryable,
   id: number,
+  versionId: number,
   outcome: LabCheck | { error: string },
   now: Date
-): Promise<void> {
-  if ("result" in outcome) {
-    await db.query(
-      `UPDATE lab_submissions SET result = $2, logs = $3, error = NULL, checked_at = $4 WHERE id = $1`,
-      [id, JSON.stringify(outcome.result), JSON.stringify(outcome.logs), now]
-    )
-  } else {
-    await db.query(`UPDATE lab_submissions SET error = $2, checked_at = $3 WHERE id = $1`, [id, outcome.error, now])
-  }
+): Promise<boolean> {
+  const { rows } =
+    "result" in outcome
+      ? await db.query(
+          `UPDATE lab_submissions SET result = $3, logs = $4, error = NULL, checked_at = $5
+           WHERE id = $1 AND lab_version_id = $2 RETURNING id`,
+          [id, versionId, JSON.stringify(outcome.result), JSON.stringify(outcome.logs), now]
+        )
+      : await db.query(
+          `UPDATE lab_submissions SET error = $3, checked_at = $4 WHERE id = $1 AND lab_version_id = $2 RETURNING id`,
+          [id, versionId, outcome.error, now]
+        )
+  return rows.length > 0
 }

@@ -97,3 +97,35 @@ export function canReuseScores(earlier: Checked, newer: Checked): boolean {
 /** "ให้ manual เต็ม": every manual item at its full points. */
 export const bulkFullScores = (pack: LabPack): ManualScores =>
   Object.fromEntries(manualItems(pack).map((i) => [i.id, i.points]))
+
+/** A manual score that a new Lab Version can't keep, with why. */
+export interface MovedManualScore {
+  rubricId: string
+  points: number
+  reason: string
+}
+
+/**
+ * What a submission's manual scores become on a new Lab Version (#165,
+ * CONTEXT "Lab Manual Score"): kept while the rubric item keeps its id and its
+ * manual full marks; otherwise moved to history (with why) — that item is
+ * waiting to be scored again.
+ */
+export function carryManualScores(
+  from: LabPack,
+  to: LabPack,
+  scores: ManualScores
+): { kept: ManualScores; moved: MovedManualScore[] } {
+  const before = new Map(manualItems(from).map((i) => [i.id, i.points]))
+  const after = new Map(manualItems(to).map((i) => [i.id, i.points]))
+  const kept: ManualScores = {}
+  const moved: MovedManualScore[] = []
+  for (const [rubricId, points] of Object.entries(scores)) {
+    const next = after.get(rubricId)
+    const prev = before.get(rubricId)
+    if (next === undefined) moved.push({ rubricId, points, reason: `ข้อ ${rubricId} ไม่มีส่วนที่ผู้สอนให้คะแนนแล้ว` })
+    else if (next !== prev) moved.push({ rubricId, points, reason: `คะแนนเต็มส่วนผู้สอนเปลี่ยนจาก ${prev} เป็น ${next}` })
+    else kept[rubricId] = points
+  }
+  return { kept, moved }
+}
