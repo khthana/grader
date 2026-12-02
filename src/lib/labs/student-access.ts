@@ -1,0 +1,104 @@
+// Lab visibility for Students (#161): a Student sees a Lab once their current
+// Group's Lab Window has opened — whatever the Lab's Week label or Released
+// Week says. Anything else is "not found", the same as an unknown id.
+import type { Queryable } from "@/lib/db"
+import type { CourseKey } from "@/lib/courses/types"
+import { studentGroupKey } from "@/lib/quizzes/quiz-access"
+import { listLabs, type LabDetail } from "./repository"
+import { findLabForCourse } from "./route-helpers"
+import { listLabSubmissions } from "./submissions"
+import { labPageForStudent, type StudentLabPage } from "./student-view"
+import { labWindowState, listGroupLabWindows, listLabWindows, type LabWindow, type LabWindowState } from "./windows"
+
+/**
+ * Who a viewer is to the Labs of a course (#161): a manager (Instructor/Admin
+ * of it) sees and runs every Lab; a Student only what their window shows; a TA
+ * nothing yet (#162 brings review). The one place that rule is written.
+ */
+export function labViewer(access: { staff: boolean; manager: boolean }): "manager" | "student" | null {
+  if (access.manager) return "manager"
+  return access.staff ? null : "student"
+}
+
+export interface StudentLab {
+  lab: LabDetail
+  /** Their current Group's window. */
+  window: LabWindow | null
+  state: LabWindowState
+}
+
+/** The Lab named by `lid` with this Student's window at `now` — opened or not; null when not enrolled or unknown. */
+export async function studentLabWindow(
+  db: Queryable,
+  course: CourseKey,
+  userId: number,
+  lid: string,
+  now: Date
+): Promise<StudentLab | null> {
+  const groupKey = await studentGroupKey(db, course, userId)
+  if (groupKey === null) return null
+  const lab = await findLabForCourse(db, course, lid)
+  if (!lab) return null
+  const window = (await listLabWindows(db, lab.id)).find((w) => w.groupKey === groupKey) ?? null
+  return { lab, window, state: labWindowState(window, now) }
+}
+
+/** The Lab named by `lid` as this Student may see it at `now` (its window has opened), or null. */
+export async function resolveStudentLab(
+  db: Queryable,
+  course: CourseKey,
+  userId: number,
+  lid: string,
+  now: Date
+): Promise<StudentLab | null> {
+  const student = await studentLabWindow(db, course, userId, lid, now)
+  return student && student.state !== "not-open" ? student : null
+}
+
+/** A Lab's page for this Student: what to upload (the current Version's files), their window, their submissions. */
+export async function studentLabPage(db: Queryable, student: StudentLab, userId: number): Promise<StudentLabPage> {
+  const { lab, window, state } = student
+  return labPageForStudent(lab, lab.versions[0].pack, window, state, await listLabSubmissions(db, lab.id, userId))
+}
+
+export interface StudentLabItem {
+  id: number
+  title: string
+  weekNo: number | null
+  state: LabWindowState
+  dueAt: string | null
+  closesAt: string | null
+  /** Their Counted Lab Submission's automatic score; null when none or not yet checked. */
+  autoTotal: number | null
+  submitted: boolean
+}
+
+/** The Labs this Student sees at `now` — [] when not enrolled. */
+export async function listStudentLabs(db: Queryable, course: CourseKey, userId: number, now: Date): Promise<StudentLabItem[]> {
+  const groupKey = await studentGroupKey(db, course, userId)
+  if (groupKey === null) return []
+  const labs = await listLabs(db, course)
+  const windows = await listGroupLabWindows(
+    db,
+    labs.map((l) => l.id),
+    groupKey
+  )
+  const items: StudentLabItem[] = []
+  for (const lab of labs) {
+    const window = windows.get(lab.id) ?? null
+    const state = labWindowState(window, now)
+    if (state === "not-open") continue
+    const [counted] = await listLabSubmissions(db, lab.id, userId)
+    items.push({
+      id: lab.id,
+      title: lab.title,
+      weekNo: lab.weekNo,
+      state,
+      dueAt: window?.dueAt?.toISOString() ?? null,
+      closesAt: window?.closesAt?.toISOString() ?? null,
+      autoTotal: counted?.autoTotal ?? null,
+      submitted: !!counted,
+    })
+  }
+  return items
+}

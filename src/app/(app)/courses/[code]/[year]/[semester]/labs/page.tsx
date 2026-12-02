@@ -2,23 +2,30 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { FaPlus } from "react-icons/fa"
 import { parseCourseSlug, buildCoursePath } from "@/lib/courses/slug"
+import type { CourseKey } from "@/lib/courses/types"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { formatTerm } from "@/lib/courses/term"
 import { getDb } from "@/lib/db"
 import { listLabs } from "@/lib/labs/repository"
+import { labViewer, listStudentLabs } from "@/lib/labs/student-access"
 import { FixturesStatusBadge } from "@/components/labs/FixturesStatusBadge"
+import { LabWindowStateBadge } from "@/components/labs/LabWindowStateBadge"
+import { formatInstant } from "@/components/graded-quizzes/local-time"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
 }
 
-// The course's Labs with their current Version's Fixtures status — Instructor/Admin (#160).
+// The course's Labs: Instructor/Admin see each with its current Version's
+// Fixtures status (#160); a Student sees the Labs their Group's window has opened (#161).
 export default async function CourseLabsPage({ params }: PageProps) {
   const { code, year, semester } = await params
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
   const access = await getFeatureAccess(slug, "lab")
-  if (!access?.manager) notFound()
+  const viewer = access && labViewer(access)
+  if (!access || !viewer) notFound()
+  if (viewer === "student") return <StudentLabs slug={slug} userId={access.user.id} />
 
   const coursePath = buildCoursePath(slug)
   const labs = await listLabs(getDb(), slug)
@@ -57,6 +64,47 @@ export default async function CourseLabsPage({ params }: PageProps) {
                   </p>
                 </div>
                 <FixturesStatusBadge status={lab.fixturesStatus} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+async function StudentLabs({ slug, userId }: { slug: CourseKey; userId: number }) {
+  const coursePath = buildCoursePath(slug)
+  const labs = await listStudentLabs(getDb(), slug, userId, new Date())
+  return (
+    <div className="font-thai">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold text-primary">ปฏิบัติการ</h1>
+        <p className="mt-0.5 text-sm text-slate-500">{slug.code} · {formatTerm(slug)}</p>
+      </div>
+      {labs.length === 0 ? (
+        <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
+          ยังไม่มี Lab ที่เปิดรับงาน
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {labs.map((lab) => (
+            <li key={lab.id}>
+              <Link
+                href={`${coursePath}/labs/${lab.id}`}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4 transition hover:border-secondary"
+              >
+                <div className="flex-1">
+                  <p className="font-medium text-slate-800">{lab.title}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {lab.weekNo ? `สัปดาห์ที่ ${lab.weekNo} · ` : ""}
+                    {lab.dueAt ? `กำหนดส่ง ${formatInstant(lab.dueAt)}` : "ไม่มีกำหนดส่ง"}
+                  </p>
+                </div>
+                <span className="text-sm text-slate-600">
+                  {lab.submitted ? (lab.autoTotal !== null ? `คะแนนอัตโนมัติ ${lab.autoTotal}` : "ส่งแล้ว") : "ยังไม่ส่ง"}
+                </span>
+                <LabWindowStateBadge state={lab.state} />
               </Link>
             </li>
           ))}

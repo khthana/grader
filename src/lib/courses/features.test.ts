@@ -119,31 +119,31 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Student",
       disabled: [],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["quizzes"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบย่อย", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["syllabus", "materials"],
-      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["materials", "graded-quiz"],
-      expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     // The Scorebook stays while Graded Quizzes are on (#146)
     {
       role: "Student",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
     },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["แบบทดสอบย่อย", "สมุดคะแนน"] },
-    { role: "Student", disabled: ["programming", "graded-quiz"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"] },
+    { role: "Student", disabled: ["programming", "graded-quiz"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "ปฏิบัติการ"] },
     {
       role: "Student",
       disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"],

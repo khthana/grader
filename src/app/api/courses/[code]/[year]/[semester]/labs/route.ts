@@ -6,10 +6,18 @@ import { checkQuizWeek } from "@/lib/quizzes/route-helpers"
 import { badWeekResponse } from "@/lib/graded-quizzes/route-helpers"
 import { createLab, getLabForCourse, listLabs } from "@/lib/labs/repository"
 import { parseWeekField, readPackUpload } from "@/lib/labs/route-helpers"
+import { labViewer, listStudentLabs } from "@/lib/labs/student-access"
 
-/** Every Lab of the course with its current Version's Fixtures status — Instructor/Admin. */
-export const GET = courseRoute({ manage: true, feature: "lab" }, async (_req, auth) => {
-  return NextResponse.json({ labs: await listLabs(getDb(), auth.course) })
+/**
+ * Instructor/Admin: every Lab with its current Version's Fixtures status.
+ * Student: the Labs whose window has opened for their Group (#161). TA: 403.
+ */
+export const GET = courseRoute({ feature: "lab" }, async (_req, auth) => {
+  const db = getDb()
+  const viewer = labViewer(auth)
+  if (viewer === "manager") return NextResponse.json({ labs: await listLabs(db, auth.course) })
+  if (viewer === null) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  return NextResponse.json({ labs: await listStudentLabs(db, auth.course, auth.user.id, new Date()) })
 })
 
 /**

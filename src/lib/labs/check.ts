@@ -95,11 +95,13 @@ export async function checkSubmission(
 }
 
 // ── The Runner job ────────────────────────────────────────────────────────────
-const caseRunId = (step: LabStep, c: IoCase) => `${step.id}:${c.id}`
+/** The Runner step id of one case of an io / io-check step (its log's id too). */
+export const caseRunId = (step: LabStep, c: IoCase) => `${step.id}:${c.id}`
 /** A bin with no folder (`lab`) runs from the job folder, not $PATH. */
 const binPath = (bin: string) => (bin.includes("/") ? bin : `./${bin}`)
 
-function casesOf(step: LabStep, pack: LabPack): IoCase[] {
+/** The cases an io step runs, or an io-check step re-runs (its `cases` step's). */
+export function casesOf(step: LabStep, pack: LabPack): IoCase[] {
   if (step.kind === "io") return step.cases
   if (step.kind === "io-check") {
     const io = pack.steps.find((s) => s.id === step.cases)
@@ -108,24 +110,26 @@ function casesOf(step: LabStep, pack: LabPack): IoCase[] {
   return []
 }
 
+/** The time limit each of a step's runs gets: its own, else the pack's for its kind. */
+export function stepTimeoutS(step: LabStep, { limits }: LabPack): number {
+  if (step.timeoutS !== null) return step.timeoutS
+  if (step.kind === "build") return limits.buildTimeoutS
+  // A wrapper (Valgrind) is slow: its own limit when the pack sets one.
+  if (step.kind === "io-check" && step.wrapper.length) return limits.valgrindTimeoutS ?? limits.runTimeoutS
+  return limits.runTimeoutS
+}
+
 function runnerSteps(step: LabStep, pack: LabPack): RunnerStep[] {
-  const { limits } = pack
+  const timeout_s = stepTimeoutS(step, pack)
   switch (step.kind) {
     case "build":
-      return [{ id: step.id, argv: ["bash", "-c", step.cmd], timeout_s: step.timeoutS ?? limits.buildTimeoutS, write: true }]
+      return [{ id: step.id, argv: ["bash", "-c", step.cmd], timeout_s, write: true }]
     case "run":
-      return [{ id: step.id, argv: step.argv, timeout_s: step.timeoutS ?? limits.runTimeoutS }]
+      return [{ id: step.id, argv: step.argv, timeout_s }]
     case "io":
     case "io-check": {
       const argv = step.kind === "io" ? [binPath(step.bin)] : [...step.wrapper, binPath(step.bin)]
-      // A wrapper (Valgrind) is slow: its own limit when the pack sets one.
-      const fallback = step.kind === "io-check" && step.wrapper.length ? (limits.valgrindTimeoutS ?? limits.runTimeoutS) : limits.runTimeoutS
-      return casesOf(step, pack).map((c) => ({
-        id: caseRunId(step, c),
-        argv,
-        stdin: c.stdin,
-        timeout_s: step.timeoutS ?? fallback,
-      }))
+      return casesOf(step, pack).map((c) => ({ id: caseRunId(step, c), argv, stdin: c.stdin, timeout_s }))
     }
   }
 }

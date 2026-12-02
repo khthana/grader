@@ -11,20 +11,44 @@ import { RefreshWhilePending } from "@/components/labs/RefreshWhilePending"
 import { weekOptions } from "@/components/labs/WeekSelect"
 import { LabPackSummary } from "@/components/labs/LabPackSummary"
 import { FixturesReport } from "@/components/labs/FixturesReport"
+import { LabWindows } from "@/components/labs/LabWindows"
+import { LabStudentPanel } from "@/components/labs/LabStudentPanel"
+import { labViewer, resolveStudentLab, studentLabPage } from "@/lib/labs/student-access"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; lid: string }>
 }
 
-// One Lab: every Version (newest first) with its pack and Fixtures report — Instructor/Admin (#160).
+// One Lab. Instructor/Admin: its Lab Windows and every Version (newest first)
+// with its pack and Fixtures report (#160, #161). A Student: once their Group's
+// window has opened, the upload form, their submissions and results (#161).
 export default async function LabPage({ params }: PageProps) {
   const { code, year, semester, lid } = await params
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
   const access = await getFeatureAccess(slug, "lab")
-  if (!access?.manager) notFound()
+  const viewer = access && labViewer(access)
+  if (!access || !viewer) notFound()
 
   const db = getDb()
+  if (viewer === "student") {
+    const student = await resolveStudentLab(db, slug, access.user.id, lid, new Date())
+    if (!student) notFound()
+    const page = await studentLabPage(db, student, access.user.id)
+    return (
+      <div className="font-thai">
+        <CrumbLabels names={{ "[lid]": page.title }} />
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold text-primary">{page.title}</h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {code} · {formatTerm(slug)}
+            {page.weekNo ? ` · สัปดาห์ที่ ${page.weekNo}` : ""}
+          </p>
+        </div>
+        <LabStudentPanel courseSlug={courseSlugString(slug)} initial={page} />
+      </div>
+    )
+  }
   const lab = await findLabForCourse(db, slug, lid)
   if (!lab) notFound()
   const weeks = await listWeeks(db, slug)
@@ -48,6 +72,7 @@ export default async function LabPage({ params }: PageProps) {
         />
       </div>
       <div className="flex flex-col gap-4">
+        <LabWindows courseSlug={courseSlugString(slug)} labId={lab.id} />
         {lab.versions.map((v) => (
           <section key={v.id} className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="mb-3 font-medium text-slate-800">

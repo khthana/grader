@@ -181,11 +181,13 @@ describe("/api/courses/[code]/[year]/[semester]/labs (#160)", () => {
   })
 
   describe("access", () => {
-    it("TA and Students can't reach the instructor routes (403)", async () => {
+    it("TA and Students can't reach the instructor routes (403); a Student lists open Labs", async () => {
       const lab = await createLab()
       const lid = String(lab.id)
+      expect((await call(LIST as Handler, "GET", f.ta.email)).status).toBe(403)
+      // A Student lists only the Labs open for them (#161) — none yet.
+      expect(await call(LIST as Handler, "GET", studentEmail)).toEqual({ status: 200, body: { labs: [] } })
       for (const email of [f.ta.email, studentEmail]) {
-        expect((await call(LIST as Handler, "GET", email)).status).toBe(403)
         expect((await upload(UPLOAD as Handler, email)).status).toBe(403)
         expect((await upload(PREVIEW as Handler, email)).status).toBe(403)
         expect((await call(GET_ONE as Handler, "GET", email, undefined, { lid })).status).toBe(403)

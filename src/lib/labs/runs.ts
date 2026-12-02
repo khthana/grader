@@ -24,20 +24,68 @@ export interface ClaimedRun {
   id: number
   kind: RunKind
   labVersionId: number
+  /** The Lab Submission a submission / regrade run checks; null for Fixtures. */
+  submissionId: number | null
   /** This claim's number — finishing needs it. */
   tries: number
 }
 
 export async function enqueueRun(
   db: Queryable,
-  run: { kind: RunKind; labVersionId: number },
+  run: { kind: RunKind; labVersionId: number; submissionId?: number },
   now: Date
 ): Promise<number> {
   const { rows } = await db.query<{ id: number }>(
-    `INSERT INTO lab_runs (kind, priority, lab_version_id, queued_at) VALUES ($1, $2, $3, $4) RETURNING id`,
-    [run.kind, RUN_PRIORITY[run.kind], run.labVersionId, now]
+    `INSERT INTO lab_runs (kind, priority, lab_version_id, submission_id, queued_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [run.kind, RUN_PRIORITY[run.kind], run.labVersionId, run.submissionId ?? null, now]
   )
   return rows[0].id
+}
+
+/**
+ * Queues a Student's new Lab Submission. Their earlier submission still
+ * waiting in the queue is superseded — never checked — and the new one takes
+ * its place in the queue (its `queued_at`); one already running is left to
+ * finish and the new one queues behind everyone. Run inside the submit's
+ * transaction.
+ */
+export async function enqueueSubmissionRun(
+  db: Queryable,
+  run: { labId: number; userId: number; labVersionId: number; submissionId: number },
+  now: Date
+): Promise<number> {
+  const waiting = await db.query<{ id: number }>(
+    `SELECT r.id FROM lab_runs r JOIN lab_submissions s ON s.id = r.submission_id
+     WHERE r.kind = 'submission' AND r.status = 'queued' AND s.lab_id = $1 AND s.user_id = $2`,
+    [run.labId, run.userId]
+  )
+  let place = now
+  for (const { id } of waiting.rows) {
+    // Only while still queued — a worker may have claimed it meanwhile (it then finishes).
+    const { rows } = await db.query<{ queued_at: Date | string }>(
+      `UPDATE lab_runs SET status = 'superseded', finished_at = $2 WHERE id = $1 AND status = 'queued' RETURNING queued_at`,
+      [id, now]
+    )
+    if (rows[0] && new Date(rows[0].queued_at) < place) place = new Date(rows[0].queued_at)
+  }
+  return enqueueRun(db, { kind: "submission", labVersionId: run.labVersionId, submissionId: run.submissionId }, place)
+}
+
+/** A queued run's place in the queue (1 = next to be claimed); null once it isn't queued. */
+export async function queuePosition(db: Queryable, runId: number): Promise<number | null> {
+  const { rows } = await db.query<{ status: string; priority: number; queued_at: Date | string }>(
+    `SELECT status, priority, queued_at FROM lab_runs WHERE id = $1`,
+    [runId]
+  )
+  const run = rows[0]
+  if (!run || run.status !== "queued") return null
+  const ahead = await db.query<{ n: string | number }>(
+    `SELECT COUNT(*) AS n FROM lab_runs
+     WHERE status = 'queued'
+       AND (priority < $1 OR (priority = $1 AND (queued_at < $2 OR (queued_at = $2 AND id < $3))))`,
+    [run.priority, run.queued_at, runId]
+  )
+  return Number(ahead.rows[0].n) + 1
 }
 
 /** Puts every run stuck in `running` back in the queue, then claims the next run, or null. */
@@ -51,14 +99,21 @@ export async function claimNextRun(db: Queryable, now: Date): Promise<ClaimedRun
       `SELECT id FROM lab_runs WHERE status = 'queued' ORDER BY priority, queued_at, id LIMIT 1`
     )
     if (!next.rows[0]) return null
-    const { rows } = await db.query<{ id: number; kind: RunKind; lab_version_id: number; tries: number }>(
+    const { rows } = await db.query<{
+      id: number
+      kind: RunKind
+      lab_version_id: number
+      submission_id: number | null
+      tries: number
+    }>(
       `UPDATE lab_runs SET status = 'running', started_at = $2, tries = tries + 1
        WHERE id = $1 AND status = 'queued'
-       RETURNING id, kind, lab_version_id, tries`,
+       RETURNING id, kind, lab_version_id, submission_id, tries`,
       [next.rows[0].id, now]
     )
     // Another worker claimed it between the two queries — look again.
-    if (rows[0]) return { id: rows[0].id, kind: rows[0].kind, labVersionId: rows[0].lab_version_id, tries: rows[0].tries }
+    const r = rows[0]
+    if (r) return { id: r.id, kind: r.kind, labVersionId: r.lab_version_id, submissionId: r.submission_id, tries: r.tries }
   }
 }
 

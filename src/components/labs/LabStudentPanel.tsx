@@ -1,0 +1,187 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useToast } from "@/components/shell/ToastProvider"
+import { formatInstant } from "@/components/graded-quizzes/local-time"
+import type { LabSubmissionView, StudentLabPage, StudentSubmissionItem } from "@/lib/labs/student-view"
+import type { LabSubmissionStatus } from "@/lib/labs/submissions"
+import { LabResultView } from "./LabResultView"
+import { LabWindowStateBadge } from "./LabWindowStateBadge"
+
+const POLL_MS = 3000
+
+const STATUS_LABEL: Record<LabSubmissionStatus, string> = {
+  queued: "รอตรวจ",
+  running: "กำลังตรวจ",
+  checked: "ตรวจแล้ว",
+  error: "ตรวจไม่สำเร็จ",
+  superseded: "ถูกแทนด้วยงานที่ส่งใหม่",
+}
+
+const inProgress = (s: { status: LabSubmissionStatus }) => s.status === "queued" || s.status === "running"
+
+function statusText(s: { status: LabSubmissionStatus; queuePosition: number | null }) {
+  return s.status === "queued" && s.queuePosition !== null ? `รอตรวจ — คิวที่ ${s.queuePosition}` : STATUS_LABEL[s.status]
+}
+
+/**
+ * A Student's Lab (#161): upload one file per pack file, their submissions
+ * (newest first — the newest counts) and the selected one's result. Polls
+ * while a check is queued or running.
+ */
+export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; initial: StudentLabPage }) {
+  const { notify } = useToast()
+  const [page, setPage] = useState(initial)
+  const [selected, setSelected] = useState<number | null>(initial.submissions[0]?.id ?? null)
+  const [detail, setDetail] = useState<LabSubmissionView | null>(null)
+  const [files, setFiles] = useState<Record<string, File | null>>({})
+  const [errors, setErrors] = useState<{ file: string; message: string }[]>([])
+  const [busy, setBusy] = useState(false)
+  const api = `/api/courses/${courseSlug}/labs/${page.id}`
+  const pending = page.submissions.some(inProgress)
+  const selectedItem = page.submissions.find((s) => s.id === selected) ?? null
+
+  // Re-read the list while any check is waiting.
+  useEffect(() => {
+    if (!pending) return
+    const timer = setInterval(async () => {
+      const res = await fetch(`${api}/submissions`)
+      if (res.ok) setPage(await res.json())
+    }, POLL_MS)
+    return () => clearInterval(timer)
+  }, [api, pending])
+
+  // The selected submission's detail — read again whenever its status moves.
+  const selectedStatus = selectedItem?.status
+  useEffect(() => {
+    if (selected === null) return
+    let cancelled = false
+    fetch(`${api}/submissions/${selected}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (!cancelled && body) setDetail(body.submission)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [api, selected, selectedStatus])
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const form = new FormData()
+    for (const f of page.files) {
+      const file = files[f.name]
+      if (file) form.set(f.name, file)
+    }
+    setBusy(true)
+    const res = await fetch(`${api}/submit`, { method: "POST", body: form })
+    setBusy(false)
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      setErrors(body.errors ?? [])
+      return notify("error", body.error ?? "ส่งงานไม่สำเร็จ")
+    }
+    setErrors([])
+    setPage(body)
+    setSelected(body.submissions[0]?.id ?? null)
+    setDetail(null)
+    notify("success", "ส่งงานแล้ว — รอตรวจ")
+  }
+
+  const takes = page.window.state === "open" || page.window.state === "late"
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+          <LabWindowStateBadge state={page.window.state} />
+          {page.window.dueAt && <span>กำหนดส่ง {formatInstant(page.window.dueAt)}</span>}
+          {page.window.closesAt && <span>ปิดรับ {formatInstant(page.window.closesAt)}</span>}
+          <span>คะแนนเต็ม {page.maxPoints}</span>
+        </div>
+        {takes && (
+          <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
+            {page.files.map((f) => (
+              <label key={f.name} className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="w-40 font-mono text-slate-700">{f.name}</span>
+                <input
+                  type="file"
+                  onChange={(e) => setFiles((prev) => ({ ...prev, [f.name]: e.target.files?.[0] ?? null }))}
+                  className="text-sm"
+                />
+                <span className="text-xs text-slate-400">ไม่เกิน {f.maxKb} KB · ชื่อไฟล์ใดก็ได้ ระบบเก็บเป็น {f.name}</span>
+              </label>
+            ))}
+            {errors.length > 0 && (
+              <ul className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+                {errors.map((err) => (
+                  <li key={err.file}>
+                    <span className="font-mono">{err.file}</span>: {err.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div>
+              <button
+                type="submit"
+                disabled={busy || page.files.some((f) => !files[f.name])}
+                className="rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover disabled:opacity-50"
+              >
+                {busy ? "กำลังส่ง..." : page.window.state === "late" ? "ส่งงาน (ส่งช้า)" : "ส่งงาน"}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
+      {page.submissions.length > 0 && (
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <h2 className="mb-3 text-sm font-medium text-slate-600">งานที่ส่ง (งานล่าสุดคืองานที่นับคะแนน)</h2>
+          <ul className="flex flex-col gap-1.5">
+            {page.submissions.map((s: StudentSubmissionItem) => (
+              <li key={s.id}>
+                <button
+                  onClick={() => setSelected(s.id)}
+                  className={`flex w-full flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-left text-sm transition ${
+                    s.id === selected ? "border-secondary bg-blue-50" : "border-gray-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="text-slate-700">{formatInstant(s.submittedAt)}</span>
+                  {s.counted && <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-white">นับคะแนน</span>}
+                  {s.isLate && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">ส่งช้า</span>}
+                  <span className="text-slate-500">{statusText(s)}</span>
+                  {s.autoTotal !== null && <span className="ml-auto text-slate-700">คะแนนอัตโนมัติ {s.autoTotal}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {selectedItem && (
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <h2 className="text-sm font-medium text-slate-600">ผลตรวจ · {formatInstant(selectedItem.submittedAt)}</h2>
+            {detail?.id === selectedItem.id &&
+              detail.files.map((name) => (
+                <a
+                  key={name}
+                  href={`${api}/submissions/${selectedItem.id}/source/${encodeURIComponent(name)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-xs text-secondary hover:underline"
+                >
+                  {name}
+                </a>
+              ))}
+          </div>
+          {detail?.id === selectedItem.id && detail.result ? (
+            <LabResultView result={detail.result} />
+          ) : (
+            <p className="text-sm text-slate-500">{statusText(selectedItem)}</p>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}

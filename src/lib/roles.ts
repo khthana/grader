@@ -54,7 +54,7 @@ const SIDEBAR_MENU: Record<Role, MenuItem[]> = {
   Instructor: [MENU.courses, ...TEACHING_MENU],
   TA: TA_MENU,
   // Every Role reads the course's Syllabus (#99) and Teaching Materials (#109).
-  Student: [MENU.syllabus, MENU.materials, MENU.assignments, MENU.quizzes, MENU.gradedQuizzes, MENU.scorebook],
+  Student: [MENU.syllabus, MENU.materials, MENU.assignments, MENU.quizzes, MENU.gradedQuizzes, MENU.labs, MENU.scorebook],
 }
 
 export function getSidebarMenu(role: Role): MenuItem[] {

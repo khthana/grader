@@ -2,10 +2,12 @@
 // through the Runner, store what came of it. `scripts/lab-worker.ts` loops on it.
 
 import type { Queryable } from "@/lib/db"
+import { checkSubmission } from "./check"
 import { checkFixtures } from "./fixtures"
 import { getVersionBundle, setFixturesResult } from "./repository"
 import { RunnerUnavailableError, type LabRunner } from "./runner"
 import { claimNextRun, finishRun, requeueRun, type ClaimedRun, type RunKind } from "./runs"
+import { getSubmissionToCheck, setSubmissionResult } from "./submissions"
 
 export interface ProcessedRun {
   runId: number
@@ -22,8 +24,9 @@ export async function processNextRun(db: Queryable, runner: LabRunner, now: Date
   if (!run) return null
   const done = (outcome: ProcessedRun["outcome"]): ProcessedRun => ({ runId: run.id, kind: run.kind, outcome })
   try {
-    if (run.kind !== "fixtures") throw new Error(`ยังตรวจ run แบบ ${run.kind} ไม่ได้`)
-    await runFixtures(db, runner, run, now)
+    if (run.kind === "fixtures") await runFixtures(db, runner, run, now)
+    else if (run.kind === "submission") await runSubmission(db, runner, run, now)
+    else throw new Error(`ยังตรวจ run แบบ ${run.kind} ไม่ได้`)
     return done("done")
   } catch (err) {
     if (err instanceof RunnerUnavailableError) {
@@ -31,9 +34,10 @@ export async function processNextRun(db: Queryable, runner: LabRunner, now: Date
       return done("retry")
     }
     // Retrying won't help (the Runner refused the job, a broken Version): the run
-    // ends, and a Fixtures run fails its Version with the reason.
-    if ((await finishRun(db, run, { status: "error", error: message(err) }, now)) && run.kind === "fixtures") {
-      await setFixturesResult(db, run.labVersionId, { error: message(err) }, now)
+    // ends, and a Fixtures run fails its Version / a submission notes why.
+    if (await finishRun(db, run, { status: "error", error: message(err) }, now)) {
+      if (run.kind === "fixtures") await setFixturesResult(db, run.labVersionId, { error: message(err) }, now)
+      else if (run.submissionId !== null) await setSubmissionResult(db, run.submissionId, { error: message(err) }, now)
     }
     return done("error")
   }
@@ -47,5 +51,17 @@ async function runFixtures(db: Queryable, runner: LabRunner, run: ClaimedRun, no
   // Stored only while this claim still holds the run — a run taken back as stuck is someone else's now.
   if (await finishRun(db, run, { status: "done", result: { passed: report.passed } }, now)) {
     await setFixturesResult(db, run.labVersionId, { report }, now)
+  }
+}
+
+/** A Student's Lab Submission, checked on the Version it was submitted to. */
+async function runSubmission(db: Queryable, runner: LabRunner, run: ClaimedRun, now: Date): Promise<void> {
+  const submission = run.submissionId === null ? null : await getSubmissionToCheck(db, run.submissionId)
+  if (!submission) throw new Error("ไม่พบงานที่ส่งนี้แล้ว")
+  const bundle = await getVersionBundle(db, submission.versionId)
+  if (!bundle) throw new Error("ไม่พบ Lab Version นี้แล้ว")
+  const check = await checkSubmission(bundle, submission.files, runner)
+  if (await finishRun(db, run, { status: "done", result: { auto_total: check.result.auto_total } }, now)) {
+    await setSubmissionResult(db, run.submissionId!, check, now)
   }
 }

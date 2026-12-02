@@ -208,7 +208,7 @@ export function courseHomePath(role: Role, course: CourseKey & { features: Cours
 // Where /dashboard sends the active role (#127). A Student with an active
 // course lands on the first switched-on item of their menu, in sidebar order
 // (Syllabus → Teaching Materials → Assignments → Quizzes → Graded Quizzes →
-// Scorebook — the Scorebook is on with Programming or Graded Quizzes); null =
+// Labs → Scorebook — the Scorebook is on with Programming or Graded Quizzes); null =
 // every Feature is off, so there is nowhere to land. Everyone else — and a
 // Student with no active course — keeps the role's landing.
 export function landingFor(role: Role, features: CourseFeatures | null): string | null {
