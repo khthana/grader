@@ -153,3 +153,21 @@ the fourth stays rejected for the reason above.
   `valgrind`), checked on 2026-12-02, and libasan8 / libubsan1 match too. The Dev
   Container's base isn't pinned by digest, so a later Ubuntu point release can drift.
   The docker test pins the g++ package version and fails if it changes.
+
+### R15 — the container runs out of memory (#183)
+
+The `oom_score_adj` setting above is only half of R15. The other half is seeing the
+kernel actually do it. `verifier/runner.test.ts` ("R15: a full container kills the
+step, never the server") starts a second container from the same image with the
+Compose service's options (`verifier/sandbox-flags.ts`) except memory: 600 MB and no
+swap. A program step given `memory_mb: 1024` (so the server's own poll would stop it
+only past 1024 MB) allocates 800 MB and writes every page. The test checks that:
+
+- the step comes back `killed: "memory"`, exit 137;
+- the server's PID and start time (`/proc/<pid>/stat`, read as root with
+  `docker exec`) are the same before and after;
+- `/health` still answers and the next job runs.
+
+The container is smaller because at 1.5 GB the server's poll stops a step before the
+kernel would. The kill order itself is pinned by the test "every step is the OOM
+killer's first pick (oom_score_adj 1000), the server is not".

@@ -2,7 +2,8 @@
 // the real image, over HTTP, run with the Compose security options. Needs
 // Docker and the image (`docker compose build verifier`, or VERIFIER_IMAGE=<tag>).
 // Not part of `npm test`; run `npm run test:verifier`. R1–R10 are the
-// acceptance tests of requirement/SPEC_Lab_Grader.md §10.1.
+// acceptance tests of requirement/SPEC_Lab_Grader.md §10.1; R15 starts a second
+// container with less memory.
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -22,27 +23,49 @@ let base = ""
 
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf-8" }).trim()
 
-beforeAll(async () => {
-  container = docker(
+/** Start the image with these sandbox flags; resolves once `/health` answers. */
+async function startRunner(flags: string[]): Promise<{ container: string; base: string }> {
+  const id = docker(
     "run", "-d", "--rm",
     "-p", "127.0.0.1::8080",
-    ...SANDBOX_FLAGS,
+    ...flags,
     "-e", `RUNNER_TOKEN=${TOKEN}`,
     "-e", `RUNNER_CONCURRENCY=${CONCURRENCY}`,
     "-e", `RUNNER_QUEUE_MAX=${QUEUE_MAX}`,
     IMAGE,
   )
-  const port = docker("port", container, "8080/tcp").split("\n")[0].split(":").pop()
-  base = `http://127.0.0.1:${port}`
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(`${base}/health`)).ok) return
-    } catch {
-      // not listening yet
+  try {
+    const port = docker("port", id, "8080/tcp").split("\n")[0].split(":").pop()
+    const url = `http://127.0.0.1:${port}`
+    for (let i = 0; i < 100; i++) {
+      try {
+        if ((await fetch(`${url}/health`)).ok) return { container: id, base: url }
+      } catch {
+        // not listening yet
+      }
+      await new Promise((r) => setTimeout(r, 200))
     }
-    await new Promise((r) => setTimeout(r, 200))
+    throw new Error("the Runner did not start")
+  } catch (e) {
+    docker("rm", "-f", id)
+    throw e
   }
-  throw new Error("the Runner did not start")
+}
+
+/** A Python script printing `expr(p)` for the server's process (PID 1 is tini). */
+const forServer = (expr: string) =>
+  [
+    "import os",
+    "for p in filter(str.isdigit, os.listdir('/proc')):",
+    "    try:",
+    "        if open(f'/proc/{p}/cmdline', 'rb').read() == b'python3\\x00/srv/server.py\\x00':",
+    `            print(${expr})`,
+    "    except OSError:",
+    "        pass",
+  ].join("\n")
+
+beforeAll(async () => {
+  ;({ container, base } = await startRunner(SANDBOX_FLAGS))
 })
 
 afterAll(() => {
@@ -74,21 +97,25 @@ interface RunReply {
 
 const b64 = (s: string) => Buffer.from(s, "utf-8").toString("base64")
 
-function post(body: unknown, token: string | null = TOKEN) {
-  return fetch(`${base}/run`, {
+function post(body: unknown, token: string | null = TOKEN, url = base) {
+  return fetch(`${url}/run`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   })
 }
 
-async function run(files: Record<string, string>, steps: Step[], extra: Record<string, unknown> = {}) {
-  const res = await post({
-    files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, b64(v)])),
-    steps,
-    output_max_kb: 64,
-    ...extra,
-  })
+async function run(files: Record<string, string>, steps: Step[], extra: Record<string, unknown> = {}, url = base) {
+  const res = await post(
+    {
+      files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, b64(v)])),
+      steps,
+      output_max_kb: 64,
+      ...extra,
+    },
+    TOKEN,
+    url,
+  )
   expect(res.status, await res.clone().text()).toBe(200)
   return (await res.json()) as RunReply
 }
@@ -612,16 +639,7 @@ describe("Runner — what a step is given (ADR 0016 amendment)", () => {
     expect(JSON.stringify(reply)).not.toContain(TOKEN)
   })
 
-  /** Prints the server process's oom_score_adj (PID 1 is tini). */
-  const SERVER_OOM = [
-    "import os",
-    "for p in filter(str.isdigit, os.listdir('/proc')):",
-    "    try:",
-    "        if open(f'/proc/{p}/cmdline', 'rb').read() == b'python3\\x00/srv/server.py\\x00':",
-    "            print(open(f'/proc/{p}/oom_score_adj').read().strip())",
-    "    except OSError:",
-    "        pass",
-  ].join("\n")
+  const SERVER_OOM = forServer("open(f'/proc/{p}/oom_score_adj').read().strip()")
 
   it("every step is the OOM killer's first pick (oom_score_adj 1000), the server is not", async () => {
     const reply = await run({}, [
@@ -672,4 +690,64 @@ describe("Runner — what a step is given (ADR 0016 amendment)", () => {
     expect(service).toContain('security_opt: ["no-new-privileges:true"]')
     expect(service.match(/^\s+- \/[^\n]*:rw,/gm)).toHaveLength(SANDBOX_TMPFS.length)
   })
+})
+
+describe("Runner — R15: a full container kills the step, never the server", () => {
+  // The Compose service's options with less memory and no swap, so 800 MB can't
+  // fit. The step may use 1024 MB (MEMORY_MAX_MB), above the container's 600, so
+  // the kernel's OOM killer fires before the server's own poll and picks the step
+  // (oom_score_adj 1000 — the test above).
+  const LOW_MEMORY = "600m"
+  const flags = SANDBOX_FLAGS.map((f, i) => (SANDBOX_FLAGS[i - 1] === "--memory" ? LOW_MEMORY : f))
+  let lowMem = { container: "", base: "" }
+
+  beforeAll(async () => {
+    expect(flags).not.toEqual(SANDBOX_FLAGS)
+    lowMem = await startRunner([...flags, "--memory-swap", LOW_MEMORY])
+  }, 30_000)
+
+  afterAll(() => {
+    if (lowMem.container) docker("rm", "-f", lowMem.container)
+  })
+
+  /** The server's PID and start time (field 22 of /proc/<pid>/stat), read as root from outside the sandbox. */
+  const SERVER_STAT = forServer("p, open(f'/proc/{p}/stat').read().rsplit(')', 1)[1].split()[19]")
+  const serverStat = () => docker("exec", lowMem.container, "python3", "-c", SERVER_STAT)
+
+  /** Allocates 800 MB and writes every page, so the memory is really used. */
+  const HOG = [
+    "#include <cstdlib>",
+    "#include <cstring>",
+    "#include <cstdio>",
+    "int main() {",
+    "  const size_t mb = 1024 * 1024;",
+    "  for (int i = 0; i < 800; ++i) {",
+    "    char* p = static_cast<char*>(std::malloc(mb));",
+    "    if (!p) { std::puts(\"malloc failed\"); return 1; }",
+    "    std::memset(p, i + 1, mb);",
+    "  }",
+    "  std::puts(\"survived\");",
+    "}",
+  ].join("\n")
+
+  it("the step comes back killed: memory, the server keeps its PID and start time", async () => {
+    const before = serverStat()
+    expect(before).toMatch(/^\d+ \d+$/)
+
+    const reply = await run(
+      { "main.cpp": HOG },
+      [build(), exec("hog", "", 30, { memory_mb: 1024 })],
+      {},
+      lowMem.base,
+    )
+    expect(reply.steps[0].exit, reply.steps[0].stderr).toBe(0)
+    expect(reply.steps[1]).toMatchObject({ killed: "memory", exit: 137 })
+    expect(reply.steps[1].stdout).not.toContain("survived")
+
+    expect(serverStat()).toBe(before)
+    expect((await fetch(`${lowMem.base}/health`)).ok).toBe(true)
+    // …and it still runs the next job.
+    const next = await run({}, [{ id: "echo", argv: ["echo", "ok"], timeout_s: 5 }], {}, lowMem.base)
+    expect(next.steps[0].stdout).toBe("ok\n")
+  }, 120_000)
 })
