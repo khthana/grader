@@ -18,6 +18,7 @@ import { MarkdownField } from "@/components/ui/MarkdownField"
 import { SolutionEditor } from "@/components/editor/SolutionEditor"
 import { commentLine, getLanguageConfig } from "@/lib/languages"
 import { fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
+import { setAllHidden, visibleCaseCount } from "@/lib/problems/hidden-cases"
 import {
   canGenerateTests,
   isProblemTypeAllowed,
@@ -528,9 +529,23 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
               <p className="mb-3 text-xs text-red-500">{errors.testCases}</p>
             )}
 
-            <p className="mb-3 text-xs text-slate-500">
-              {cases.length} ชุด · รวม {maxScore} คะแนน
-            </p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                {cases.length} ชุด · รวม {maxScore} คะแนน · นักศึกษาเห็น {visibleCaseCount(cases)} / {cases.length} ชุด
+              </p>
+              <button
+                type="button"
+                onClick={() => setCases((prev) => setAllHidden(prev))}
+                title="ชุดที่ซ่อน: นักศึกษาไม่เห็น input / output แต่ยังรันทดสอบและเห็นว่าผ่านหรือไม่"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50"
+              >
+                {visibleCaseCount(cases) > 0 ? (
+                  <><FaEyeSlash className="h-3 w-3" /> ซ่อนทั้งหมด</>
+                ) : (
+                  <><FaEye className="h-3 w-3" /> แสดงทั้งหมด</>
+                )}
+              </button>
+            </div>
 
             <div className="flex flex-col gap-3">
               {cases.map((tc, idx) => (

@@ -118,7 +118,7 @@ describe("verification and grading agree (real pistonRunner, stubbed Piston)", (
   }
 
   async function both(language: string, expectedOutput: string) {
-    const graded = await gradeSubmission(problem(language, expectedOutput), "code", "submit", pistonRunner)
+    const graded = await gradeSubmission(problem(language, expectedOutput), "code", pistonRunner)
     const [verified] = await verifyReferenceSolution(
       { code: "code", problemType: "io", inputs: ["3"] },
       language,

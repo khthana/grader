@@ -109,23 +109,25 @@ describe("POST /api/grade", () => {
     expect(mockRun).not.toHaveBeenCalled()
   })
 
-  it("mode:run — pass all visible → pointsEarned = sum of visible tc scores", async () => {
+  it("mode:run — runs every case; a Student sees a hidden case's pass/fail only", async () => {
+    const [visible, hidden] = (await getProblemById(db, problemId))!.testCases
     mockRun.mockResolvedValue([
-      { testCaseId: 1, passed: true, actualOutput: "Hello", expectedOutput: "Hello", executionTime: 0 },
+      { testCaseId: visible.id, passed: true, actualOutput: "Hello", expectedOutput: "Hello", executionTime: 0 },
+      { testCaseId: hidden.id, passed: false, actualOutput: "Hello", expectedOutput: "World", executionTime: 0 },
     ])
     const token = sessionFor("student@kmitl.ac.th")
     const res = await POST(gradeReq({ problemId, code: "print('Hello')", mode: "run" }, token))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.pointsEarned).toBe(20)
-    expect(body.pointsMax).toBe(20)
-    expect(body.results).toHaveLength(1)
-    const calledCases = mockRun.mock.calls[0][1]
-    expect(calledCases).toHaveLength(1)
-    expect(calledCases[0].isHidden).toBe(false)
+    expect(body.pointsMax).toBe(30)
+    expect(mockRun.mock.calls[0][1].map((c: { isHidden: boolean }) => c.isHidden)).toEqual([false, true])
+    expect(body.results[0]).toMatchObject({ passed: true, actualOutput: "Hello", expectedOutput: "Hello" })
+    expect(body.results[1]).toMatchObject({ passed: false, hidden: true })
+    expect(JSON.stringify(body.results[1])).not.toContain("World")
   })
 
-  it("mode:run — fail visible → pointsEarned = 0", async () => {
+  it("mode:run — fail every case → pointsEarned = 0 of all cases", async () => {
     mockRun.mockResolvedValue([
       { testCaseId: 1, passed: false, actualOutput: "x", expectedOutput: "Hello", executionTime: 0 },
     ])
@@ -134,7 +136,7 @@ describe("POST /api/grade", () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.pointsEarned).toBe(0)
-    expect(body.pointsMax).toBe(20)
+    expect(body.pointsMax).toBe(30)
   })
 
   it("mode:submit — pass all → pointsEarned = sum of all tc scores, stored", async () => {

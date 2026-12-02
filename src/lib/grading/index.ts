@@ -1,4 +1,4 @@
-import type { GradeMode, GradeResult, TestCase, TestResult } from "@/types"
+import type { GradeResult, TestCase, TestResult } from "@/types"
 import { checkCodePolicy } from "@/lib/code-policy"
 import { runTestCases, runUnitTestBlock } from "@/lib/piston"
 import { problemMaxScore, testCaseScore } from "@/lib/problems/score"
@@ -65,11 +65,11 @@ function summarize(
 
 // Deep module: grading a Submission. Owns Code Policy → io/unit dispatch →
 // per-Test-Case scoring and the single pointsMax computation. Knows nothing
-// about auth, deadlines, enrollment, or persistence — those stay in the route.
+// about auth, deadlines, enrollment, or persistence — those stay in the route
+// (a test run and a submit grade alike; only a submit is stored).
 export async function gradeSubmission(
   problem: GradableProblem,
   code: string,
-  mode: GradeMode,
   runner: CodeRunner = getCodeRunner()
 ): Promise<GradeResult> {
   const isUnit = problem.problemType === "unit"
@@ -96,11 +96,10 @@ export async function gradeSubmission(
     return summarize([result], result.passed ? pointsMax : 0, pointsMax)
   }
 
-  // io mode: run visible cases on `run`, all cases on `submit`; sum the scores
-  // of passing cases. pointsMax is the total of the cases actually run.
-  const cases: TestCase[] = (
-    mode === "run" ? problem.testCases.filter((tc) => !tc.isHidden) : problem.testCases
-  ).map((tc) => ({
+  // io mode: every case runs on both `run` and `submit` — a hidden case keeps
+  // its content from Students (the Student View shows it as pass/fail only),
+  // not from testing. Sum the scores of passing cases; pointsMax = all of them.
+  const cases: TestCase[] = problem.testCases.map((tc) => ({
     id: tc.id,
     input: tc.input,
     expectedOutput: tc.expectedOutput,

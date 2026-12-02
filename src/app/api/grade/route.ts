@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
   }
 
   // The grading module owns Code Policy, io/unit dispatch, and scoring.
-  const result = await gradeSubmission(problem, code, runMode)
+  const result = await gradeSubmission(problem, code)
 
   // Store the submission only on mode:submit — and never for a code-policy
   // violation (a violation is not a graded attempt; preserves pre-refactor

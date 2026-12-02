@@ -271,7 +271,7 @@ export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode 
             </p>
             <p className="mt-1 text-sm">{result.feedback}</p>
             {activeMode === "run" && (
-              <p className="mt-1 text-xs opacity-60">* รันเฉพาะ test cases ที่แสดงได้</p>
+              <p className="mt-1 text-xs opacity-60">* รันทดสอบเท่านั้น ยังไม่ได้ส่งคำตอบ</p>
             )}
           </div>
 
