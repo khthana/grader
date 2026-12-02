@@ -5,6 +5,9 @@ import { getDb } from "@/lib/db"
 import { getProblemByWeekAndNo, getReferenceSolutionForStaff } from "@/lib/problems/repository"
 import { getWeekByNo, listWeeks } from "@/lib/weeks/repository"
 import { ProblemEditor } from "@/components/problems/ProblemEditor"
+import { isImpersonating } from "@/lib/session"
+import { resolveAiKeyForUser } from "@/lib/llm/resolve-for-user"
+import { aiKeyBadgeOf } from "@/lib/llm/ai-key-badge"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; week: string; no: string }>
@@ -41,11 +44,15 @@ export default async function EditProblemPage({ params }: PageProps) {
   const coursePath = buildCoursePath(slug)
   const courseSlug = courseSlugString(slug)
 
+  // Which key "สร้างด้วย AI" will use — the generate route's own rule (#175).
+  const aiKey = aiKeyBadgeOf(await resolveAiKeyForUser(db, user.id, await isImpersonating()))
+
   return (
     <ProblemEditor
       courseSlug={courseSlug}
       coursePath={coursePath}
       courseLanguage={course.language}
+      aiKey={aiKey}
       weeks={weeks}
       mode="edit"
       problem={problem}

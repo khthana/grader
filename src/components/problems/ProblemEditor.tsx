@@ -31,6 +31,7 @@ import {
 } from "@/lib/problems/problem-type"
 import { DEFAULT_TEST_CASE_SCORE, problemMaxScore, testCaseScore } from "@/lib/problems/score"
 import { parsePolicyTerms } from "@/lib/code-policy"
+import { aiKeyBadgeLabel, type AiKeyBadge } from "@/lib/llm/ai-key-badge"
 
 interface TestCaseForm {
   id?: number
@@ -51,6 +52,8 @@ interface Props {
   courseSlug: string
   coursePath: string
   courseLanguage: string
+  // Which key "สร้างด้วย AI" will use (#175); null = none, the button hides.
+  aiKey: AiKeyBadge | null
   weeks: WeekOption[]
   mode: "create" | "edit"
   initialWeekId?: number
@@ -80,7 +83,7 @@ function emptyCase(sortOrder: number): TestCaseForm {
   return { input: "", expectedOutput: "", isHidden: false, score: DEFAULT_TEST_CASE_SCORE, sortOrder }
 }
 
-export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, mode, initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
+export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, weeks, mode, initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
   const router = useRouter()
   const { notify } = useToast()
 
@@ -453,17 +456,27 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, weeks, m
                 <div className="mr-auto" />
               )}
               {/* Action buttons — AI generation is Python-only this release (#64). */}
-              {aiAvailable && !llmUnavailable && (
-                <button
-                  type="button"
-                  onClick={handleGenerate}
-                  disabled={generating || !title.trim()}
-                  title={!title.trim() ? "กรอกชื่อโจทย์ก่อน" : undefined}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-40"
-                >
-                  <FaMagic className="h-3 w-3" />
-                  {generating ? "กำลังสร้าง..." : "สร้างด้วย AI"}
-                </button>
+              {aiAvailable && aiKey && !llmUnavailable && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    id="ai-key-badge"
+                    role="img"
+                    title={aiKeyBadgeLabel(aiKey)}
+                    aria-label={aiKeyBadgeLabel(aiKey)}
+                    className={`h-2.5 w-2.5 rounded-full ${aiKey.source === "personal" ? "bg-emerald-500" : "bg-slate-500"}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleGenerate}
+                    disabled={generating || !title.trim()}
+                    title={!title.trim() ? "กรอกชื่อโจทย์ก่อน" : aiKeyBadgeLabel(aiKey)}
+                    aria-describedby="ai-key-badge"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-40"
+                  >
+                    <FaMagic className="h-3 w-3" />
+                    {generating ? "กำลังสร้าง..." : "สร้างด้วย AI"}
+                  </button>
+                </span>
               )}
               <button
                 type="button"
