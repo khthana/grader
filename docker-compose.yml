@@ -70,16 +70,27 @@ services:
   # The course toolchain (Ubuntu 24.04, g++ 13.3, Valgrind 3.22). On an internal
   # network only (shared with the app, nothing else; never published). Each
   # program runs under a seccomp filter with no Internet sockets, so it reaches
-  # neither the outside nor the app. Per run: 5 s, 64 KB of output; the container: 1 GB.
+  # neither the outside nor the app. Per run: 5 s, 64 KB of output.
+  # Also the Runner for Labs (ADR 0016, #158): POST /run with a Bearer
+  # RUNNER_TOKEN (unset = every /run refused) runs Student code — each job slot
+  # as its own uids, RUNNER_CONCURRENCY at once, RUNNER_QUEUE_MAX more waiting
+  # (then 429). The server is root inside so it can drop every process to its
+  # own uid: it keeps only the capabilities that takes.
   verifier:
     build: ./verifier
     image: grader-verifier
     restart: unless-stopped
     networks: [verifier-net]
-    mem_limit: 1g
+    mem_limit: 1536m
     pids_limit: 256
     cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL]
     security_opt: ["no-new-privileges:true"]
+    environment:
+      RUNNER_TOKEN:       ${RUNNER_TOKEN:-}
+      RUNNER_CONCURRENCY: ${RUNNER_CONCURRENCY:-2}
+      RUNNER_QUEUE_MAX:   ${RUNNER_QUEUE_MAX:-8}
+      RUNNER_MAX_FILES_MB: ${RUNNER_MAX_FILES_MB:-5}
 
   # ── Next.js app ──────────────────────────────────────────────────────────────
   app:

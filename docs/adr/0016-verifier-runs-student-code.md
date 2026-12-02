@@ -26,19 +26,39 @@ The existing **Verifier** service is the Runner. It gains a second endpoint, `PO
 It takes files and steps (argv, stdin, timeout), like spec §3.1. It knows nothing about
 Labs, rubrics or scores. `/verify` stays as it is. Both endpoints share one sandbox:
 
-- **Isolation between jobs:** each concurrent job slot runs as its own uid, with a
-  job folder set to 0700 that is deleted when the job ends.
-- **No leftovers between tests:** compile steps may write to the job folder. Program
-  steps run as a uid that cannot write there, so a program can't change the compiled
-  binary or leave files for the next test. This replaces the spec's read-only mount.
+- **Isolation between jobs:** each concurrent job slot has its own two uids (build,
+  run) and a group only they share. The job folder belongs to the build uid, mode
+  0750 with the slot's group, under `/var/runner/jobs` (0711 — no listing), and is
+  deleted when the job ends. (Not 0700, as first planned: the run uid has to read and
+  execute the build. The group holds only the slot's two uids.) After every step all
+  processes of the step's uid are killed, so nothing a step started (`setsid`
+  included) outlives it. After the job, what its uids left in the world-writable
+  folders (`/tmp`, `/var/tmp`, `/dev/shm`, `/dev/mqueue`, `/run/lock`) and their SysV
+  IPC objects are deleted, since the next job in the slot gets the same uids.
+- **No leftovers between tests:** compile steps (`write: true`) run as the build uid
+  and may write to the job folder. Program steps run as the run uid, which can read
+  and execute the build but not write the folder, so a program can't change the
+  compiled binary or leave files for the next test. This replaces the spec's
+  read-only mount. A program writes scratch files to the container's `/tmp`
+  (umask 077); whatever the slot's uids left in `/tmp`, `/var/tmp` or `/dev/shm` is
+  deleted with the job folder.
 - **Kept from ADR 0015:**
   - a seccomp filter that refuses Internet sockets
   - each step in its own process group, killed when the step ends
   - time and output limits, with output read as a stream
 - **Resource limits:**
-  - `RLIMIT_NPROC` per uid
-  - `RLIMIT_AS` for plain runs; ASan and Valgrind rely on the container's `mem_limit`
+  - `RLIMIT_NPROC` per uid (64)
+  - memory: the server polls the resident memory of the step uid's processes and
+    kills them past `memory_mb` (default 512; 1024 for a `write` step). Not
+    `RLIMIT_AS`: ASan reserves terabytes of address space. The container's
+    `mem_limit` (1.5 GB) is the backstop — an OOM kill is reported as `memory`
   - the container's `pids_limit`
+- **Privileges:** the server runs as root inside the container with only `SETUID`,
+  `SETGID`, `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `KILL` (and `no-new-privileges`); every
+  compiler and program process drops to its uid before exec. `/verify` drops to the
+  `verifier` user (uid 10001). The root server never opens a path in a folder a
+  sandboxed uid can write (a planted symlink would be followed as root): output is
+  read from pipes (`/run`) or unnamed temp files (`/verify`).
 - **Access:** a Bearer `RUNNER_TOKEN`, held only by the server. The service stays on the
   internal `verifier-net` only.
 
@@ -66,3 +86,7 @@ the sandbox is the security boundary.
   against `/run`. R6 becomes "the program step's uid can't write the job folder".
 - The **Runner Identity** (toolchain versions) is reported by `/health` and recorded on
   every Lab result.
+- `/tmp` is shared by the job slots running at once. A program's files there are
+  private (umask 077) and deleted when its job ends, but a program can take a name
+  another job's program then fails to create. That needs both to be running at the
+  same moment, and only fails that test.

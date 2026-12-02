@@ -14,10 +14,14 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --create-home --uid 10001 verifier \
  && echo "${BASE} $(dpkg-query -W -f='${Package}=${Version} ' g++-13 valgrind libasan8 libubsan1)" > /srv/image-id
+# The server runs as root so it can drop each process to its own uid: /verify's
+# to `verifier`, each /run job slot's to a build uid and a run uid (ADR 0016).
+# Compose gives it only the capabilities that takes. /var/runner/jobs is 0711:
+# a job reaches its own folder, never lists the others.
+RUN mkdir -p /var/runner/jobs && chmod 0755 /var/runner && chmod 0711 /var/runner/jobs
 COPY server.py /srv/server.py
 ENV PYTHONUNBUFFERED=1
-USER verifier
-WORKDIR /home/verifier
+WORKDIR /srv
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
   CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=4)"

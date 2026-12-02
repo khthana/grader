@@ -23,7 +23,12 @@ const cliVerifier: QuizVerifier = {
   verify(request: VerifierRequest) {
     return new Promise<VerifierReply>((resolve, reject) => {
       const p = spawn("docker", [
-        "run", "--rm", "-i", "--network", "none", "--memory", "1g", IMAGE, "python3", "/srv/server.py", "--cli",
+        "run", "--rm", "-i", "--network", "none", "--memory", "1536m",
+        // Compose's security options: root inside, only the caps to drop each process to its uid.
+        "--cap-drop", "ALL",
+        ...["SETUID", "SETGID", "CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL"].flatMap((c) => ["--cap-add", c]),
+        "--security-opt", "no-new-privileges:true",
+        IMAGE, "python3", "/srv/server.py", "--cli",
       ])
       let out = ""
       let err = ""

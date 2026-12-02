@@ -3,31 +3,54 @@
 course does — g++ 13.3, Valgrind 3.22 — so an expected output is known to be
 right and stable before a Sitting Window may open.
 
-It only ever runs instructor programs, at import. It never compares against an
+`/verify` runs instructor programs, at import. It never compares against an
 expected output: it reports what each step did, and the app judges it with the
 same normalization it scores Students with.
 
-  POST /verify  { source, flags, stdin?, check: "stdout" | "compile-ok" | "compile-error" }
-  GET  /health  → the toolchain
-  python3 server.py --cli   reads one request on stdin, prints the reply (docker test)
+It is also the Runner for Labs (ADR 0016, #158): `/run` takes files + steps —
+argv from the instructor's Lab Pack, Student files — and reports each step. It
+knows nothing about Labs, rubrics or scores.
 
-Every compiler and program process runs as an unprivileged user under a
-seccomp filter that refuses Internet sockets (the container's internal-only
-Compose network leads nowhere but the app anyway), in its own process group
-that is killed when the step ends. A run gets 5 s, a memory limit and 64 KB of
-output; a compile gets 30 s.
+  POST /verify  { source, flags, stdin?, check: "stdout" | "compile-ok" | "compile-error" }
+  POST /run     Bearer RUNNER_TOKEN; { files: {path: base64}, steps: [{id, argv, stdin?,
+                timeout_s, write?, memory_mb?}], output_max_kb?, stop_on_fail? }
+                → { identity, steps: [{id, exit, stdout, stderr, truncated, duration_ms, killed}] }
+  GET  /health  → the toolchain (= Runner Identity) and the Runner's jobs running / waiting
+  python3 server.py --cli   reads one /verify request on stdin, prints the reply (docker test)
+
+The server runs as root in the container with only the capabilities it needs to
+drop privileges (SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, KILL). Every
+compiler and program process runs as an unprivileged uid under a seccomp filter
+that refuses Internet sockets (the container's internal-only Compose network
+leads nowhere but the app anyway), in its own process group that is killed when
+the step ends. A /verify run gets 5 s, a memory limit and 64 KB of output; a
+compile gets 30 s.
+
+/run sandbox (ADR 0016): each concurrent job slot has its own build uid and run
+uid, sharing a slot-only group. The job folder /var/runner/jobs/<random> (the
+parent is 0711: no listing) belongs to the build uid, 0750, group = the slot's;
+a `write` step (compile) runs as the build uid, any other as the run uid, which
+can read and execute the build but not write the folder — so a program can't
+change the binary or leave a file for the next step. /tmp is the container's
+(umask 077 for program steps); whatever the slot's uids left there is deleted
+with the job folder. After every step each slot uid's processes are killed.
 """
+import base64
+import binascii
 import ctypes
 import json
 import os
 import platform
 import re
 import resource
+import secrets
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", "8080"))
@@ -55,6 +78,9 @@ FLAG = re.compile(
     r"|f(?!plugin|dump|profile|auto-profile|debug-prefix|file-prefix|macro-prefix|record|stack-usage|callgraph|opt-info)"
     r"[A-Za-z0-9=+-]*)$"
 )
+
+# /verify's processes run as this user (Dockerfile); the server itself is root.
+VERIFY_UID = 10001
 
 # At most two programs build at once — a big import queues rather than starving the box.
 BUSY = threading.Semaphore(2)
@@ -144,14 +170,24 @@ def no_inet():
         raise OSError(ctypes.get_errno(), "PR_SET_SECCOMP")
 
 
-def read_capped(path):
-    with open(path, "rb") as f:
-        data = f.read(OUTPUT_LIMIT + 1)
+def read_capped(f):
+    f.seek(0)
+    data = f.read(OUTPUT_LIMIT + 1)
     return data[:OUTPUT_LIMIT].decode("utf-8", "replace"), len(data) > OUTPUT_LIMIT
+
+
+def become(uid, gid, umask):
+    """In a child before exec: drop root for this uid (no-op when the server isn't root)."""
+    if os.geteuid() == 0:
+        os.setgroups([])
+        os.setgid(gid)
+        os.setuid(uid)
+    os.umask(umask)
 
 
 def limits(cpu_s, file_size, memory):
     def apply():
+        become(VERIFY_UID, VERIFY_UID, 0o022)
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
         # Output goes to files: a process that writes past the limit is stopped (SIGXFSZ).
         resource.setrlimit(resource.RLIMIT_FSIZE, (file_size, file_size))
@@ -166,10 +202,11 @@ def limits(cpu_s, file_size, memory):
 
 
 def spawn(cmd, workdir, stdin, timeout_s, file_size, memory, env=None):
-    """One sandboxed process (and whatever it starts): exit code, stdout, stderr — each capped."""
-    out_path = os.path.join(workdir, "out.txt")
-    err_path = os.path.join(workdir, "err.txt")
-    with open(out_path, "wb") as out, open(err_path, "wb") as err:
+    """One sandboxed process (and whatever it starts): exit code, stdout, stderr — each capped.
+
+    Output goes to unnamed files the server opened, never to a name in workdir:
+    the program owns workdir and could put a symlink there for root to follow."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         p = subprocess.Popen(
             cmd,
             cwd=workdir,
@@ -178,7 +215,7 @@ def spawn(cmd, workdir, stdin, timeout_s, file_size, memory, env=None):
             stderr=err,
             preexec_fn=limits(timeout_s + 1, file_size, memory),
             start_new_session=True,
-            env={"PATH": "/usr/bin:/bin", **(env or {})},
+            env={"PATH": PATH, **(env or {})},
         )
         timed_out = False
         try:
@@ -191,8 +228,8 @@ def spawn(cmd, workdir, stdin, timeout_s, file_size, memory, env=None):
         except ProcessLookupError:
             pass
         p.wait()
-    stdout, out_cut = read_capped(out_path)
-    stderr, err_cut = read_capped(err_path)
+        stdout, out_cut = read_capped(out)
+        stderr, err_cut = read_capped(err)
     return {
         "exitCode": p.returncode,
         "stdout": stdout,
@@ -237,6 +274,9 @@ def verify(req):
     with BUSY, tempfile.TemporaryDirectory(prefix="verify-") as workdir:
         with open(os.path.join(workdir, "main.cpp"), "w", encoding="utf-8") as f:
             f.write(source)
+        if os.geteuid() == 0:
+            os.chown(workdir, VERIFY_UID, VERIFY_UID)
+            os.chown(os.path.join(workdir, "main.cpp"), VERIFY_UID, VERIFY_UID)
         flags = flags.split()
         base = compile_cpp(workdir, flags, "prog")
         reply = {"toolchain": TOOLCHAIN, "compile": base, "runs": None}
@@ -261,33 +301,441 @@ def verify(req):
         return reply
 
 
+# ── The Runner: POST /run (ADR 0016, #158) ────────────────────────────────────
+RUNNER_TOKEN = os.environ.get("RUNNER_TOKEN", "")
+RUNNER_CONCURRENCY = max(1, int(os.environ.get("RUNNER_CONCURRENCY", "2")))
+RUNNER_QUEUE_MAX = max(0, int(os.environ.get("RUNNER_QUEUE_MAX", "8")))
+FILES_LIMIT = int(float(os.environ.get("RUNNER_MAX_FILES_MB", "5")) * 1024 * 1024)
+# base64 of FILES_LIMIT plus room for the steps.
+RUN_BODY_LIMIT = FILES_LIMIT * 4 // 3 + 1024 * 1024
+DRAIN_LIMIT = 64 * 1024 * 1024  # an oversized body up to this is read and dropped before the 413
+JOBS_DIR = "/var/runner/jobs"
+NAME_LIMIT = 200
+MAX_FILES = 200
+MAX_STEPS = 64
+STEP_TIMEOUT_MAX_S = 600
+STDIN_LIMIT = 1024 * 1024
+OUTPUT_MAX_KB = 1024
+STEP_FILE_LIMIT = 128 * 1024 * 1024  # largest file one step may write
+STEP_NPROC = 64  # per uid — a fork bomb stops here; the step's timeout ends it
+MEMORY_DEFAULT_MB = 512  # resident memory of a step's processes (all of its uid)
+BUILD_MEMORY_DEFAULT_MB = 1024  # = MEMORY_MAX_MB
+# Below the container's 1.5 GB, so the server's own poll — not the kernel's OOM
+# killer, which may pick another job's process — is what stops a step.
+MEMORY_MIN_MB, MEMORY_MAX_MB = 16, 1024
+POLL_S = 0.02
+PATH = "/usr/bin:/bin"
+# World-writable places a program could leave something in; cleaned per job.
+SHARED_TMP = ("/tmp", "/var/tmp", "/dev/shm", "/dev/mqueue", "/run/lock")
+
+
+def slot_ids(slot):
+    """The build uid, the run uid and the group they share, for one job slot."""
+    return 20000 + 2 * slot, 20001 + 2 * slot, 30000 + slot
+
+
+class Busy(Exception):
+    pass
+
+
+class Slots:
+    """RUNNER_CONCURRENCY jobs at once; up to RUNNER_QUEUE_MAX more wait; past that, Busy."""
+
+    def __init__(self, concurrency, queue_max):
+        self.concurrency, self.queue_max = concurrency, queue_max
+        self.free = list(range(concurrency))
+        self.waiting = 0
+        self.cond = threading.Condition()
+
+    def take(self):
+        with self.cond:
+            if not self.free and self.waiting >= self.queue_max:
+                raise Busy()
+            self.waiting += 1
+            try:
+                while not self.free:
+                    self.cond.wait()
+            finally:
+                self.waiting -= 1
+            return self.free.pop(0)
+
+    def give(self, slot):
+        with self.cond:
+            self.free.append(slot)
+            self.cond.notify()
+
+    def status(self):
+        with self.cond:
+            return {"running": self.concurrency - len(self.free), "queued": self.waiting, "concurrency": self.concurrency}
+
+
+SLOTS = Slots(RUNNER_CONCURRENCY, RUNNER_QUEUE_MAX)
+
+
+def check_name(name):
+    """A file name of a job: relative, no '.' / '..' parts, not under .grader/."""
+    if not isinstance(name, str) or not name or len(name) > NAME_LIMIT:
+        raise BadRequest(f"file names must be 1–{NAME_LIMIT} characters")
+    if "\0" in name or "\\" in name or name.startswith("/"):
+        raise BadRequest(f"file name not allowed: {name!r}")
+    parts = name.split("/")
+    if any(part in ("", ".", "..") for part in parts) or parts[0] == ".grader":
+        raise BadRequest(f"file name not allowed: {name!r}")
+    return parts
+
+
+def parse_run(req):
+    if not isinstance(req, dict):
+        raise BadRequest("body must be an object")
+    files = req.get("files", {})
+    if not isinstance(files, dict) or len(files) > MAX_FILES:
+        raise BadRequest(f"files must be an object of at most {MAX_FILES} entries")
+    decoded, total, dirs = {}, 0, set()
+    for name, data in files.items():
+        parts = check_name(name)
+        if not isinstance(data, str):
+            raise BadRequest(f"{name}: content must be base64")
+        try:
+            content = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            raise BadRequest(f"{name}: content must be base64") from None
+        total += len(content)
+        if total > FILES_LIMIT:
+            raise BadRequest(f"files over {FILES_LIMIT // (1024 * 1024)} MB")
+        decoded[name] = content
+        dirs.update("/".join(parts[:i]) for i in range(1, len(parts)))
+    if dirs & decoded.keys():
+        raise BadRequest("a file name is also a folder")
+
+    steps = req.get("steps")
+    if not isinstance(steps, list) or len(steps) > MAX_STEPS:
+        raise BadRequest(f"steps must be a list of at most {MAX_STEPS}")
+    parsed = []
+    for i, step in enumerate(steps):
+        if not isinstance(step, dict):
+            raise BadRequest(f"steps[{i}] must be an object")
+        sid, argv, stdin = step.get("id"), step.get("argv"), step.get("stdin", "")
+        timeout_s, write = step.get("timeout_s"), step.get("write", False)
+        if not isinstance(sid, str) or not sid or len(sid) > NAME_LIMIT:
+            raise BadRequest(f"steps[{i}].id must be a string")
+        if not isinstance(argv, list) or not argv or not all(isinstance(a, str) and "\0" not in a for a in argv):
+            raise BadRequest(f"steps[{i}].argv must be a non-empty list of strings")
+        if not isinstance(stdin, str) or len(stdin) > STDIN_LIMIT:
+            raise BadRequest(f"steps[{i}].stdin must be a string")
+        if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or not 0 < timeout_s <= STEP_TIMEOUT_MAX_S:
+            raise BadRequest(f"steps[{i}].timeout_s must be 0–{STEP_TIMEOUT_MAX_S}")
+        if not isinstance(write, bool):
+            raise BadRequest(f"steps[{i}].write must be a boolean")
+        memory_mb = step.get("memory_mb", BUILD_MEMORY_DEFAULT_MB if write else MEMORY_DEFAULT_MB)
+        if isinstance(memory_mb, bool) or not isinstance(memory_mb, int) or not MEMORY_MIN_MB <= memory_mb <= MEMORY_MAX_MB:
+            raise BadRequest(f"steps[{i}].memory_mb must be an integer {MEMORY_MIN_MB}–{MEMORY_MAX_MB}")
+        parsed.append({"id": sid, "argv": argv, "stdin": stdin, "timeout_s": timeout_s, "write": write, "memory_mb": memory_mb})
+
+    output_max_kb = req.get("output_max_kb", 64)
+    if isinstance(output_max_kb, bool) or not isinstance(output_max_kb, int) or not 1 <= output_max_kb <= OUTPUT_MAX_KB:
+        raise BadRequest(f"output_max_kb must be an integer 1–{OUTPUT_MAX_KB}")
+    stop_on_fail = req.get("stop_on_fail", False)
+    if not isinstance(stop_on_fail, bool):
+        raise BadRequest("stop_on_fail must be a boolean")
+    return {"files": decoded, "steps": parsed, "output_max": output_max_kb * 1024, "stop_on_fail": stop_on_fail}
+
+
+_UID_LINE = re.compile(r"^Uid:\s+(\d+)", re.M)
+_RSS_LINE = re.compile(r"^VmRSS:\s+(\d+) kB", re.M)
+
+
+def uid_pids(uid):
+    """Every process of this uid, with its resident memory (bytes)."""
+    found = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/status", encoding="ascii", errors="replace") as f:
+                status = f.read()
+        except OSError:
+            continue
+        uid_line = _UID_LINE.search(status)
+        if not uid_line or int(uid_line.group(1)) != uid:
+            continue
+        rss = _RSS_LINE.search(status)
+        found.append((int(entry), int(rss.group(1)) * 1024 if rss else 0))
+    return found
+
+
+def kill_uid(uid, gid):
+    """Kill every process of this uid — whatever a step started, in its group or not."""
+    for _ in range(20):
+        if not uid_pids(uid):
+            return
+        pid = os.fork()
+        if pid == 0:  # child: become the uid and signal everything it owns (kill(-1) spares the caller)
+            try:
+                become(uid, gid, 0o077)
+                os.kill(-1, signal.SIGKILL)
+            except OSError:
+                pass
+            os._exit(0)
+        os.waitpid(pid, 0)
+        time.sleep(0.01)
+
+
+def step_limits(uid, gid, umask, cpu_s):
+    def apply():
+        become(uid, gid, umask)
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (STEP_FILE_LIMIT, STEP_FILE_LIMIT))
+        resource.setrlimit(resource.RLIMIT_NPROC, (STEP_NPROC, STEP_NPROC))
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        no_inet()
+
+    return apply
+
+
+def run_step(step, jobdir, ids, output_max):
+    """One step: exit, stdout + stderr (each cut at output_max), and why it was killed, if it was."""
+    build_uid, run_uid, gid = ids
+    uid = build_uid if step["write"] else run_uid
+    started = time.monotonic()
+    try:
+        p = subprocess.Popen(
+            step["argv"],
+            cwd=jobdir,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            # A build's files are readable by the slot's run uid; a program's /tmp files by no one else.
+            preexec_fn=step_limits(uid, gid, 0o027 if step["write"] else 0o077, int(step["timeout_s"]) + 1),
+            start_new_session=True,
+            env={"PATH": PATH, "HOME": "/tmp", "LANG": "C.UTF-8"},
+        )
+    except OSError as e:  # argv[0] not found / not executable
+        return {"exit": 127, "stdout": "", "stderr": f"{step['argv'][0]}: {e.strerror}\n", "truncated": False,
+                "duration_ms": 0, "killed": None}
+
+    over = threading.Event()
+    streams = {}
+
+    def drain(name, pipe):
+        kept, cut = bytearray(), False
+        while True:
+            chunk = pipe.read1(65536)
+            if not chunk:
+                break
+            room = output_max - len(kept)
+            if len(chunk) > room:
+                kept += chunk[:room]
+                cut = True
+                over.set()
+                break
+            kept += chunk
+        streams[name] = (bytes(kept), cut)
+
+    def feed():
+        try:
+            if step["stdin"]:
+                p.stdin.write(step["stdin"].encode())
+            p.stdin.close()
+        except OSError:  # the program exited without reading it all
+            pass
+
+    readers = [threading.Thread(target=drain, args=(n, s), daemon=True) for n, s in (("out", p.stdout), ("err", p.stderr))]
+    for t in [*readers, threading.Thread(target=feed, daemon=True)]:
+        t.start()
+
+    deadline = started + step["timeout_s"]
+    memory_limit = step["memory_mb"] * 1024 * 1024
+    killed = None
+    while p.poll() is None:
+        if over.is_set():
+            killed = "output"
+        elif time.monotonic() >= deadline:
+            killed = "timeout"
+        elif sum(rss for _, rss in uid_pids(uid)) > memory_limit:
+            killed = "memory"
+        if killed:
+            break
+        time.sleep(POLL_S)
+    # Always — nothing the step started outlives it.
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    kill_uid(uid, gid)
+    p.wait()
+    for t in readers:
+        t.join(5)
+    for pipe in (p.stdout, p.stderr):
+        pipe.close()
+
+    code = p.returncode
+    if killed is None and over.is_set():
+        killed = "output"
+    if killed is None and code < 0:
+        if -code == signal.SIGXCPU:
+            killed = "timeout"
+        elif -code == signal.SIGKILL:
+            killed = "memory"  # nobody here sent it: the kernel's OOM killer
+    out, out_cut = streams.get("out", (b"", False))
+    err, err_cut = streams.get("err", (b"", False))
+    return {
+        "exit": 128 - code if code < 0 else code,
+        "stdout": out.decode("utf-8", "replace"),
+        "stderr": err.decode("utf-8", "replace"),
+        "truncated": out_cut or err_cut,
+        "duration_ms": int((time.monotonic() - started) * 1000),
+        "killed": killed,
+    }
+
+
+def remove_ipc(uid, gid):
+    """SysV shared memory, semaphores and queues this uid made (only an owner may remove them)."""
+    subprocess.run(["ipcrm", "--all"], preexec_fn=lambda: become(uid, gid, 0o077),
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
+
+
+def clean_shared_tmp(uids):
+    """Delete what these uids left in the world-writable folders."""
+    for root in SHARED_TMP:
+        try:
+            entries = os.listdir(root)
+        except OSError:
+            continue
+        for entry in entries:
+            path = os.path.join(root, entry)
+            try:
+                if os.lstat(path).st_uid not in uids:
+                    continue
+                if os.path.isdir(path) and not os.path.islink(path):
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    os.unlink(path)
+            except OSError:
+                pass
+
+
+def make_jobdir(jobdir, files, owner, gid):
+    """The job folder and .grader/ (owner's, 0750, the slot's group) holding the files (0640)."""
+
+    def folder(path):
+        os.mkdir(path, 0o750)
+        os.chown(path, owner, gid)
+        os.chmod(path, 0o750)
+
+    folder(jobdir)
+    folder(os.path.join(jobdir, ".grader"))
+    for name, content in files.items():
+        parent = jobdir
+        for part in name.split("/")[:-1]:
+            parent = os.path.join(parent, part)
+            if not os.path.isdir(parent):
+                folder(parent)
+        path = os.path.join(jobdir, *name.split("/"))
+        with open(path, "wb") as f:
+            f.write(content)
+        os.chown(path, owner, gid)
+        os.chmod(path, 0o640)
+
+
+def run_job(job):
+    """Run one parsed /run request: wait for a slot (Busy when the queue is full), run, clean up."""
+    if os.geteuid() != 0:
+        raise OSError("the Runner needs the server to run as root (it drops to a uid per step)")
+    slot = SLOTS.take()
+    build_uid, run_uid, gid = ids = slot_ids(slot)
+    job_id = secrets.token_hex(8)
+    jobdir = os.path.join(JOBS_DIR, job_id)
+    try:
+        make_jobdir(jobdir, job["files"], build_uid, gid)
+        results, failed = [], False
+        for step in job["steps"]:
+            if failed and job["stop_on_fail"]:
+                results.append({"id": step["id"], "exit": None, "stdout": "", "stderr": "", "truncated": False,
+                                "duration_ms": 0, "killed": None, "skipped": True})
+                continue
+            r = run_step(step, jobdir, ids, job["output_max"])
+            # Never the files or the output: who ran what, how it ended.
+            sys.stderr.write(f"runner: job={job_id} step={step['id']!r} exit={r['exit']} ms={r['duration_ms']} killed={r['killed']}\n")
+            failed = failed or r["exit"] != 0 or r["killed"] is not None
+            results.append({"id": step["id"], **r})
+        return {"identity": TOOLCHAIN, "steps": results}
+    finally:
+        kill_uid(build_uid, gid)
+        kill_uid(run_uid, gid)
+        shutil.rmtree(jobdir, ignore_errors=True)
+        clean_shared_tmp({build_uid, run_uid})
+        remove_ipc(build_uid, gid)
+        remove_ipc(run_uid, gid)
+        SLOTS.give(slot)
+
+
 class Handler(BaseHTTPRequestHandler):
-    def reply(self, status, body):
+    def reply(self, status, body, headers=None):
         data = json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
     def do_GET(self):
         if self.path == "/health":
-            return self.reply(200, {"toolchain": TOOLCHAIN})
+            return self.reply(200, {"toolchain": TOOLCHAIN, "runner": SLOTS.status()})
         self.reply(404, {"error": "not found"})
 
+    def body_length(self):
+        try:
+            return int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return 0
+
     def do_POST(self):
+        if self.path == "/run":
+            return self.post_run()
         if self.path != "/verify":
             return self.reply(404, {"error": "not found"})
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            length = 0
+        length = self.body_length()
         if length <= 0 or length > BODY_LIMIT:
             return self.reply(400, {"error": "body required (≤ 1 MB)"})
         try:
             self.reply(200, verify(json.loads(self.rfile.read(length))))
         except (BadRequest, json.JSONDecodeError) as e:
             self.reply(400, {"error": str(e)})
+
+    def post_run(self):
+        length = self.body_length()
+        if not RUNNER_TOKEN or not secrets.compare_digest(
+            self.headers.get("Authorization", "").encode(), f"Bearer {RUNNER_TOKEN}".encode()
+        ):
+            self.drain(length)
+            return self.reply(401, {"error": "unauthorized"})
+        if length <= 0:
+            return self.reply(400, {"error": "body required"})
+        if length > RUN_BODY_LIMIT:
+            self.drain(length)
+            return self.reply(413, {"error": f"body over {RUN_BODY_LIMIT} bytes"})
+        try:
+            job = parse_run(json.loads(self.rfile.read(length)))
+        except (BadRequest, json.JSONDecodeError, UnicodeDecodeError) as e:
+            return self.reply(400, {"error": str(e)})
+        try:
+            self.reply(200, run_job(job))
+        except Busy:
+            self.reply(429, {"error": "the Runner is busy"}, {"Retry-After": "5"})
+        except Exception as e:  # noqa: BLE001 — the caller gets a reply; the log gets the kind, not the files
+            sys.stderr.write(f"runner: failed: {type(e).__name__}: {e}\n")
+            self.reply(500, {"error": "the Runner failed"})
+
+    def drain(self, length):
+        """Read a refused body so the client sees the reply, not a reset connection."""
+        if 0 < length <= DRAIN_LIMIT:
+            while length > 0:
+                chunk = self.rfile.read(min(length, 1024 * 1024))
+                if not chunk:
+                    break
+                length -= len(chunk)
 
     def log_message(self, fmt, *args):
         sys.stderr.write("verifier: " + (fmt % args) + "\n")
