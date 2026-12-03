@@ -29,11 +29,13 @@ describe("deriveBreadcrumbs", () => {
     ])
   })
 
-  it("labels the quizzes section แบบทดสอบ", () => {
-    expect(deriveBreadcrumbs("/quizzes")).toEqual([
-      { label: "หน้าหลัก", href: "/dashboard" },
-      { label: "แบบทดสอบ", href: "/quizzes" },
-    ])
+  it("labels the Pre/Post-test shortcut, old and new (#189)", () => {
+    for (const path of ["/pre-post-tests", "/quizzes"]) {
+      expect(deriveBreadcrumbs(path)).toEqual([
+        { label: "หน้าหลัก", href: "/dashboard" },
+        { label: "Pre/Post-test", href: path },
+      ])
+    }
   })
 
   it("labels the Graded Quizzes section Quiz (#135)", () => {
@@ -89,7 +91,7 @@ describe("deriveBreadcrumbs — course paths (#154)", () => {
   })
 
   it("never shows the year or semester", () => {
-    const labels = deriveBreadcrumbs(`${base}/quizzes/7/pre`, { courseHome: null }).map((c) => c.label)
+    const labels = deriveBreadcrumbs(`${base}/pre-post-tests/7/pre`, { courseHome: null }).map((c) => c.label)
     expect(labels).not.toContain("courses")
     expect(labels).not.toContain("2569")
     expect(labels).not.toContain("2")
@@ -151,14 +153,14 @@ describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
 
   it("each new page is named for what it makes", () => {
     expect(labels("problems/new")).toEqual(["โจทย์ปัญหา", "สร้างโจทย์"])
-    expect(labels("quizzes/new")).toEqual(["แบบทดสอบ", "นำเข้าแบบทดสอบ"])
+    expect(labels("pre-post-tests/new")).toEqual(["Pre/Post-test", "นำเข้า Pre/Post-test"])
     expect(labels("graded-quizzes/new")).toEqual(["Quiz", "นำเข้า Quiz"])
     expect(labels("labs/new")).toEqual(["Lab", "อัปโหลด Lab Pack"])
   })
 
   it("a Quiz round reads Pre-test / Post-test; the Quiz id stays", () => {
-    expect(labels("quizzes/17/pre")).toEqual(["แบบทดสอบ", "17", "Pre-test"])
-    expect(labels("quizzes/17/post")).toEqual(["แบบทดสอบ", "17", "Post-test"])
+    expect(labels("pre-post-tests/17/pre")).toEqual(["Pre/Post-test", "17", "Pre-test"])
+    expect(labels("pre-post-tests/17/post")).toEqual(["Pre/Post-test", "17", "Post-test"])
   })
 
   it("Graded Quiz pages are in Thai; Graded Quiz and user ids stay", () => {
@@ -180,7 +182,7 @@ describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
   it("a segment only means something in its own place", () => {
     // "pre" is a round only after a Quiz id; a week/number only under problems.
     expect(labels("graded-quizzes/pre")).toEqual(["Quiz", "pre"])
-    expect(labels("quizzes/7")).toEqual(["แบบทดสอบ", "7"])
+    expect(labels("pre-post-tests/7")).toEqual(["Pre/Post-test", "7"])
   })
 })
 
@@ -196,7 +198,7 @@ describe("deriveBreadcrumbs — names a page passes for its ids (#151)", () => {
       "รายชื่อนักศึกษา",
       "นายสมชาย ใจดี",
     ])
-    expect(labels("quizzes/17/pre", { "[qid]": "Pre/Post W1" })).toEqual(["แบบทดสอบ", "Pre/Post W1", "Pre-test"])
+    expect(labels("pre-post-tests/17/pre", { "[qid]": "Pre/Post W1" })).toEqual(["Pre/Post-test", "Pre/Post W1", "Pre-test"])
   })
 
   it("keys by place, so equal ids don't collide", () => {

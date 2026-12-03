@@ -16,7 +16,7 @@ export function mergeQuizMeta(body: Record<string, unknown>, base: QuizMeta): Qu
 
   if (body.title !== undefined) {
     if (typeof body.title !== "string" || !body.title.trim()) {
-      return { ok: false, error: "ต้องมีชื่อแบบทดสอบ" }
+      return { ok: false, error: "ต้องมีชื่อ Pre/Post-test" }
     }
     meta.title = body.title.trim()
   }

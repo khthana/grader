@@ -26,14 +26,14 @@ describe("resolveLegacyRedirect (#81)", () => {
     })
   })
 
-  it("routes anyone linked to the active course to its quizzes — students too", () => {
+  it("routes anyone linked to the active course to its Pre/Post-tests — students too", () => {
     for (const access of [ta, student]) {
-      expect(resolveLegacyRedirect(course, access, { section: "quizzes", requires: "linked" })).toEqual({
+      expect(resolveLegacyRedirect(course, access, { section: "pre-post-tests", requires: "linked" })).toEqual({
         kind: "redirect",
-        path: "/courses/C01/2567/1/quizzes",
+        path: "/courses/C01/2567/1/pre-post-tests",
       })
     }
-    expect(resolveLegacyRedirect(course, null, { section: "quizzes", requires: "linked" }).kind).toBe("not-found")
+    expect(resolveLegacyRedirect(course, null, { section: "pre-post-tests", requires: "linked" }).kind).toBe("not-found")
   })
 
   it("404s a user who is only a student in the active course — whatever their global role", () => {
@@ -51,7 +51,7 @@ describe("resolveLegacyRedirect (#81)", () => {
   it("404s a section whose Course Feature is off in the active course — for every role (#124)", () => {
     const quizzesOff = { course: { features: featuresFromDisabled(["quizzes"]) } }
     for (const access of [student, ta, instructor]) {
-      const res = resolveLegacyRedirect(course, { ...access, ...quizzesOff }, { section: "quizzes", requires: "linked" })
+      const res = resolveLegacyRedirect(course, { ...access, ...quizzesOff }, { section: "pre-post-tests", requires: "linked" })
       expect(res.kind).toBe("not-found")
     }
     // Other sections of that course are unaffected.
@@ -72,7 +72,7 @@ describe("resolveLegacyRedirect (#81)", () => {
     for (const section of ["problems", "review", "assignments"] as const) {
       expect(resolveLegacyRedirect(course, off, { section, requires: "linked" }).kind, section).toBe("not-found")
     }
-    expect(resolveLegacyRedirect(course, off, { section: "quizzes", requires: "linked" }).kind).toBe("redirect")
+    expect(resolveLegacyRedirect(course, off, { section: "pre-post-tests", requires: "linked" }).kind).toBe("redirect")
   })
 
   it("the Gradebook and Scorebook shortcuts follow Programming, Graded Quizzes or Labs (#146, #163)", () => {

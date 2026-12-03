@@ -175,7 +175,7 @@ export default function LoginPage() {
           </h1>
           <p className="max-w-xs text-sm leading-relaxed text-slate-400">
             ห้องเรียนวิชาเขียนโปรแกรมครบในที่เดียว — ประมวลรายวิชา เอกสารการสอน
-            แบบทดสอบก่อน–หลังเรียน ส่งโค้ดตรวจอัตโนมัติพร้อม feedback ทันที และสมุดคะแนน
+            Pre/Post-test ส่งโค้ดตรวจอัตโนมัติพร้อม feedback ทันที และสมุดคะแนน
           </p>
           <div className="inline-block rounded-full border border-slate-600 px-4 py-1.5 text-xs text-slate-400">
             Python · C · C++

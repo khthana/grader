@@ -16,7 +16,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   users: "จัดการผู้ใช้",
   logs: "บันทึกกิจกรรม",
   students: "รายชื่อนักศึกษา",
-  quizzes: "แบบทดสอบ",
+  "pre-post-tests": "Pre/Post-test",
+  quizzes: "Pre/Post-test", // the old shortcut (/quizzes), still served
   "graded-quizzes": "Quiz",
   labs: "Lab",
   grading: "ตรวจข้อตอบสั้น",
@@ -62,15 +63,15 @@ export const COURSE_PAGES = [
   "labs/[lid]/review/[userId]",
   "materials",
   "materials/[week]/[kind]",
+  "pre-post-tests",
+  "pre-post-tests/new",
+  "pre-post-tests/[qid]",
+  "pre-post-tests/[qid]/[round]",
   "problems",
   "problems/new",
   "problems/[week]/[no]",
   "problems/[week]/[no]/edit",
   "problems/[week]/[no]/submissions",
-  "quizzes",
-  "quizzes/new",
-  "quizzes/[qid]",
-  "quizzes/[qid]/[round]",
   "review",
   "scorebook",
   "students",
@@ -107,7 +108,7 @@ const COURSE_SEGMENT_LABELS: Record<string, string> = {
 // A section's `new` page, named for what it makes.
 const NEW_PAGE_LABELS: Record<string, string> = {
   problems: "สร้างโจทย์",
-  quizzes: "นำเข้าแบบทดสอบ",
+  "pre-post-tests": "นำเข้า Pre/Post-test",
   "graded-quizzes": "นำเข้า Quiz",
   labs: "อัปโหลด Lab Pack",
 }

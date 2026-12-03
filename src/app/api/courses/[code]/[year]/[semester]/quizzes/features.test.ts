@@ -79,6 +79,12 @@ describe("quizzes API with the Quizzes Course Feature off (#124)", () => {
     ]
   }
 
+  it("names the report download for its on-screen name, Pre/Post-test (#189)", async () => {
+    const res = await EXPORT(req("GET", f.ins.email), ctx({ qid: String(quiz.id) }))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("Content-Disposition")).toBe(`attachment; filename="pre-post-test-${quiz.id}-report.xlsx"`)
+  })
+
   it("every quizzes route answers 404 to a Student, an Instructor and an Admin", async () => {
     await setQuizzes(false)
     for (const email of [student.email, f.ins.email, adminEmail]) {

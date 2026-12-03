@@ -104,8 +104,8 @@ describe("setFeature (the dialog's checkbox)", () => {
 
 describe("featureChangeDetail (activity log)", () => {
   it("names what was switched, in Feature order", () => {
-    expect(featureChangeDetail(ALL_FEATURES_ON, f(true, false, false, true))).toBe("ปิด เอกสารการสอน, ปิด แบบทดสอบ")
-    expect(featureChangeDetail(f(true, true, false, true), ALL_FEATURES_ON)).toBe("เปิด แบบทดสอบ")
+    expect(featureChangeDetail(ALL_FEATURES_ON, f(true, false, false, true))).toBe("ปิด เอกสารการสอน, ปิด Pre/Post-test")
+    expect(featureChangeDetail(f(true, true, false, true), ALL_FEATURES_ON)).toBe("เปิด Pre/Post-test")
   })
 
   it("no change → null", () => {
@@ -119,7 +119,7 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Student",
       disabled: [],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "Pre/Post-test", "Quiz", "Lab", "สมุดคะแนน"],
     },
     {
       role: "Student",
@@ -129,28 +129,28 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Student",
       disabled: ["syllabus", "materials"],
-      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
+      expected: ["งานที่ได้มอบหมาย", "Pre/Post-test", "Quiz", "Lab", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["materials", "graded-quiz"],
-      expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "Lab", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "Pre/Post-test", "Lab", "สมุดคะแนน"],
     },
     // The Scorebook stays while Graded Quizzes are on (#146)
     {
       role: "Student",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "Pre/Post-test", "Quiz", "Lab", "สมุดคะแนน"],
     },
     { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["Quiz", "Lab", "สมุดคะแนน"] },
     // The Scorebook stays with Labs (#163) …
     {
       role: "Student",
       disabled: ["programming", "graded-quiz"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "Lab", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "Pre/Post-test", "Lab", "สมุดคะแนน"],
     },
     // … and goes once no Feature with scores is on.
-    { role: "Student", disabled: ["programming", "graded-quiz", "lab"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
+    { role: "Student", disabled: ["programming", "graded-quiz", "lab"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "Pre/Post-test"] },
     {
       role: "Student",
       disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"],
@@ -170,39 +170,39 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: [],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // Problems and Review go with Programming; the Gradebook stays with Graded Quizzes (#146)
     {
       role: "Instructor",
       disabled: ["programming"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "Lab", "สมุดคะแนน"],
     },
     {
       role: "TA",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["programming", "graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Lab", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Lab", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["programming", "graded-quiz", "lab"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test"],
     },
     // Labs are Admin/Instructor only for now (#160).
     {
       role: "Instructor",
       disabled: ["lab"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // The Roster and the menus not tied to a course stay whatever is off.
     {
@@ -260,7 +260,7 @@ describe("landingFor — where /dashboard sends the active role (#127)", () => {
     { role: "Student", disabled: [], expected: "/syllabus" },
     { role: "Student", disabled: ["syllabus", "materials"], expected: "/assignments" },
     { role: "Student", disabled: ["materials"], expected: "/syllabus" },
-    { role: "Student", disabled: ["syllabus", "materials", "programming"], expected: "/quizzes" },
+    { role: "Student", disabled: ["syllabus", "materials", "programming"], expected: "/pre-post-tests" },
     { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: "/graded-quizzes" },
     { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"], expected: null },
     // No active course → the role's usual landing, which asks to pick a course.

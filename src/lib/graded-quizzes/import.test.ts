@@ -132,12 +132,12 @@ describe("parseGradedQuizImport — rejects, with a path per problem", () => {
   const cases: { name: string; change: (d: Record<string, unknown>) => void; language?: string; path: string; message?: RegExp }[] = [
     { name: "not format 2", change: (d) => delete d.format, path: "format" },
     {
-      name: "a Pre-test (points to the แบบทดสอบ page)",
+      name: "a Pre-test (points to the Pre/Post-test page)",
       change: (d) => (d.kind = "pretest"),
       path: "kind",
-      message: /แบบทดสอบ/,
+      message: /"Pre\/Post-test"/,
     },
-    { name: "a Post-test", change: (d) => (d.kind = "posttest"), path: "kind", message: /แบบทดสอบ/ },
+    { name: "a Post-test", change: (d) => (d.kind = "posttest"), path: "kind", message: /"Pre\/Post-test"/ },
     { name: "a Don't Know choice", change: (d) => (d.dontKnow = "ไม่ทราบ"), path: "dontKnow" },
     { name: "no time limit", change: (d) => delete d.timeLimitMin, path: "timeLimitMin" },
     { name: "no key", change: (d) => delete d.key, path: "key" },

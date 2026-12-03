@@ -39,7 +39,7 @@ export default async function QuizRoundPage({ params }: PageProps) {
       </div>
       <QuizTaker
         courseSlug={courseSlugString(slug)}
-        quizPath={`${coursePath}/quizzes/${quiz.id}`}
+        quizPath={`${coursePath}/pre-post-tests/${quiz.id}`}
         quizId={quiz.id}
         round={round}
         preview={access.staff ? quizForStudent(quiz) : undefined}

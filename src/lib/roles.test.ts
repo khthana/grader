@@ -28,7 +28,7 @@ describe("getSidebarMenu", () => {
       "/syllabus",
       "/materials",
       "/students",
-      "/quizzes",
+      "/pre-post-tests",
       "/graded-quizzes",
       "/labs",
       "/problems",
@@ -43,7 +43,7 @@ describe("getSidebarMenu", () => {
       "/syllabus",
       "/materials",
       "/students",
-      "/quizzes",
+      "/pre-post-tests",
       "/graded-quizzes",
       "/labs",
       "/problems",
@@ -57,7 +57,7 @@ describe("getSidebarMenu", () => {
       "/syllabus",
       "/materials",
       "/students",
-      "/quizzes",
+      "/pre-post-tests",
       "/graded-quizzes",
       "/problems",
       "/gradebook",
@@ -65,7 +65,7 @@ describe("getSidebarMenu", () => {
   })
 
   it("gives Student their assignments, quizzes, graded quizzes, labs and their own scorebook", () => {
-    expect(hrefs("Student")).toEqual(["/syllabus", "/materials", "/assignments", "/quizzes", "/graded-quizzes", "/labs", "/scorebook"])
+    expect(hrefs("Student")).toEqual(["/syllabus", "/materials", "/assignments", "/pre-post-tests", "/graded-quizzes", "/labs", "/scorebook"])
   })
 
   it("labels each item in Thai", () => {

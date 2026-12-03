@@ -125,7 +125,7 @@ export function parseGradedQuizImport(
   if (input.format !== 2) c.add("format", "ต้องเป็น format 2 (ใส่ \"format\": 2)")
 
   if (input.kind === "pretest" || input.kind === "posttest") {
-    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"แบบทดสอบ\" — Quiz รับเฉพาะ kind \"quiz\"")
+    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"Pre/Post-test\" — Quiz รับเฉพาะ kind \"quiz\"")
   } else if (input.kind !== "quiz") {
     c.add("kind", "kind ต้องเป็น \"quiz\"")
   }

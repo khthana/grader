@@ -72,7 +72,7 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "quizzes" }, asy
   if (body.data !== undefined) {
     if (await isQuizLocked(db, existing.id)) {
       return NextResponse.json(
-        { error: "มีนักศึกษาเริ่มทำแบบทดสอบนี้แล้ว นำเข้าข้อสอบใหม่ไม่ได้" },
+        { error: "มีนักศึกษาเริ่มทำ Pre/Post-test นี้แล้ว นำเข้าข้อสอบใหม่ไม่ได้" },
         { status: 409 }
       )
     }

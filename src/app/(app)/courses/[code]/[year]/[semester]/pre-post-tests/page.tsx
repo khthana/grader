@@ -25,7 +25,7 @@ export default async function CourseQuizzesPage({ params }: PageProps) {
   return (
     <div className="font-thai">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-primary">แบบทดสอบ</h1>
+        <h1 className="text-2xl font-semibold text-primary">Pre/Post-test</h1>
         <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
       <QuizzesTable
@@ -43,12 +43,12 @@ async function StudentQuizzes({ slug, userId }: { slug: CourseKey; userId: numbe
   return (
     <div className="font-thai">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-primary">แบบทดสอบ</h1>
+        <h1 className="text-2xl font-semibold text-primary">Pre/Post-test</h1>
         <p className="mt-0.5 text-sm text-slate-500">Pre-test / Post-test · ไม่นับคะแนน</p>
       </div>
       {quizzes.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
-          ยังไม่มีแบบทดสอบที่เปิดให้ทำ
+          ยังไม่มี Pre/Post-test ที่เปิดให้ทำ
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -61,7 +61,7 @@ async function StudentQuizzes({ slug, userId }: { slug: CourseKey; userId: numbe
                   {q.questionCount} ข้อ
                 </p>
               </div>
-              <StudentRoundCards rounds={q.rounds} quizPath={`${coursePath}/quizzes/${q.id}`} />
+              <StudentRoundCards rounds={q.rounds} quizPath={`${coursePath}/pre-post-tests/${q.id}`} />
             </div>
           ))}
         </div>

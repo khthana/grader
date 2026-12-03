@@ -84,7 +84,7 @@ export function mergeAnswers(
   const answers = { ...saved }
   for (const [questionId, answer] of Object.entries(patch)) {
     const question = byId.get(questionId)
-    if (!question) return { ok: false, error: "ไม่พบข้อนี้ในแบบทดสอบ" }
+    if (!question) return { ok: false, error: "ไม่พบข้อนี้ใน Pre/Post-test" }
     if (answer === null) {
       delete answers[questionId]
       continue

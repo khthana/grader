@@ -53,13 +53,13 @@ export function QuizTaker({
         const body = await res.json().catch(() => ({}))
         if (cancelled) return
         if (!res.ok) {
-          setError(body.error ?? "เปิดแบบทดสอบไม่สำเร็จ")
+          setError(body.error ?? "เปิด Pre/Post-test ไม่สำเร็จ")
           return
         }
         setData(body)
         setAnswers(body.attempt?.answers ?? {})
       })
-      .catch(() => !cancelled && setError("เปิดแบบทดสอบไม่สำเร็จ"))
+      .catch(() => !cancelled && setError("เปิด Pre/Post-test ไม่สำเร็จ"))
     return () => {
       cancelled = true
     }
@@ -110,7 +110,7 @@ export function QuizTaker({
         {error}
         <div className="mt-4">
           <Link href={quizPath} className="text-secondary hover:underline">
-            กลับไปหน้าแบบทดสอบ
+            กลับไปหน้า Pre/Post-test
           </Link>
         </div>
       </div>
@@ -128,7 +128,7 @@ export function QuizTaker({
     <div className="flex flex-col gap-4 font-thai">
       {preview && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-          ตัวอย่างมุมมองนักศึกษา — คำตอบไม่ถูกบันทึก และไม่สร้างการทำแบบทดสอบ
+          ตัวอย่างมุมมองนักศึกษา — คำตอบไม่ถูกบันทึก และไม่สร้างการทำ Pre/Post-test
         </div>
       )}
 
@@ -228,7 +228,7 @@ export function QuizTaker({
       )}
 
       <Link href={quizPath} className="w-fit text-sm text-secondary hover:underline">
-        ← กลับไปหน้าแบบทดสอบ
+        ← กลับไปหน้า Pre/Post-test
       </Link>
     </div>
   )

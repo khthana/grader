@@ -93,7 +93,7 @@ export function QuizWindowsGrid({
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5">
-      <h2 className="text-sm font-medium text-slate-600">ช่วงเวลาทำแบบทดสอบ (แยกตามกลุ่ม)</h2>
+      <h2 className="text-sm font-medium text-slate-600">ช่วงเวลาทำ Pre/Post-test (แยกตามกลุ่ม)</h2>
       <p className="mt-1 text-xs text-slate-400">
         Pre-test และ Post-test ของกลุ่มเดียวกันต้องไม่ทับกัน · Post-test เริ่มได้ตั้งแต่เวลาที่ Pre-test ปิด
       </p>

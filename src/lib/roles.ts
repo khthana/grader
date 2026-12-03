@@ -14,7 +14,7 @@ const MENU = {
   syllabus: { label: "ประมวลรายวิชา", href: "/syllabus", icon: "syllabus", courseScoped: true },
   materials: { label: "เอกสารการสอน", href: "/materials", icon: "materials", courseScoped: true },
   students: { label: "รายชื่อนักศึกษา", href: "/students", icon: "students", courseScoped: true },
-  quizzes: { label: "แบบทดสอบ", href: "/quizzes", icon: "quizzes", courseScoped: true },
+  quizzes: { label: "Pre/Post-test", href: "/pre-post-tests", icon: "quizzes", courseScoped: true },
   gradedQuizzes: {
     label: "Quiz",
     href: "/graded-quizzes",

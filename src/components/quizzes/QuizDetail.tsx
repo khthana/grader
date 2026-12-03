@@ -71,11 +71,11 @@ export function QuizDetail({
     setDeleting(false)
     setConfirmDelete(false)
     if (res.ok) {
-      notify("success", `ลบแบบทดสอบ "${quiz.title}" เรียบร้อยแล้ว`)
-      router.push(`${coursePath}/quizzes`)
+      notify("success", `ลบ Pre/Post-test "${quiz.title}" เรียบร้อยแล้ว`)
+      router.push(`${coursePath}/pre-post-tests`)
       router.refresh()
     } else {
-      notify("error", "ลบแบบทดสอบไม่สำเร็จ")
+      notify("error", "ลบ Pre/Post-test ไม่สำเร็จ")
     }
   }
 
@@ -83,7 +83,7 @@ export function QuizDetail({
     <div className="flex gap-1 border-b border-gray-200">
       {(
         [
-          ["quiz", "แบบทดสอบ"],
+          ["quiz", "Pre/Post-test"],
           ["report", "รายงานผล"],
         ] as const
       ).map(([key, label]) => (
@@ -116,7 +116,7 @@ export function QuizDetail({
         <div className="rounded-xl border border-gray-200 bg-white p-5">
           <div className="grid gap-4 md:grid-cols-2">
             <label className="flex flex-col gap-1 text-sm text-slate-600 md:col-span-2">
-              ชื่อแบบทดสอบ
+              ชื่อ Pre/Post-test
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -211,7 +211,7 @@ export function QuizDetail({
       <div className="mt-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-slate-600">ข้อสอบ {quiz.questions.length} ข้อ (พร้อมเฉลย)</h2>
         <Link
-          href={`${coursePath}/quizzes/${quiz.id}/pre`}
+          href={`${coursePath}/pre-post-tests/${quiz.id}/pre`}
           className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-700 transition hover:bg-slate-50"
         >
           <FaEye className="h-3.5 w-3.5" />
@@ -222,9 +222,9 @@ export function QuizDetail({
 
       {confirmDelete && (
         <ConfirmDialog
-          title="ลบแบบทดสอบ"
-          message={`ต้องการลบแบบทดสอบ "${quiz.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
-          confirmLabel="ลบแบบทดสอบ"
+          title="ลบ Pre/Post-test"
+          message={`ต้องการลบ Pre/Post-test "${quiz.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+          confirmLabel="ลบ Pre/Post-test"
           onConfirm={handleDelete}
           onCancel={() => setConfirmDelete(false)}
           busy={deleting}

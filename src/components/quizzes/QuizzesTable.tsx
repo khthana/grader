@@ -50,39 +50,39 @@ export function QuizzesTable({
     setDeleting(false)
     setDeleteTarget(null)
     if (res.ok) {
-      notify("success", `ลบแบบทดสอบ "${deleteTarget.title}" เรียบร้อยแล้ว`)
+      notify("success", `ลบ Pre/Post-test "${deleteTarget.title}" เรียบร้อยแล้ว`)
       load()
     } else {
-      notify("error", "ลบแบบทดสอบไม่สำเร็จ")
+      notify("error", "ลบ Pre/Post-test ไม่สำเร็จ")
     }
   }
 
   const newLink = (
     <Link
-      href={`${coursePath}/quizzes/new`}
+      href={`${coursePath}/pre-post-tests/new`}
       className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-sm text-white transition hover:bg-primary-hover"
     >
       <FaPlus className="h-3 w-3" />
-      นำเข้าแบบทดสอบ
+      นำเข้า Pre/Post-test
     </Link>
   )
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white font-thai">
       <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
-        <span className="text-sm font-medium text-slate-600">แบบทดสอบก่อน–หลังเรียน (Pre / Post)</span>
+        <span className="text-sm font-medium text-slate-600">Pre/Post-test</span>
         {canManage && newLink}
       </div>
 
       {loading ? (
         <div className="px-5 py-10 text-center text-sm text-slate-400">กำลังโหลด...</div>
       ) : quizzes.length === 0 ? (
-        <div className="px-5 py-10 text-center text-sm text-slate-400">ยังไม่มีแบบทดสอบ</div>
+        <div className="px-5 py-10 text-center text-sm text-slate-400">ยังไม่มี Pre/Post-test</div>
       ) : (
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-400">
             <tr>
-              <th className="px-5 py-3 text-left">ชื่อแบบทดสอบ</th>
+              <th className="px-5 py-3 text-left">ชื่อ Pre/Post-test</th>
               <th className="px-5 py-3 text-left">สัปดาห์</th>
               <th className="px-5 py-3 text-right">จำนวนข้อ</th>
               {canManage && <th className="px-5 py-3" />}
@@ -92,7 +92,7 @@ export function QuizzesTable({
             {quizzes.map((q) => (
               <tr key={q.id} className="hover:bg-slate-50">
                 <td className="px-5 py-4">
-                  <Link href={`${coursePath}/quizzes/${q.id}`} className="font-medium text-slate-700 hover:text-secondary">
+                  <Link href={`${coursePath}/pre-post-tests/${q.id}`} className="font-medium text-slate-700 hover:text-secondary">
                     {q.title}
                   </Link>
                   {q.locked && (
@@ -121,9 +121,9 @@ export function QuizzesTable({
 
       {deleteTarget && (
         <ConfirmDialog
-          title="ลบแบบทดสอบ"
-          message={`ต้องการลบแบบทดสอบ "${deleteTarget.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
-          confirmLabel="ลบแบบทดสอบ"
+          title="ลบ Pre/Post-test"
+          message={`ต้องการลบ Pre/Post-test "${deleteTarget.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+          confirmLabel="ลบ Pre/Post-test"
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
           busy={deleting}

@@ -105,8 +105,8 @@ export function QuizImportForm({
       return
     }
     if (mode === "create") {
-      notify("success", `สร้างแบบทดสอบ "${body.quiz.title}" เรียบร้อยแล้ว`)
-      router.push(`${coursePath}/quizzes/${body.quiz.id}`)
+      notify("success", `สร้าง Pre/Post-test "${body.quiz.title}" เรียบร้อยแล้ว`)
+      router.push(`${coursePath}/pre-post-tests/${body.quiz.id}`)
       router.refresh()
     } else {
       notify("success", "นำเข้าข้อสอบใหม่เรียบร้อยแล้ว")
@@ -203,7 +203,7 @@ export function QuizImportForm({
             title={preview ? undefined : "กดดูตัวอย่างก่อนบันทึก"}
             className="rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover disabled:opacity-50"
           >
-            {mode === "create" ? "บันทึกแบบทดสอบ" : "แทนที่ข้อสอบทั้งหมด"}
+            {mode === "create" ? "บันทึก Pre/Post-test" : "แทนที่ข้อสอบทั้งหมด"}
           </button>
         </div>
       </div>

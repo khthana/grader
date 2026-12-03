@@ -15,7 +15,7 @@ export type CourseFeatures = Record<CourseFeature, boolean>
 export const COURSE_FEATURE_LABELS: Record<CourseFeature, string> = {
   syllabus: "ประมวลรายวิชา",
   materials: "เอกสารการสอน",
-  quizzes: "แบบทดสอบ",
+  quizzes: "Pre/Post-test",
   programming: "โจทย์เขียนโปรแกรม",
   "graded-quiz": "Quiz",
   lab: "Lab",
@@ -148,7 +148,7 @@ export function setFeature(
   return next
 }
 
-// The activity-log detail of a change, e.g. "ปิด แบบทดสอบ, เปิด เอกสารการสอน".
+// The activity-log detail of a change, e.g. "ปิด Pre/Post-test, เปิด เอกสารการสอน".
 export function featureChangeDetail(before: CourseFeatures, after: CourseFeatures): string | null {
   const parts = COURSE_FEATURES.filter((f) => before[f] !== after[f]).map(
     (f) => `${after[f] ? "เปิด" : "ปิด"} ${COURSE_FEATURE_LABELS[f]}`
@@ -157,13 +157,13 @@ export function featureChangeDetail(before: CourseFeatures, after: CourseFeature
 }
 
 // Which Feature each course section belongs to (a section = the path segment
-// after the course, e.g. `quizzes`). The Roster (`students`) and the menus not
+// after the course, e.g. `pre-post-tests`). The Roster (`students`) and the menus not
 // tied to a course belong to none, so they stay whatever is switched off. The
 // Gradebook and Scorebook are on while any Feature with scores is (#146).
 const SECTION_FEATURE = {
   syllabus: "syllabus",
   materials: "materials",
-  quizzes: "quizzes",
+  "pre-post-tests": "quizzes",
   "graded-quizzes": "graded-quiz",
   labs: "lab",
   problems: "programming",

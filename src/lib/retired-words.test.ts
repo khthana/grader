@@ -10,6 +10,7 @@ const RETIRED_WORDS: { word: string; keep?: string[] }[] = [
   { word: "แบบทดสอบย่อย" }, // → "Quiz" (#187)
   // → "Lab" (#188); ใบงานปฏิบัติการ is a Teaching Material Kind (lab sheet), not the Lab.
   { word: "ปฏิบัติการ", keep: ["ใบงานปฏิบัติการ"] },
+  { word: "แบบทดสอบ" }, // → "Pre/Post-test" (#189)
 ]
 
 const SRC = join(__dirname, "..")

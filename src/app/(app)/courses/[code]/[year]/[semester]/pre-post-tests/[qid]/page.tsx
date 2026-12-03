@@ -49,7 +49,7 @@ export default async function QuizPage({ params }: PageProps) {
         )}
         <StudentRoundCards
           rounds={rounds}
-          quizPath={`${coursePath}/quizzes/${quiz.id}`}
+          quizPath={`${coursePath}/pre-post-tests/${quiz.id}`}
         />
         <div className="mt-6">
           <QuizReview result={result} />
@@ -69,7 +69,7 @@ export default async function QuizPage({ params }: PageProps) {
       <CrumbLabels names={{ "[qid]": quiz.title }} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">{quiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบ</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Pre/Post-test</p>
       </div>
       <QuizDetail
         initialQuiz={{ ...quiz, locked }}

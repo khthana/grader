@@ -22,7 +22,7 @@ export const GET = courseRoute<Params>({ staff: true, feature: "quizzes" }, asyn
   return new NextResponse(new Uint8Array(body), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="quiz-${quiz.id}-report.xlsx"`,
+      "Content-Disposition": `attachment; filename="pre-post-test-${quiz.id}-report.xlsx"`,
     },
   })
 })

@@ -25,7 +25,7 @@ export async function resolveStudentRound(
   round: string,
   now: Date
 ): Promise<StudentRound | NextResponse> {
-  if (auth.staff) return forbidden("ผู้สอนใช้ \"ดูตัวอย่าง\" แทนการทำแบบทดสอบ")
+  if (auth.staff) return forbidden("ผู้สอนใช้ \"ดูตัวอย่าง\" แทนการทำ Pre/Post-test")
   if (!isQuizRound(round)) return quizNotFound()
   const access = await resolveStudentQuiz(db, auth.course, auth.user.id, qid, now)
   if (!access) return quizNotFound()

@@ -434,7 +434,7 @@ it (on by default). Scores zero like a wrong answer, but is reported separately:
 question's outcome is **correct / wrong / don't know**, so "never learned it" is told apart
 from "misunderstood it".
 
-### Quiz Attempt (การทำแบบทดสอบ)
+### Quiz Attempt (การทำ Pre/Post-test)
 One Student's answers to one **Quiz Round** — at most one per Student per round. Answers
 are saved as the Student goes; the attempt is **submitted** either by the Student (only
 once every question is answered, "ไม่ทราบ" counting as an answer) or automatically when the
