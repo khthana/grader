@@ -43,6 +43,7 @@ export type LogAction =
   | "lab.score"
   | "lab.extension"
   | "lab.release"
+  | "lab.reset"
   | "syllabus.update"
   | "material.update"
   | "material.publish"

@@ -169,6 +169,7 @@ POST       /api/courses/[code]/[year]/[semester]/labs/[lid]/submissions/[sid]/ma
 POST       /api/courses/[code]/[year]/[semester]/labs/[lid]/manual-scores/bulk  (manager; { submissionIds } — full manual points)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/submissions/[sid]/logs/[log] (manager; one step's log as text)
 GET/PUT    /api/courses/[code]/[year]/[semester]/labs/[lid]/release             (manager; GET { releasedAt, warnings }, PUT { released })
+GET/POST   /api/courses/[code]/[year]/[semester]/labs/[lid]/reset               (manage — Reset, #207: GET `{ title, released, students }`; POST `{ confirmTitle? }` deletes submissions (runs, manual scores, history) + windows + Extensions; 409 with the summary while released or when the typed title is missing / wrong once anyone has submitted)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/results.csv         (manager; one Lab's results)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/extensions          (manager; Lab Extensions + roster)
 PUT/DELETE /api/courses/[code]/[year]/[semester]/labs/[lid]/extensions/[userId] (manager; { opensAt, dueAt?, closesAt, reason } — 409 opening on unpassed Fixtures)

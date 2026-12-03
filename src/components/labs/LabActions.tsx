@@ -4,10 +4,12 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { FaTrash } from "react-icons/fa"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
+import { ResetButton } from "@/components/reset/ResetButton"
+import { useResetBump } from "@/components/reset/ResetScope"
 import { useToast } from "@/components/shell/ToastProvider"
 import { WeekSelect, type WeekOption } from "./WeekSelect"
 
-/** A manager's controls on a Lab page: the Week label and delete. */
+/** A manager's controls on a Lab page: the Week label, Reset (#207) and delete. */
 export function LabActions({
   courseSlug,
   coursePath,
@@ -27,6 +29,7 @@ export function LabActions({
   const { notify } = useToast()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const reloadPanels = useResetBump()
   const url = `/api/courses/${courseSlug}/labs/${labId}`
 
   async function setWeek(value: number | null) {
@@ -53,6 +56,12 @@ export function LabActions({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <WeekSelect weeks={weeks} value={weekId} onChange={setWeek} />
+      <ResetButton
+        resetUrl={`${url}/reset`}
+        clears="เวลาเปิด–ปิดทุกกลุ่ม การขยายเวลารายคน และคะแนน manual ที่ให้ไว้"
+        keeps="Lab, Version และผลตรวจ fixtures"
+        onReset={reloadPanels}
+      />
       <button
         onClick={() => setConfirming(true)}
         className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"

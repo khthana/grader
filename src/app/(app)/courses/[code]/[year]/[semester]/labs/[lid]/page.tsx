@@ -8,6 +8,7 @@ import { listWeeks } from "@/lib/weeks/repository"
 import { findLabForCourse } from "@/lib/labs/route-helpers"
 import { CrumbLabels } from "@/components/shell/CrumbNames"
 import { LabActions } from "@/components/labs/LabActions"
+import { Remount, ResetScope } from "@/components/reset/ResetScope"
 import { RefreshWhilePending } from "@/components/labs/RefreshWhilePending"
 import { weekOptions } from "@/components/labs/WeekSelect"
 import { LabPackSummary } from "@/components/labs/LabPackSummary"
@@ -59,73 +60,77 @@ export default async function LabPage({ params }: PageProps) {
   const weeks = await listWeeks(db, slug)
 
   return (
-    <div className="font-thai">
-      <CrumbLabels names={{ "[lid]": lab.title }} />
-      <RefreshWhilePending pending={lab.versions.some((v) => v.fixturesStatus === "pending" || v.recheck?.status === "pending")} />
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-primary">{lab.title}</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
-          <Link
-            href={`${buildCoursePath(slug)}/labs/${lab.id}/review`}
-            className="mt-2 inline-block text-sm text-secondary hover:underline"
-          >
-            ตรวจงาน →
-          </Link>
+    <ResetScope>
+      <div className="font-thai">
+        <CrumbLabels names={{ "[lid]": lab.title }} />
+        <RefreshWhilePending pending={lab.versions.some((v) => v.fixturesStatus === "pending" || v.recheck?.status === "pending")} />
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold text-primary">{lab.title}</h1>
+            <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
+            <Link
+              href={`${buildCoursePath(slug)}/labs/${lab.id}/review`}
+              className="mt-2 inline-block text-sm text-secondary hover:underline"
+            >
+              ตรวจงาน →
+            </Link>
+          </div>
+          <LabActions
+            courseSlug={courseSlugString(slug)}
+            coursePath={buildCoursePath(slug)}
+            labId={lab.id}
+            title={lab.title}
+            weekId={lab.weekId}
+            weeks={weekOptions(weeks)}
+          />
         </div>
-        <LabActions
-          courseSlug={courseSlugString(slug)}
-          coursePath={buildCoursePath(slug)}
-          labId={lab.id}
-          title={lab.title}
-          weekId={lab.weekId}
-          weeks={weekOptions(weeks)}
-        />
-      </div>
-      <div className="flex flex-col gap-4">
-        <LabWindows courseSlug={courseSlugString(slug)} labId={lab.id} />
-        <LabExtensions courseSlug={courseSlugString(slug)} labId={lab.id} />
-        <LabRelease courseSlug={courseSlugString(slug)} labId={lab.id} />
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
-          <h2 className="font-medium text-slate-800">อัปโหลด Version ใหม่</h2>
-          <p className="mb-3 text-xs text-slate-400">
-            ใช้แทน Version {lab.versionNo} เมื่อ fixtures ผ่าน แล้วงานที่นับคะแนนของทุกคนจะถูกตรวจใหม่ — คะแนน manual
-            คงไว้ถ้าข้อ rubric มี id และคะแนนเต็มเดิม ไม่อย่างนั้นย้ายไปประวัติและรอตรวจใหม่
-          </p>
-          <LabUploadForm courseSlug={courseSlugString(slug)} coursePath={buildCoursePath(slug)} labId={lab.id} />
-        </section>
-        {lab.versions.map((v) => (
-          <section key={v.id} className="rounded-xl border border-gray-200 bg-white p-5">
-            <h2 className="mb-3 font-medium text-slate-800">
-              Version {v.versionNo}
-              <span className="ml-2 text-xs font-normal text-slate-400">
-                {new Date(v.createdAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}
-              </span>
-              {v.id === lab.currentVersionId && (
-                <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-700">
-                  Version ปัจจุบัน
-                </span>
-              )}
-            </h2>
-            {v.versionNo > lab.versionNo && (
-              <p className="mb-3 text-sm text-amber-700">
-                ยังไม่ใช้ — {v.fixturesStatus === "failed" ? "fixtures ไม่ผ่าน จึงยังใช้" : "จะแทน"} Version {lab.versionNo}
-                {v.fixturesStatus === "failed" ? " ต่อไป" : " เมื่อ fixtures ผ่าน"}
-              </p>
-            )}
-            <div className="flex flex-col gap-3">
-              {v.id === lab.currentVersionId && <RecheckWarning version={v} />}
-              <FixturesReport version={v} />
-            </div>
-            <details className="mt-4">
-              <summary className="cursor-pointer text-sm text-secondary">ดู pack</summary>
-              <div className="mt-3">
-                <LabPackSummary pack={v.pack} overlayFiles={v.overlayFiles} fixtureNames={v.fixtureNames} notices={v.notices} />
-              </div>
-            </details>
+        <div className="flex flex-col gap-4">
+          <Remount>
+            <LabWindows courseSlug={courseSlugString(slug)} labId={lab.id} />
+            <LabExtensions courseSlug={courseSlugString(slug)} labId={lab.id} />
+            <LabRelease courseSlug={courseSlugString(slug)} labId={lab.id} />
+          </Remount>
+          <section className="rounded-xl border border-gray-200 bg-white p-5">
+            <h2 className="font-medium text-slate-800">อัปโหลด Version ใหม่</h2>
+            <p className="mb-3 text-xs text-slate-400">
+              ใช้แทน Version {lab.versionNo} เมื่อ fixtures ผ่าน แล้วงานที่นับคะแนนของทุกคนจะถูกตรวจใหม่ — คะแนน manual
+              คงไว้ถ้าข้อ rubric มี id และคะแนนเต็มเดิม ไม่อย่างนั้นย้ายไปประวัติและรอตรวจใหม่
+            </p>
+            <LabUploadForm courseSlug={courseSlugString(slug)} coursePath={buildCoursePath(slug)} labId={lab.id} />
           </section>
-        ))}
+          {lab.versions.map((v) => (
+            <section key={v.id} className="rounded-xl border border-gray-200 bg-white p-5">
+              <h2 className="mb-3 font-medium text-slate-800">
+                Version {v.versionNo}
+                <span className="ml-2 text-xs font-normal text-slate-400">
+                  {new Date(v.createdAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}
+                </span>
+                {v.id === lab.currentVersionId && (
+                  <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-700">
+                    Version ปัจจุบัน
+                  </span>
+                )}
+              </h2>
+              {v.versionNo > lab.versionNo && (
+                <p className="mb-3 text-sm text-amber-700">
+                  ยังไม่ใช้ — {v.fixturesStatus === "failed" ? "fixtures ไม่ผ่าน จึงยังใช้" : "จะแทน"} Version {lab.versionNo}
+                  {v.fixturesStatus === "failed" ? " ต่อไป" : " เมื่อ fixtures ผ่าน"}
+                </p>
+              )}
+              <div className="flex flex-col gap-3">
+                {v.id === lab.currentVersionId && <RecheckWarning version={v} />}
+                <FixturesReport version={v} />
+              </div>
+              <details className="mt-4">
+                <summary className="cursor-pointer text-sm text-secondary">ดู pack</summary>
+                <div className="mt-3">
+                  <LabPackSummary pack={v.pack} overlayFiles={v.overlayFiles} fixtureNames={v.fixtureNames} notices={v.notices} />
+                </div>
+              </details>
+            </section>
+          ))}
+        </div>
       </div>
-    </div>
+    </ResetScope>
   )
 }
