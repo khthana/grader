@@ -36,6 +36,12 @@ export function formatInstant(instant: string | Date, now: Date = new Date()): s
   return `${dateLabel(p, bangkokParts(now).year)} ${p.time}`
 }
 
+/** An instant on today's Bangkok date as its time alone, "18:49"; any other as `formatInstant`. */
+export function formatClock(instant: string | Date, now: Date = new Date()): string {
+  const [p, today] = [bangkokParts(instant), bangkokParts(now)]
+  return p.day === today.day && p.year === today.year ? p.time : formatInstant(instant, now)
+}
+
 /** "พฤ. 3 ธ.ค. 2569 18:39" — always with the year: a form's readout of what was picked (#202). */
 export function formatInstantWithYear(instant: string | Date): string {
   const p = bangkokParts(instant)

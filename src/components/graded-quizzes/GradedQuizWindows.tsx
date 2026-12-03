@@ -10,6 +10,7 @@ import { WindowEditor, WindowLine, windowButton as button } from "@/components/w
 import { editedTimes } from "@/components/windows/edited-times"
 import { toTimeDraft } from "@/lib/time/input"
 import { formatTimes } from "@/lib/time/format"
+import { closesInText, openedMessage } from "@/lib/windows/countdown"
 import { VERIFY_REPORT_ANCHOR } from "./GradedQuizVerifyReport"
 
 type Draft = { opensAt: string; closesAt: string }
@@ -32,6 +33,9 @@ const TIME_FIELDS = [
 ] as const
 
 const TIME_KEYS = TIME_FIELDS.map((f) => f.key)
+
+/** How often an open line's countdown ticks. */
+const TICK_MS = 15_000
 
 /**
  * Sitting Windows per Group (#136), compact (#191): one summary line per Group —
@@ -57,10 +61,22 @@ export function GradedQuizWindows({
   const [refusedVersion, setRefusedVersion] = useState<number | null>(null)
   const api = `/api/courses/${courseSlug}/graded-quizzes/${gradedQuizId}/windows`
 
+  /** The clock the open lines count down against (#203). */
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), TICK_MS)
+    return () => clearInterval(timer)
+  }, [])
+
   const apply = useCallback((body: WindowsBody) => {
     setData(body)
+    setNow(new Date()) // a just-opened window counts down from now, not from the last tick
     setLimitDraft(String(body.timeLimitMin))
   }, [])
+
+  /** An open line whose close the clock has passed: read the windows again so it shows closed (#203). */
+  const closeReached = data?.groups.some((g) => g.state === "open" && g.closesAt !== null && new Date(g.closesAt) <= now) ?? false
 
   useEffect(() => {
     let cancelled = false
@@ -72,9 +88,13 @@ export function GradedQuizWindows({
     return () => {
       cancelled = true
     }
-  }, [api, apply])
+  }, [api, apply, closeReached])
 
-  async function save(payload: { windows?: WindowChange[]; timeLimitMin?: number | null }, success: string) {
+  /** `success` is the toast — or made from the saved body, to name what the server set. */
+  async function save(
+    payload: { windows?: WindowChange[]; timeLimitMin?: number | null },
+    success: string | ((body: WindowsBody) => string)
+  ) {
     setBusy(true)
     const res = await fetch(api, {
       method: "PUT",
@@ -90,7 +110,7 @@ export function GradedQuizWindows({
     setRefusedVersion(null)
     apply(body)
     setEditing(null)
-    notify("success", success)
+    notify("success", typeof success === "string" ? success : success(body))
     if (body.warning) notify("warning", body.warning) // opened on another Verifier image, or with it down (#179)
     router.refresh()
   }
@@ -202,13 +222,17 @@ export function GradedQuizWindows({
                         save(
                           // Reopening after a close starts with no close time — set one later.
                           { windows: [{ groupKey: g.groupKey, opensAt: "now", ...(closePassed ? { closesAt: null } : {}) }] },
-                          `เปิดให้ทำ ${g.label} แล้ว`
+                          // The close the server set — an Exit Ticket's ten-minute default included (#203).
+                          (body) => openedMessage(g.label, body.groups.find((r) => r.groupKey === g.groupKey)?.closesAt ?? null)
                         )
                       }}
                       onCloseNow={() =>
                         save({ windows: [{ groupKey: g.groupKey, closesAt: "now" }] }, `ปิดให้ทำ ${g.label} แล้ว`)
                       }
                     >
+                      {g.state === "open" && (
+                        <span className="whitespace-nowrap text-xs font-medium text-amber-700">{closesInText(g.closesAt, now)}</span>
+                      )}
                       {g.accessCode && g.state !== "closed" && (
                         <span className="ml-auto whitespace-nowrap text-xs text-slate-500">
                           รหัสเข้าสอบ{" "}
