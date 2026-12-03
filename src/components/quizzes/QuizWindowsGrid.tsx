@@ -1,12 +1,12 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { FaPen } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import { QUIZ_ROUNDS, QUIZ_ROUND_LABEL, type QuizRound } from "@/lib/quizzes/round-window"
 import { RoundStateBadge } from "./RoundStateBadge"
 import type { WindowGridRow, WindowSlot } from "@/lib/quizzes/windows"
 import { windowSummary } from "@/lib/windows/summary"
+import { WindowEditor, WindowLine } from "@/components/windows/WindowLine"
 import { formatInstant, fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
 
 const ROUNDS = QUIZ_ROUNDS.map((round) => ({ round, label: QUIZ_ROUND_LABEL[round] }))
@@ -16,9 +16,10 @@ type WindowChange = { round: QuizRound; groupKey: string; opensAt?: string | nul
 /** The one line being edited — a Group × round. */
 type Editing = { round: QuizRound; groupKey: string; draft: Draft }
 
-const button =
-  "rounded-md border border-gray-300 px-2 py-0.5 text-xs text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-const input = "rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-700"
+const TIME_FIELDS = [
+  { key: "opensAt", label: "เวลาเปิด" },
+  { key: "closesAt", label: "เวลาปิด" },
+] as const
 
 /**
  * Round Windows per Group (#91), compact (#190): one summary line per Group ×
@@ -107,6 +108,7 @@ export function QuizWindowsGrid({
                     <td key={round} className="px-2 py-1.5">
                       {isEditing ? (
                         <WindowEditor
+                          fields={TIME_FIELDS}
                           draft={editing.draft}
                           busy={busy}
                           onDraft={(patch) => setEditing({ ...editing, draft: { ...editing.draft, ...patch } })}
@@ -126,7 +128,12 @@ export function QuizWindowsGrid({
                         />
                       ) : (
                         <WindowLine
-                          slot={slot}
+                          badge={<RoundStateBadge state={slot.state} />}
+                          summary={windowSummary(
+                            { state: slot.state, times: [slot.opensAt, slot.closesAt] },
+                            canManage,
+                            formatInstant
+                          )}
                           where={where}
                           canManage={canManage}
                           // Another line is being edited: lock this one so its draft isn't dropped.
@@ -153,96 +160,3 @@ export function QuizWindowsGrid({
 }
 
 const toChange = (d: Draft) => ({ opensAt: fromLocalInput(d.opensAt), closesAt: fromLocalInput(d.closesAt) })
-
-function WindowLine({
-  slot,
-  where,
-  canManage,
-  busy,
-  onEdit,
-  onOpenNow,
-  onCloseNow,
-}: {
-  slot: WindowSlot
-  /** The Group and round, for the buttons' labels. */
-  where: string
-  canManage: boolean
-  busy: boolean
-  onEdit: () => void
-  onOpenNow: () => void
-  onCloseNow: () => void
-}) {
-  const { range, quickAction } = windowSummary({ state: slot.state, times: [slot.opensAt, slot.closesAt] }, canManage, formatInstant)
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <RoundStateBadge state={slot.state} />
-      <span className="whitespace-nowrap text-xs text-slate-600">{range}</span>
-      {quickAction === "open-now" && (
-        <button onClick={onOpenNow} disabled={busy} className={button} title="เปิดเดี๋ยวนี้" aria-label={`เปิดเดี๋ยวนี้ ${where}`}>
-          เปิด
-        </button>
-      )}
-      {quickAction === "close-now" && (
-        <button onClick={onCloseNow} disabled={busy} className={button} title="ปิดเดี๋ยวนี้" aria-label={`ปิดเดี๋ยวนี้ ${where}`}>
-          ปิด
-        </button>
-      )}
-      {canManage && (
-        <button
-          onClick={onEdit}
-          disabled={busy}
-          className="rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-          title="แก้ช่วงเวลา"
-          aria-label={`แก้ช่วงเวลา ${where}`}
-        >
-          <FaPen className="h-3 w-3" />
-        </button>
-      )}
-    </div>
-  )
-}
-
-function WindowEditor({
-  draft,
-  busy,
-  onDraft,
-  onSave,
-  onApplyAll,
-  onCancel,
-}: {
-  draft: Draft
-  busy: boolean
-  onDraft: (patch: Partial<Draft>) => void
-  onSave: () => void
-  onApplyAll: () => void
-  onCancel: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <input
-        type="datetime-local"
-        aria-label="เวลาเปิด"
-        value={draft.opensAt}
-        onChange={(e) => onDraft({ opensAt: e.target.value })}
-        className={input}
-      />
-      <span className="text-xs text-slate-400">–</span>
-      <input
-        type="datetime-local"
-        aria-label="เวลาปิด"
-        value={draft.closesAt}
-        onChange={(e) => onDraft({ closesAt: e.target.value })}
-        className={input}
-      />
-      <button onClick={onSave} disabled={busy} className={button}>
-        บันทึก
-      </button>
-      <button onClick={onApplyAll} disabled={busy} className={button}>
-        ใช้กับทุกกลุ่ม
-      </button>
-      <button onClick={onCancel} disabled={busy} className="px-1 text-xs text-slate-500 hover:text-slate-700">
-        ยกเลิก
-      </button>
-    </div>
-  )
-}

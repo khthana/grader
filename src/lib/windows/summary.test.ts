@@ -61,6 +61,15 @@ describe("windowSummary — one line of a schedule card (#190)", () => {
     expect(windowSummary(slot, canManage, fmt)).toEqual(expected)
   })
 
+  it("a Quiz Sitting Window reopens: closed offers open now to a manager only", () => {
+    const closed: SummarySlot = { state: "closed", times: [OPENS, CLOSES] }
+    expect(windowSummary(closed, true, fmt, { reopenClosed: true }).quickAction).toBe("open-now")
+    expect(windowSummary(closed, false, fmt, { reopenClosed: true }).quickAction).toBeNull()
+    expect(windowSummary({ state: "open", times: [OPENS, null] }, true, fmt, { reopenClosed: true }).quickAction).toBe(
+      "close-now"
+    )
+  })
+
   it("a Lab Window shows its Due Date between open and close, and late closes now", () => {
     const lab: SummarySlot = { state: "late", times: [OPENS, DUE, CLOSES] }
     expect(windowSummary(lab, true, fmt)).toEqual({

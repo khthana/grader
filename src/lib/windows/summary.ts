@@ -27,19 +27,21 @@ export const NOT_SCHEDULED = "ยังไม่ตั้งเวลา"
 /**
  * What a schedule line shows. A manager gets "open now" on a window not yet open
  * and "close now" on one taking answers (open or late); a closed window reopens
- * by editing its times. A read-only viewer gets no quick action.
+ * by editing its times — or, with `reopenClosed` (the Quiz Sitting Window, #191),
+ * by "open now" too. A read-only viewer gets no quick action.
  */
 export function windowSummary(
   { state, times }: SummarySlot,
   canManage: boolean,
-  format: (iso: string) => string
+  format: (iso: string) => string,
+  { reopenClosed = false }: { reopenClosed?: boolean } = {}
 ): WindowSummary {
   return {
     state,
     range: times.some(Boolean) ? times.map((t) => (t ? format(t) : "—")).join(" – ") : NOT_SCHEDULED,
     quickAction: !canManage
       ? null
-      : state === "not-open"
+      : state === "not-open" || (state === "closed" && reopenClosed)
         ? "open-now"
         : state === "open" || state === "late"
           ? "close-now"

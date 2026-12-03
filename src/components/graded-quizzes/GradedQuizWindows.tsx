@@ -5,10 +5,14 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/components/shell/ToastProvider"
 import { RoundStateBadge } from "@/components/quizzes/RoundStateBadge"
 import type { SittingWindowRow } from "@/lib/graded-quizzes/windows"
-import { fromLocalInput, toLocalInput } from "./local-time"
+import { windowSummary } from "@/lib/windows/summary"
+import { WindowEditor, WindowLine, windowButton as button } from "@/components/windows/WindowLine"
+import { formatInstant, fromLocalInput, toLocalInput } from "./local-time"
 
 type Draft = { opensAt: string; closesAt: string }
 type WindowChange = { groupKey: string; opensAt?: string | null; closesAt?: string | null }
+/** The one Group line being edited. */
+type Editing = { groupKey: string; draft: Draft }
 
 interface WindowsBody {
   groups: SittingWindowRow[]
@@ -19,10 +23,18 @@ interface WindowsBody {
   toolchainWarning: string | null
 }
 
-const button =
-  "rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+const TIME_FIELDS = [
+  { key: "opensAt", label: "เวลาเปิด" },
+  { key: "closesAt", label: "เวลาปิด" },
+] as const
 
-/** Sitting Windows per Group (#136): staff open/close each Group's sitting and read its Access Code. */
+const toChange = (d: Draft) => ({ opensAt: fromLocalInput(d.opensAt), closesAt: fromLocalInput(d.closesAt) })
+
+/**
+ * Sitting Windows per Group (#136), compact (#191): one summary line per Group —
+ * state, open – close, a quick open / close, the Access Code while not closed — and
+ * ✎ edits that line in place, one at a time. Time per person stays at the top.
+ */
 export function GradedQuizWindows({
   courseSlug,
   gradedQuizId,
@@ -35,7 +47,7 @@ export function GradedQuizWindows({
   const router = useRouter()
   const { notify } = useToast()
   const [data, setData] = useState<WindowsBody | null>(null)
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  const [editing, setEditing] = useState<Editing | null>(null)
   const [limitDraft, setLimitDraft] = useState("")
   const [busy, setBusy] = useState(false)
   const api = `/api/courses/${courseSlug}/graded-quizzes/${gradedQuizId}/windows`
@@ -43,11 +55,6 @@ export function GradedQuizWindows({
   const apply = useCallback((body: WindowsBody) => {
     setData(body)
     setLimitDraft(String(body.timeLimitMin))
-    setDrafts(
-      Object.fromEntries(
-        body.groups.map((g) => [g.groupKey, { opensAt: toLocalInput(g.opensAt), closesAt: toLocalInput(g.closesAt) }])
-      )
-    )
   }, [])
 
   useEffect(() => {
@@ -73,6 +80,7 @@ export function GradedQuizWindows({
     const body = await res.json().catch(() => ({}))
     if (!res.ok) return notify("error", body.error ?? "บันทึกไม่สำเร็จ")
     apply(body)
+    setEditing(null)
     notify("success", success)
     if (body.warning) notify("warning", body.warning) // opened on another Verifier image, or with it down (#179)
     router.refresh()
@@ -80,11 +88,8 @@ export function GradedQuizWindows({
 
   if (!data) return <p className="text-sm text-slate-400">กำลังโหลดหน้าต่างสอบ...</p>
 
-  const setDraft = (groupKey: string, patch: Partial<Draft>) =>
-    setDrafts((d) => ({ ...d, [groupKey]: { ...d[groupKey], ...patch } }))
-
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5">
+    <div className="rounded-xl border border-gray-200 bg-white p-4">
       {data.toolchainWarning && (
         <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {data.toolchainWarning}
@@ -93,7 +98,7 @@ export function GradedQuizWindows({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium text-slate-600">หน้าต่างสอบ (แยกตามกลุ่ม)</h2>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-400">
             เปิดหน้าต่างแล้วระบบสุ่มรหัสเข้าสอบ 4 หลักใหม่ทุกครั้ง · ปิดหน้าต่างแล้ว attempt ที่ยังทำอยู่ของกลุ่มนั้นจบที่เวลาปิด
           </p>
         </div>
@@ -130,121 +135,81 @@ export function GradedQuizWindows({
         </label>
       </div>
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr className="border-b border-gray-200 text-left text-slate-500">
-              <th className="py-2 pr-3 font-medium">กลุ่ม</th>
-              <th className="px-3 py-2 font-medium">สถานะ</th>
-              <th className="px-3 py-2 font-medium">รหัสเข้าสอบ</th>
-              <th className="px-3 py-2 font-medium">ช่วงเวลา</th>
-            </tr>
-          </thead>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
           <tbody>
-            {data.groups.map((g) => {
-              const draft = drafts[g.groupKey]
-              const closePassed = g.closesAt !== null && new Date(g.closesAt) <= new Date()
-              return (
-                <tr key={g.groupKey} className="border-b border-gray-100 align-top last:border-0">
-                  <td className="py-3 pr-3 font-medium text-slate-700">{g.label}</td>
-                  <td className="px-3 py-3">
-                    <RoundStateBadge state={g.state} />
-                  </td>
-                  <td className="px-3 py-3">
-                    {g.accessCode && g.state !== "closed" ? (
-                      <span className="font-mono text-2xl font-semibold tracking-[0.3em] text-primary">
-                        {g.accessCode}
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3">
-                    {canManage ? (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex flex-wrap gap-2">
-                          <label className="flex items-center gap-2 text-xs text-slate-500">
-                            เปิด
-                            <input
-                              type="datetime-local"
-                              value={draft.opensAt}
-                              onChange={(e) => setDraft(g.groupKey, { opensAt: e.target.value })}
-                              className="rounded-md border border-gray-300 px-2 py-1 text-slate-700"
-                            />
-                          </label>
-                          <label className="flex items-center gap-2 text-xs text-slate-500">
-                            ปิด
-                            <input
-                              type="datetime-local"
-                              value={draft.closesAt}
-                              onChange={(e) => setDraft(g.groupKey, { closesAt: e.target.value })}
-                              className="rounded-md border border-gray-300 px-2 py-1 text-slate-700"
-                            />
-                          </label>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            disabled={busy}
-                            className={button}
-                            onClick={() =>
-                              save(
-                                {
-                                  windows: [
-                                    {
-                                      groupKey: g.groupKey,
-                                      opensAt: fromLocalInput(draft.opensAt),
-                                      closesAt: fromLocalInput(draft.closesAt),
-                                    },
-                                  ],
-                                },
-                                `บันทึกหน้าต่าง ${g.label} แล้ว`
-                              )
-                            }
-                          >
-                            บันทึก
-                          </button>
-                          {g.state !== "open" && (
-                            <button
-                              disabled={busy}
-                              className={button}
-                              onClick={() =>
-                                save(
-                                  // Reopening after a close starts with no close time — set one later.
-                                  { windows: [{ groupKey: g.groupKey, opensAt: "now", ...(closePassed ? { closesAt: null } : {}) }] },
-                                  `เปิดหน้าต่าง ${g.label} แล้ว`
-                                )
-                              }
-                            >
-                              เปิดตอนนี้
-                            </button>
-                          )}
-                          {g.state === "open" && (
-                            <button
-                              disabled={busy}
-                              className={button}
-                              onClick={() =>
-                                save({ windows: [{ groupKey: g.groupKey, closesAt: "now" }] }, `ปิดหน้าต่าง ${g.label} แล้ว`)
-                              }
-                            >
-                              ปิดตอนนี้
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-500">
-                        เปิด: {g.opensAt ? new Date(g.opensAt).toLocaleString("th-TH") : "—"}
-                        <br />
-                        ปิด: {g.closesAt ? new Date(g.closesAt).toLocaleString("th-TH") : "—"}
-                      </p>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
+            {data.groups.map((g) => (
+              <tr key={g.groupKey} className="border-b border-gray-100 last:border-0">
+                <td className="w-px whitespace-nowrap py-1.5 pr-3 font-medium text-slate-700">{g.label}</td>
+                <td className="py-1.5">
+                  {editing?.groupKey === g.groupKey ? (
+                    <WindowEditor
+                      fields={TIME_FIELDS}
+                      draft={editing.draft}
+                      busy={busy}
+                      onDraft={(patch) => setEditing({ ...editing, draft: { ...editing.draft, ...patch } })}
+                      onSave={() =>
+                        save(
+                          { windows: [{ groupKey: g.groupKey, ...toChange(editing.draft) }] },
+                          `บันทึกหน้าต่าง ${g.label} แล้ว`
+                        )
+                      }
+                      onApplyAll={() =>
+                        save(
+                          { windows: data.groups.map((r) => ({ groupKey: r.groupKey, ...toChange(editing.draft) })) },
+                          "ใช้ช่วงเวลานี้กับทุกกลุ่มแล้ว"
+                        )
+                      }
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : (
+                    <WindowLine
+                      badge={<RoundStateBadge state={g.state} />}
+                      summary={windowSummary(
+                        { state: g.state, times: [g.opensAt, g.closesAt] },
+                        canManage,
+                        formatInstant,
+                        { reopenClosed: true }
+                      )}
+                      where={g.label}
+                      canManage={canManage}
+                      // Another line is being edited: lock this one so that draft is kept.
+                      busy={busy || editing !== null}
+                      onEdit={() =>
+                        setEditing({
+                          groupKey: g.groupKey,
+                          draft: { opensAt: toLocalInput(g.opensAt), closesAt: toLocalInput(g.closesAt) },
+                        })
+                      }
+                      onOpenNow={() => {
+                        const closePassed = g.closesAt !== null && new Date(g.closesAt) <= new Date()
+                        save(
+                          // Reopening after a close starts with no close time — set one later.
+                          { windows: [{ groupKey: g.groupKey, opensAt: "now", ...(closePassed ? { closesAt: null } : {}) }] },
+                          `เปิดหน้าต่าง ${g.label} แล้ว`
+                        )
+                      }}
+                      onCloseNow={() =>
+                        save({ windows: [{ groupKey: g.groupKey, closesAt: "now" }] }, `ปิดหน้าต่าง ${g.label} แล้ว`)
+                      }
+                    >
+                      {g.accessCode && g.state !== "closed" && (
+                        <span className="ml-auto whitespace-nowrap text-xs text-slate-500">
+                          รหัสเข้าสอบ{" "}
+                          <span className="font-mono text-lg font-semibold tracking-[0.3em] text-primary">
+                            {g.accessCode}
+                          </span>
+                        </span>
+                      )}
+                    </WindowLine>
+                  )}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
     </div>
   )
 }
+
