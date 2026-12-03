@@ -7,6 +7,7 @@ import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { listLiveRoster } from "@/lib/graded-quizzes/live"
 import { groupLabel } from "@/lib/quizzes/windows"
+import { csvText } from "@/lib/csv"
 import { manualTotal, reviewState, type ManualScores, type ReviewState } from "./manual"
 import { listManualReviews } from "./manual-repository"
 import type { LabPack } from "./pack"
@@ -37,16 +38,6 @@ const STATE_LABEL: Record<ReviewState, string> = {
   reviewed: "ตรวจแล้ว",
 }
 
-/**
- * A CSV field: a text starting like a formula (= + - @, tab, CR) gets a leading
- * apostrophe so a spreadsheet shows it rather than runs it (names and comments
- * are typed by people; a plain number is left alone); quoted when it holds a
- * comma, quote or line break.
- */
-const field = (v: string) => {
-  const safe = /^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v) ? `'${v}` : v
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
-}
 const num = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v))
 
 /** The CSV text (with a UTF-8 BOM so Excel reads the Thai), columns by the current Version's rubric. */
@@ -92,7 +83,7 @@ export function labResultsCsv(pack: LabPack, rows: LabResultRow[]): string {
       s?.comment ?? "",
     ]
   })
-  return "﻿" + [header, ...lines].map((cols) => cols.map(field).join(",")).join("\r\n") + "\r\n"
+  return csvText([header, ...lines])
 }
 
 export async function loadLabResults(db: Queryable, course: CourseKey, lab: LabDetail): Promise<LabResultRow[]> {

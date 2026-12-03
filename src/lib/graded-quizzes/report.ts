@@ -61,14 +61,14 @@ type ReportAttempt = { id: number; userId: number; versionId: number; variantMap
 
 const mean = (ns: number[]) => (ns.length ? cents(ns.reduce((a, b) => a + b, 0) / ns.length) : null)
 
-/** Answers counted, most common first (ties keep the order first seen), at most `TOP_WRONG`. */
-function topCounts(texts: string[]): AnswerCount[] {
+/** Answers counted, most common first (ties keep the order first seen), at most `limit`. */
+export function topCounts(texts: string[], limit = TOP_WRONG): AnswerCount[] {
   const counts = new Map<string, number>()
   for (const t of texts) counts.set(t, (counts.get(t) ?? 0) + 1)
   return [...counts]
     .map(([text, count]) => ({ text, count }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, TOP_WRONG)
+    .slice(0, limit)
 }
 
 /** One graded attempt's view of one question: the answer, its Variant and the score. */

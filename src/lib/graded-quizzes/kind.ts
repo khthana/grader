@@ -34,6 +34,8 @@ export interface KindRules {
   defaultWindowMin: number | null
   /** While its window is open, a Student's course home shows its card with the Access Code box (#197). */
   homeCard: boolean
+  /** Its report is the class check (`exit-report.ts`, #198 — no names, a CSV) instead of the scored one (`report.ts`). */
+  classReport: boolean
 }
 
 const RULES: Record<GradedQuizKind, KindRules> = {
@@ -47,6 +49,7 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     toolchainChangeRefuses: true,
     defaultWindowMin: null,
     homeCard: false,
+    classReport: false,
   },
   exit: {
     label: "Exit Ticket",
@@ -58,6 +61,7 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     toolchainChangeRefuses: false,
     defaultWindowMin: 10,
     homeCard: true,
+    classReport: true,
   },
 }
 
