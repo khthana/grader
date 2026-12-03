@@ -7,6 +7,7 @@ import { FaPlus, FaPen, FaTrash, FaEye } from "react-icons/fa"
 import { WeekBar, type Week } from "./WeekBar"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
+import { formatInstant } from "@/lib/time/format"
 
 interface ProblemItem {
   id: number
@@ -22,15 +23,6 @@ interface ProblemItem {
   submittedCount?: number
   pendingCount?: number
   enrolledCount?: number
-}
-
-function formatDate(iso: string | null) {
-  if (!iso) return "–"
-  return new Date(iso).toLocaleDateString("th-TH", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
 }
 
 export function ProblemsTable({
@@ -188,7 +180,7 @@ export function ProblemsTable({
                   <td className="px-5 py-4 text-right font-medium text-slate-700">
                     {p.pointsMax}
                   </td>
-                  <td className="px-5 py-4 text-slate-500">{formatDate(p.dueAt)}</td>
+                  <td className="px-5 py-4 text-slate-500">{p.dueAt ? formatInstant(p.dueAt) : "–"}</td>
                   {showStats && (
                     <>
                       <td className="px-5 py-4 text-center text-slate-600">

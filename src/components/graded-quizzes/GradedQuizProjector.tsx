@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation"
 import { FaExpand, FaTimes } from "react-icons/fa"
 import { useSittingLive } from "./GradedQuizLive"
 
-const formatClock = (iso: string) => new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })
+/** The clock alone, in Bangkok time like every schedule (#201). */
+const formatClock = (iso: string) =>
+  new Date(iso).toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 
 /**
  * The projector page (#137): one Group's Access Code, huge, over the whole

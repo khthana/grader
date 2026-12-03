@@ -6,17 +6,7 @@ import Link from "next/link"
 import { WeekBar, type Week } from "@/components/problems/WeekBar"
 import { deriveAssignmentStatus } from "@/lib/assignments/status"
 import type { AssignmentItem } from "@/lib/assignments/repository"
-
-function formatDate(iso: string | null) {
-  if (!iso) return null
-  return new Date(iso).toLocaleString("th-TH", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
-}
+import { formatInstant } from "@/lib/time/format"
 
 function StatusBadge({ item }: { item: AssignmentItem }) {
   const status = deriveAssignmentStatus(item, new Date())
@@ -173,7 +163,7 @@ export function AssignmentsList({
                   <td className="px-5 py-4 font-mono text-slate-400">{item.problemNo}</td>
                   <td className="px-5 py-4 font-medium text-slate-700">{item.title}</td>
                   <td className="px-5 py-4 whitespace-nowrap text-slate-500">
-                    {formatDate(item.dueAt) ?? <span className="text-slate-300">–</span>}
+                    {item.dueAt ? formatInstant(item.dueAt) : <span className="text-slate-300">–</span>}
                   </td>
                   <td className="px-5 py-4 text-center font-mono text-slate-600">
                     {item.pointsMax}

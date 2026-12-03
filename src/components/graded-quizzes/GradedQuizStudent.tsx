@@ -12,7 +12,8 @@ import type { ResultQuestion } from "@/lib/graded-quizzes/student-view"
 import { fullName } from "@/lib/users/name"
 import { SUBMIT_REASON_LABELS } from "@/lib/graded-quizzes/labels"
 import { GradedQuizResult } from "./GradedQuizResult"
-import { formatInstant, fromLocalInput, toLocalInput } from "./local-time"
+import { fromLocalInput, toLocalInput } from "./local-time"
+import { formatInstant, formatTimes } from "@/lib/time/format"
 
 /** A score override, or `{ points: null }` to go back to the automatic score (#144). */
 type OverrideBody = { points: number | null; reason?: string }
@@ -357,7 +358,7 @@ function MakeupCard({
       {m ? (
         <div className="mt-2 flex flex-col gap-1 text-sm text-slate-700">
           <p>
-            {formatInstant(m.opensAt)} – {formatInstant(m.closesAt)}{" "}
+            {formatTimes([m.opensAt, m.closesAt])}{" "}
             <span className="text-xs text-slate-500">({STATE_LABEL[m.state]})</span>
           </p>
           <p>

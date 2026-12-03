@@ -8,7 +8,8 @@ import type { SittingWindowRow } from "@/lib/graded-quizzes/windows"
 import { windowSummary } from "@/lib/windows/summary"
 import { WindowEditor, WindowLine, windowButton as button } from "@/components/windows/WindowLine"
 import { editedTimes } from "@/components/windows/edited-times"
-import { formatInstant, toLocalInput } from "./local-time"
+import { toLocalInput } from "./local-time"
+import { formatTimes } from "@/lib/time/format"
 import { VERIFY_REPORT_ANCHOR } from "./GradedQuizVerifyReport"
 
 type Draft = { opensAt: string; closesAt: string }
@@ -183,7 +184,7 @@ export function GradedQuizWindows({
                       summary={windowSummary(
                         { state: g.state, times: [g.opensAt, g.closesAt] },
                         canManage,
-                        formatInstant,
+                        formatTimes,
                         { reopenClosed: true }
                       )}
                       where={g.label}

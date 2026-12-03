@@ -17,7 +17,7 @@ export type QuickAction = "open-now" | "close-now" | null
 
 export interface WindowSummary {
   state: SummaryState
-  /** The times joined by " – ", "—" for one not set; NOT_SCHEDULED when none is. */
+  /** The times as `format` writes them (`lib/time/format.ts#formatTimes`); NOT_SCHEDULED when none is set. */
   range: string
   quickAction: QuickAction
 }
@@ -33,12 +33,12 @@ export const NOT_SCHEDULED = "ยังไม่ตั้งเวลา"
 export function windowSummary(
   { state, times }: SummarySlot,
   canManage: boolean,
-  format: (iso: string) => string,
+  format: (times: readonly (string | null)[]) => string,
   { reopenClosed = false }: { reopenClosed?: boolean } = {}
 ): WindowSummary {
   return {
     state,
-    range: times.some(Boolean) ? times.map((t) => (t ? format(t) : "—")).join(" – ") : NOT_SCHEDULED,
+    range: times.some(Boolean) ? format(times) : NOT_SCHEDULED,
     quickAction: !canManage
       ? null
       : state === "not-open" || (state === "closed" && reopenClosed)

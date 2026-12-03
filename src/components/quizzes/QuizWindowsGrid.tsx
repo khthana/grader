@@ -7,7 +7,8 @@ import { RoundStateBadge } from "./RoundStateBadge"
 import type { WindowGridRow, WindowSlot } from "@/lib/quizzes/windows"
 import { windowSummary } from "@/lib/windows/summary"
 import { WindowEditor, WindowLine } from "@/components/windows/WindowLine"
-import { formatInstant, toLocalInput } from "@/components/graded-quizzes/local-time"
+import { toLocalInput } from "@/components/graded-quizzes/local-time"
+import { formatTimes } from "@/lib/time/format"
 import { editedTimes } from "@/components/windows/edited-times"
 
 const ROUNDS = QUIZ_ROUNDS.map((round) => ({ round, label: QUIZ_ROUND_LABEL[round] }))
@@ -134,7 +135,7 @@ export function QuizWindowsGrid({
                           summary={windowSummary(
                             { state: slot.state, times: [slot.opensAt, slot.closesAt] },
                             canManage,
-                            formatInstant
+                            formatTimes
                           )}
                           where={where}
                           canManage={canManage}

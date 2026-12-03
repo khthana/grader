@@ -9,9 +9,7 @@ import {
   type ReverifyBanner as Banner,
   type ReverifyQuiz,
 } from "@/lib/graded-quizzes/reverify"
-
-const formatOpening = (iso: string) =>
-  new Date(iso).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })
+import { formatInstant as formatOpening } from "@/lib/time/format"
 
 type Progress = { done: number; total: number; current: string }
 

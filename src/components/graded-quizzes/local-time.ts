@@ -1,5 +1,6 @@
 // The browser-local value a datetime-local input shows, and back — for every
 // form with a date-time input (Problem deadlines, Quiz / Graded Quiz / Lab windows).
+// How a schedule shows an instant is `lib/time/format.ts` (#201).
 
 /**
  * An instant → the browser-local value a datetime-local input shows. Takes a
@@ -14,5 +15,3 @@ export function toLocalInput(instant: string | Date | null | undefined): string 
 
 /** A datetime-local value → ISO, or null when empty. */
 export const fromLocalInput = (local: string): string | null => (local ? new Date(local).toISOString() : null)
-
-export const formatInstant = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })

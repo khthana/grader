@@ -7,8 +7,7 @@ import type { StudentSittingPayload } from "@/lib/graded-quizzes/student-view"
 import { kindRules } from "@/lib/graded-quizzes/kind"
 import { GradedQuizResult } from "./GradedQuizResult"
 import { GradedQuizTaker } from "./GradedQuizTaker"
-
-const formatTime = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })
+import { formatInstant } from "@/lib/time/format"
 
 /**
  * A Student's page for one Graded Quiz (#136): the instructions with the
@@ -106,7 +105,7 @@ export function GradedQuizSitting({
           <p className="mt-2 text-lg font-semibold text-green-800">ส่งแล้ว</p>
           {attempt.submittedAt && (
             <p className="mt-1 text-sm text-green-700">
-              {attempt.submitReason === "timeout" ? "ส่งอัตโนมัติเมื่อหมดเวลา" : "ส่งเมื่อ"} {formatTime(attempt.submittedAt)}
+              {attempt.submitReason === "timeout" ? "ส่งอัตโนมัติเมื่อหมดเวลา" : "ส่งเมื่อ"} {formatInstant(attempt.submittedAt)}
             </p>
           )}
           {!data.result && <p className="mt-3 text-sm text-slate-600">คะแนนจะแสดงเมื่อผู้สอนประกาศผล</p>}
@@ -138,7 +137,7 @@ export function GradedQuizSitting({
           <li>
             เวลาทำ <span className="font-semibold">{quiz.timeLimitMin} นาที</span> เริ่มนับเมื่อกด &quot;เริ่มทำ&quot;
           </li>
-          {window.closesAt && <li>ปิดให้ทำ {formatTime(window.closesAt)} — ต้องส่งไม่เกินเวลานี้</li>}
+          {window.closesAt && <li>ปิดให้ทำ {formatInstant(window.closesAt)} — ต้องส่งไม่เกินเวลานี้</li>}
           <li>คำตอบบันทึกอัตโนมัติ และส่งอัตโนมัติเมื่อหมดเวลา</li>
           {kindRules(quiz.kind).antiCheat && (
             <li>ช่องตอบแบบเขียนวางข้อความไม่ได้ — ระบบบันทึกทุกครั้งที่พยายามวาง และทุกครั้งที่สลับแท็บหรือหน้าต่าง ให้ผู้สอนเห็น</li>

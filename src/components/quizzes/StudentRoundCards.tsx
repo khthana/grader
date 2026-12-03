@@ -2,9 +2,9 @@ import Link from "next/link"
 import { QUIZ_ROUNDS, QUIZ_ROUND_LABEL, type QuizRound } from "@/lib/quizzes/round-window"
 import type { StudentRoundSummary } from "@/lib/quizzes/result-view"
 import { RoundStateBadge } from "./RoundStateBadge"
+import { formatInstant } from "@/lib/time/format"
 
-const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" }) : null
+const when = (iso: string | null) => (iso ? formatInstant(iso) : null)
 
 function actionLabel(r: StudentRoundSummary): string | null {
   if (r.attempt?.submitted) return "ดูผล"

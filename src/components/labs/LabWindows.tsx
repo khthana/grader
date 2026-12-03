@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useToast } from "@/components/shell/ToastProvider"
-import { formatInstant, toLocalInput } from "@/components/graded-quizzes/local-time"
+import { toLocalInput } from "@/components/graded-quizzes/local-time"
+import { formatTimes } from "@/lib/time/format"
 import { editedTimes } from "@/components/windows/edited-times"
 import { WindowEditor, WindowLine } from "@/components/windows/WindowLine"
 import type { LabWindowRow } from "@/lib/labs/windows"
@@ -105,7 +106,7 @@ export function LabWindows({ courseSlug, labId }: { courseSlug: string; labId: n
                       summary={windowSummary(
                         { state: g.state, times: [g.opensAt, g.dueAt, g.closesAt] },
                         true,
-                        formatInstant
+                        formatTimes
                       )}
                       where={g.label}
                       canManage

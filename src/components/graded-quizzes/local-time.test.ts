@@ -20,3 +20,4 @@ describe("toLocalInput / fromLocalInput", () => {
     expect(fromLocalInput(toLocalInput(new Date(iso)))).toBe(iso)
   })
 })
+

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useToast } from "@/components/shell/ToastProvider"
-import { formatInstant } from "@/components/graded-quizzes/local-time"
+import { formatInstant } from "@/lib/time/format"
 import type {
   LabSubmissionView,
   StudentLabPage,

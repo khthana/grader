@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { NOT_SCHEDULED, windowSummary, type SummarySlot } from "./summary"
 
 // A fixed formatter keeps the test free of the machine's time zone and locale.
-const fmt = (iso: string) => `<${iso.slice(5, 16)}>`
+const fmt = (times: readonly (string | null)[]) => times.map((t) => (t ? `<${t.slice(5, 16)}>` : "—")).join(" – ")
 const OPENS = "2026-12-12T09:00:00.000Z"
 const DUE = "2026-12-12T10:00:00.000Z"
 const CLOSES = "2026-12-12T11:00:00.000Z"

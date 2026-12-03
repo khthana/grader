@@ -10,7 +10,7 @@ import { listLabs } from "@/lib/labs/repository"
 import { labViewer, listStudentLabs } from "@/lib/labs/student-access"
 import { FixturesStatusBadge } from "@/components/labs/FixturesStatusBadge"
 import { LabWindowStateBadge } from "@/components/labs/LabWindowStateBadge"
-import { formatInstant } from "@/components/graded-quizzes/local-time"
+import { formatInstant } from "@/lib/time/format"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>

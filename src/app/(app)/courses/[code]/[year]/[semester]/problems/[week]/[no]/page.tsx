@@ -13,20 +13,10 @@ import { submissionWindow } from "@/lib/problems/submission-window"
 import { getWeekByNo } from "@/lib/weeks/repository"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { getLastSubmission } from "@/lib/submissions/repository"
+import { formatInstant } from "@/lib/time/format"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; week: string; no: string }>
-}
-
-function formatDate(iso: string | null) {
-  if (!iso) return null
-  return new Date(iso).toLocaleString("th-TH", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
 }
 
 export default async function CourseProblemPage({ params }: PageProps) {
@@ -80,7 +70,7 @@ export default async function CourseProblemPage({ params }: PageProps) {
     !isPrivileged ? await getLastSubmission(db, problem.id, user.id) : null
 
   const visibleCases = sampleTestCases(problem)
-  const dueDate = formatDate(problem.dueAt)
+  const dueDate = problem.dueAt ? formatInstant(problem.dueAt) : null
   // Same rule as the grade route (ADR 0002, #87).
   const deadlineState = submissionWindow(problem, new Date())
   const isClosed = deadlineState === "closed"

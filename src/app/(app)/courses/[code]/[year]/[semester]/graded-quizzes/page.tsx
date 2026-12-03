@@ -10,6 +10,7 @@ import { SittingStatusBadge } from "@/components/graded-quizzes/SittingStatusBad
 import { formatTerm } from "@/lib/courses/term"
 import { UngradedBadge } from "@/components/graded-quizzes/UngradedBadge"
 import { DEFAULT_GRADED_QUIZ_KIND, GRADED_QUIZ_KINDS, kindRules, parseKind, type GradedQuizKind } from "@/lib/graded-quizzes/kind"
+import { formatInstant } from "@/lib/time/format"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
@@ -114,7 +115,7 @@ function StudentList({
                 <p className="mt-0.5 text-xs text-slate-500">
                   {q.weekNo ? `สัปดาห์ที่ ${q.weekNo} · ` : ""}
                   {q.timeLimitMin} นาที
-                  {q.closesAt && ` · ปิด ${new Date(q.closesAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}`}
+                  {q.closesAt && ` · ปิด ${formatInstant(q.closesAt)}`}
                 </p>
               </div>
               {q.released && q.status === "submitted" && (
