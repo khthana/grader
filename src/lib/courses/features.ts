@@ -18,7 +18,7 @@ export const COURSE_FEATURE_LABELS: Record<CourseFeature, string> = {
   quizzes: "แบบทดสอบ",
   programming: "โจทย์เขียนโปรแกรม",
   "graded-quiz": "Quiz",
-  lab: "ปฏิบัติการ (Lab)",
+  lab: "Lab",
 }
 
 export const ALL_FEATURES_ON: CourseFeatures = {
@@ -103,7 +103,7 @@ export function isFeatureAvailable(features: CourseFeatures, feature: CourseFeat
 export function featureRuleError(features: CourseFeatures, language: string): string | undefined {
   const broken = COURSE_FEATURES.find((f) => features[f] && !isFeatureAvailable(features, f, language))
   if (!broken) return undefined
-  if (!isFeatureInLanguage(broken, language)) return `${COURSE_FEATURE_LABELS[broken]}${languageNote(broken)}`
+  if (!isFeatureInLanguage(broken, language)) return `${COURSE_FEATURE_LABELS[broken]} ${languageNote(broken)}`
   return `${COURSE_FEATURE_LABELS[broken]}ต้องเปิด${COURSE_FEATURE_LABELS[REQUIRES[broken]!]}ด้วย`
 }
 

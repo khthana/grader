@@ -119,35 +119,35 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Student",
       disabled: [],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["quizzes"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "Quiz", "Lab", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["syllabus", "materials"],
-      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["materials", "graded-quiz"],
-      expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "งานที่ได้มอบหมาย", "แบบทดสอบ", "Lab", "สมุดคะแนน"],
     },
     // The Scorebook stays while Graded Quizzes are on (#146)
     {
       role: "Student",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
     },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["Quiz", "ปฏิบัติการ", "สมุดคะแนน"] },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["Quiz", "Lab", "สมุดคะแนน"] },
     // The Scorebook stays with Labs (#163) …
     {
       role: "Student",
       disabled: ["programming", "graded-quiz"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "Lab", "สมุดคะแนน"],
     },
     // … and goes once no Feature with scores is on.
     { role: "Student", disabled: ["programming", "graded-quiz", "lab"], expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ"] },
@@ -164,24 +164,24 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: ["quizzes"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // Graded Quizzes sit right after Quizzes (#135), then Labs (#160).
     {
       role: "Instructor",
       disabled: [],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // Problems and Review go with Programming; the Gradebook stays with Graded Quizzes (#146)
     {
       role: "Instructor",
       disabled: ["programming"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "Lab", "สมุดคะแนน"],
     },
     {
       role: "TA",
@@ -191,7 +191,7 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: ["programming", "graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Lab", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
@@ -301,7 +301,7 @@ describe("Features by course language", () => {
     expect(setFeature(off, "lab", true, "cpp").lab).toBe(true)
     expect(parseCourseFeatures({ lab: true }, ALL_FEATURES_ON, "python")).toEqual({
       ok: false,
-      error: "ปฏิบัติการ (Lab)เปิดได้เฉพาะรายวิชาภาษา C++",
+      error: "Lab เปิดได้เฉพาะรายวิชาภาษา C++",
     })
     // Not sent: the stored "on" is read off for the language, no error.
     expect(parseCourseFeatures(undefined, ALL_FEATURES_ON, "python")).toEqual({ ok: true, features: off })

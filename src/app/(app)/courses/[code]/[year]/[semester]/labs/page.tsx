@@ -34,7 +34,7 @@ export default async function CourseLabsPage({ params }: PageProps) {
     <div className="font-thai">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-primary">ปฏิบัติการ</h1>
+          <h1 className="text-2xl font-semibold text-primary">Lab</h1>
           <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
         </div>
         <Link
@@ -84,7 +84,7 @@ async function StudentLabs({ slug, userId }: { slug: CourseKey; userId: number }
   return (
     <div className="font-thai">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-primary">ปฏิบัติการ</h1>
+        <h1 className="text-2xl font-semibold text-primary">Lab</h1>
         <p className="mt-0.5 text-sm text-slate-500">{slug.code} · {formatTerm(slug)}</p>
       </div>
       {labs.length === 0 ? (

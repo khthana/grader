@@ -21,7 +21,7 @@ const MENU = {
     icon: "graded-quizzes",
     courseScoped: true,
   },
-  labs: { label: "ปฏิบัติการ", href: "/labs", icon: "labs", courseScoped: true },
+  labs: { label: "Lab", href: "/labs", icon: "labs", courseScoped: true },
   problems: { label: "โจทย์ปัญหา", href: "/problems", icon: "problems", courseScoped: true },
   review: { label: "ตรวจงาน", href: "/review", icon: "review", courseScoped: true },
   gradebook: { label: "สมุดคะแนน", href: "/gradebook", icon: "gradebook", courseScoped: true },

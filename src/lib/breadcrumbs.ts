@@ -18,7 +18,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   students: "รายชื่อนักศึกษา",
   quizzes: "แบบทดสอบ",
   "graded-quizzes": "Quiz",
-  labs: "ปฏิบัติการ",
+  labs: "Lab",
   grading: "ตรวจข้อตอบสั้น",
   report: "รายงาน",
   syllabus: "ประมวลรายวิชา",

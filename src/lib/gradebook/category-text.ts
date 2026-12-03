@@ -30,7 +30,7 @@ export const CATEGORY_TEXT: Record<CategoryKind, CategoryText> = {
     waiting: "ข้อตอบสั้นที่รอตรวจ",
   },
   lab: {
-    heading: "ปฏิบัติการ (Lab)",
+    heading: "Lab",
     item: "Lab",
     empty: "ยังไม่มี Lab ที่ประกาศผล",
     absent: "ไม่ได้ส่ง",

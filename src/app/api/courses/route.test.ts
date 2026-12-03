@@ -180,7 +180,7 @@ describe("POST /api/courses — Course Features", () => {
   it("rejects Labs sent on in a language the Runner can't check, with 400 (#160)", async () => {
     const res = await POST(postReq({ ...newCourse, features: { lab: true } }, sessionFor("ins@kmitl.ac.th")))
     expect(res.status).toBe(400)
-    expect((await res.json()).errors.features).toBe("ปฏิบัติการ (Lab)เปิดได้เฉพาะรายวิชาภาษา C++")
+    expect((await res.json()).errors.features).toBe("Lab เปิดได้เฉพาะรายวิชาภาษา C++")
   })
 
   it("stores the Features sent", async () => {

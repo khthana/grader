@@ -12,7 +12,7 @@ export default async function LabsPage() {
 
   return (
     <div className="flex flex-col gap-6 font-thai">
-      <h1 className="text-2xl font-semibold text-primary">ปฏิบัติการ</h1>
+      <h1 className="text-2xl font-semibold text-primary">Lab</h1>
       <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
         กรุณาเลือกรายวิชาก่อน
       </div>
