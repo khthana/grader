@@ -68,7 +68,7 @@ Specs: `requirement/PRD.md` + `requirement/PRD-week-release.md` + `requirement/P
 - `/login` and the auth API routes are outside the `(app)` group.
 
 ### Authentication & session
-- **Session cookie:** HMAC-SHA256-signed token (`<base64url(payload)>.<signature>`) via `src/lib/auth.ts`, payload `{ email, name, picture, exp }`, 8h expiry, signed with `SESSION_SECRET`. Pure module — `createSessionToken` / `verifySessionToken`.
+- **Session cookie:** HMAC-SHA256-signed token (`<base64url(payload)>.<signature>`) via `src/lib/auth.ts`, payload `{ email, name, exp }` — never the picture (an uploaded avatar is base64; a browser silently drops a cookie over ~4 KB), 8h expiry, signed with `SESSION_SECRET`. Pure module — `createSessionToken` / `verifySessionToken`.
 - **Passwords:** bcrypt via `bcryptjs` (`src/lib/password.ts` — `hashPassword` / `verifyPassword`). Passwords are optional (Google-only accounts have a null hash).
 - **User lookup is Postgres-backed.** `POST /api/auth/login` validates against the DB (401 wrong password, 403 unregistered) and sets the cookie; `POST /api/auth/logout` clears it; `GET /api/auth/me` returns the current user + roles.
 - Resolve the current user: `getCurrentUser()` (`src/lib/session.ts`, server components, reads `next/headers` cookies) or `getUserFromRequest(req)` / `requireAdmin(req)` (`src/lib/auth-guard.ts`, route handlers, reads `NextRequest`). Both delegate to **`resolveSessionUser(token)`** (`src/lib/session-user.ts`) — the single cookie→user gate: signature valid **and** the account exists **and `is_active`**, so deactivating a user kills their open sessions at once (#75). Never re-implement the lookup inline (`/api/auth/me` uses `getUserFromRequest`).
@@ -337,7 +337,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 5. `GradeResult = { pointsEarned, pointsMax, totalTests, passedTests, results[], feedback }` returned to client.
 
 ## Testing
-- **Vitest** (node environment, `@` alias in `vitest.config.ts`); tests are `src/**/*.test.ts`. **2301 tests / 191 files** as of 2026-12-02. Tests use pg-mem — **no Docker required** (independent of the Compose stack).
+- **Vitest** (node environment, `@` alias in `vitest.config.ts`); tests are `src/**/*.test.ts`. **2303 tests / 191 files** as of 2026-12-03. Tests use pg-mem — **no Docker required** (independent of the Compose stack).
 - Pure modules are unit-tested directly (session, password, roles, breadcrumbs, validation, import, name).
 - Repository + route handlers are integration-tested against **pg-mem** (in-memory Postgres, no Docker): build a pool with `newDb()` + `mem.public.none(schema.sql)` + `mem.adapters.createPg()`, inject via `setTestDb`, seed through the repository. Route handlers are imported and called with a `NextRequest`; auth is exercised with real `createSessionToken` cookies.
 - **pg-mem gotchas:** BEGIN/ROLLBACK are accepted but **don't undo writes** (test atomicity by asserting writes run on the transaction connection — see the duplicate route test); no `trim()`; no correlated subqueries; weak `ON CONFLICT` (use DELETE + INSERT); explicit casts (`$1::int`); no `STRING_AGG` (use second query + JS); no `DISTINCT ON` (use subquery with `MAX(submitted_at)` + inner join); `id = ANY($1::int[])` on a **primary key** matches nothing (fine on other columns) — use `id IN ($1::int, $2::int, …)`; schema path `../` count must match test file depth exactly.

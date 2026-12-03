@@ -59,6 +59,18 @@ describe("POST /api/auth/login", () => {
     expect(payload?.name).toBe("Jane Teacher")
   })
 
+  it("keeps the session cookie small with an uploaded avatar — a browser drops one over 4 KB", async () => {
+    await createUser(db, {
+      email: "avatar@kmitl.ac.th",
+      name: "With Avatar",
+      passwordHash: await hashPassword("Secret123!"),
+      picture: `data:image/jpeg;base64,${"A".repeat(17_800)}`,
+    })
+    const res = await POST(loginRequest({ email: "avatar@kmitl.ac.th", password: "Secret123!" }))
+    expect(res.status).toBe(200)
+    expect(res.cookies.get("session")!.value.length).toBeLessThan(1024)
+  })
+
   it("drops a saved impersonator session left in this browser", async () => {
     const res = await POST(loginRequest({ email: "teacher@kmitl.ac.th", password: "Secret123!" }))
     const cookie = res.cookies.get("impersonator")

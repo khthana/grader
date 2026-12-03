@@ -44,7 +44,6 @@ export async function POST(request: NextRequest) {
   const sessionToken = createSessionToken({
     email: user.email,
     name: user.name,
-    picture: user.picture ?? undefined,
   })
 
   await safeLog(getDb(), {

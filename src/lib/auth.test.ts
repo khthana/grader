@@ -6,7 +6,6 @@ describe("session token", () => {
     const token = createSessionToken({
       email: "admin@kmitl.ac.th",
       name: "System Admin",
-      picture: "https://example.com/a.png",
     })
 
     const payload = verifySessionToken(token)
@@ -14,7 +13,6 @@ describe("session token", () => {
     expect(payload).not.toBeNull()
     expect(payload?.email).toBe("admin@kmitl.ac.th")
     expect(payload?.name).toBe("System Admin")
-    expect(payload?.picture).toBe("https://example.com/a.png")
     expect(payload?.exp).toBeGreaterThan(Date.now())
   })
 

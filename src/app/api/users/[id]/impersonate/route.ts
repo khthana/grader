@@ -44,7 +44,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const targetToken = createSessionToken({
     email: target.email,
     name: target.name,
-    picture: target.picture ?? undefined,
   })
 
   const response = NextResponse.json({ ok: true })

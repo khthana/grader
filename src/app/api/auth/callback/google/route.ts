@@ -100,7 +100,6 @@ async function handleCallback(req: NextRequest): Promise<NextResponse> {
   const sessionToken = createSessionToken({
     email: userRecord.email,
     name: userRecord.name,
-    picture: userRecord.picture ?? undefined,
   })
 
   const response = NextResponse.redirect(new URL('/', baseUrl))

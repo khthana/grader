@@ -58,6 +58,13 @@ describe("GET /api/auth/callback/google", () => {
     expect(res.cookies.get("impersonator")?.maxAge).toBe(0)
   })
 
+  it("keeps the session cookie small with an uploaded avatar — a browser drops one over 4 KB", async () => {
+    await createUser(db, { email: "g@kmitl.ac.th", name: "G", picture: `data:image/jpeg;base64,${"A".repeat(17_800)}` })
+    stubGoogle("g@kmitl.ac.th")
+    const res = await callback()
+    expect(res.cookies.get("session")!.value.length).toBeLessThan(1024)
+  })
+
   it("refuses a deactivated account: no cookie, back to /login?error=inactive (#75)", async () => {
     const u = await createUser(db, { email: "g@kmitl.ac.th", name: "G" })
     await setUserActive(db, u.id, false)

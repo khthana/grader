@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from "crypto"
 
+// Who is signed in, nothing more: everything else (picture, roles, active) is
+// read from the database by email (session-user.ts). A browser silently drops
+// a cookie over ~4 KB, so an uploaded avatar (base64) must never ride in it.
 export interface SessionPayload {
   email: string
   name: string
-  picture?: string
   exp: number
 }
 
@@ -73,13 +75,10 @@ function sign(value: string) {
   return toBase64Url(createHmac("sha256", SESSION_SECRET).update(value).digest("base64"))
 }
 
-export function createSessionToken(payload: {
-  email: string
-  name: string
-  picture?: string
-}) {
+export function createSessionToken(payload: { email: string; name: string }) {
   const session: SessionPayload = {
-    ...payload,
+    email: payload.email,
+    name: payload.name,
     exp: Date.now() + SESSION_DURATION_MS,
   }
   const data = toBase64Url(JSON.stringify(session))
