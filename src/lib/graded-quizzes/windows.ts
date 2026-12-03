@@ -102,11 +102,16 @@ export function sittingWindowGrid(groups: string[], stored: SittingWindow[], now
  * and sets `opensAt` / `closesAt` to an ISO instant, "now" or null (omitted
  * keeps it). Setting or moving the open instant — or bringing a closed window
  * back — draws a new Access Code, so last period's code stops working;
- * clearing the open instant clears the code.
+ * clearing the open instant clears the code. With `defaultWindowMin` (the
+ * Exit Ticket's, `kindRules`, #196) a window is never left open-ended: when
+ * the result has an open instant but no close — or the open is set or moved
+ * while its close has passed — it closes that many minutes after it actually
+ * opens (the later of its open and now). A future close is kept; the order
+ * check runs on the result.
  */
 export function mergeSittingWindowChanges(
   changes: unknown,
-  ctx: { stored: SittingWindow[]; groups: string[]; now: Date; newCode?: () => string }
+  ctx: { stored: SittingWindow[]; groups: string[]; now: Date; newCode?: () => string; defaultWindowMin?: number | null }
 ): { ok: true; windows: SittingWindow[] } | { ok: false; error: string } {
   if (!Array.isArray(changes) || changes.length === 0) return { ok: false, error: "ไม่มีช่วงเวลาที่จะบันทึก" }
   const newCode = ctx.newCode ?? (() => newAccessCode())
@@ -135,8 +140,12 @@ export function mergeSittingWindowChanges(
       accessCode: null,
     }
     const nextOpen = open.keep ? base.opensAt : open.value
-    const nextClose = close.keep ? base.closesAt : close.value
     const opensMoved = nextOpen !== null && nextOpen.getTime() !== base.opensAt?.getTime()
+    const asked = close.keep ? base.closesAt : close.value
+    const nextClose =
+      ctx.defaultWindowMin && nextOpen !== null && (asked === null || (opensMoved && asked <= ctx.now))
+        ? new Date(Math.max(nextOpen.getTime(), ctx.now.getTime()) + ctx.defaultWindowMin * 60_000)
+        : asked
     // A closed window brought back (its close moved later or cleared) is a new period too.
     const reopened =
       sittingState(base, ctx.now) === "closed" && sittingState({ opensAt: nextOpen, closesAt: nextClose }, ctx.now) !== "closed"

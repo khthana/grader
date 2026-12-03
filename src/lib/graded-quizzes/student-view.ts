@@ -292,6 +292,8 @@ export interface StudentSittingPayload {
     maxScore: number
     questionCount: number
     released: boolean
+    /** Quiz or Exit Ticket (#196) — what the taker watches for (`kindRules#antiCheat`). */
+    kind: GradedQuizKind
   }
   /** Their Group's window — never its Access Code. */
   window: { state: SittingState; opensAt: string | null; closesAt: string | null }
@@ -375,6 +377,7 @@ export function sittingForStudent(
       maxScore: quiz.maxScore,
       questionCount: questionCount(quiz.content),
       released: quiz.releasedAt !== null,
+      kind: quiz.kind,
     },
     window: { state, opensAt: window?.opensAt?.toISOString() ?? null, closesAt: window?.closesAt?.toISOString() ?? null },
     status: studentSittingStatus(state, attempt, now),

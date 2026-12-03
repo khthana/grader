@@ -30,16 +30,20 @@ function formatRemaining(ms: number) {
  * The running attempt (#136): answers save on their own — 2 s after an edit
  * and every 15 s — and the countdown runs to the server's deadline (corrected
  * by the server clock). At the deadline it saves what is left and submits.
+ * With `antiCheat` (a Quiz, not an Exit Ticket — `kindRules`, #196) a written
+ * answer takes no paste and leaving the page is noted.
  */
 export function GradedQuizTaker({
   api,
   attempt,
+  antiCheat,
   clockOffset,
   onFinished,
   onExpired,
 }: {
   api: string
   attempt: StudentAttempt
+  antiCheat: boolean
   clockOffset: number
   onFinished: (payload: StudentSittingPayload) => void
   onExpired: () => void
@@ -145,12 +149,13 @@ export function GradedQuizTaker({
 
   // Leaving the page (another tab, another window, minimised) is noted with the server's time.
   useEffect(() => {
+    if (!antiCheat) return
     const onChange = () => {
       if (document.visibilityState === "hidden") report({ kind: "visibility" })
     }
     document.addEventListener("visibilitychange", onChange)
     return () => document.removeEventListener("visibilitychange", onChange)
-  }, [report])
+  }, [report, antiCheat])
 
   function setAnswer(qid: string, value: GradedAnswer | null) {
     const next = { ...latest.current }
@@ -242,7 +247,7 @@ export function GradedQuizTaker({
                 question={q}
                 answer={responses[q.id]}
                 onAnswer={(value) => setAnswer(q.id, value)}
-                onPasteBlocked={() => report({ kind: "paste_blocked", questionId: q.id })}
+                onPasteBlocked={antiCheat ? () => report({ kind: "paste_blocked", questionId: q.id }) : null}
               />
             ))}
           </section>
@@ -263,14 +268,17 @@ function QuestionCard({
   question: StudentQuestion
   answer: GradedAnswer | undefined
   onAnswer: (value: GradedAnswer | null) => void
-  onPasteBlocked: () => void
+  /** null = paste allowed (an Exit Ticket, #196). */
+  onPasteBlocked: (() => void) | null
 }) {
   const text = typeof answer === "string" ? answer : ""
   // A written answer takes no pasted or dropped text; each try is noted (#139).
-  const blockPaste = (e: SyntheticEvent) => {
-    e.preventDefault()
-    onPasteBlocked()
-  }
+  const blockPaste = onPasteBlocked
+    ? (e: SyntheticEvent) => {
+        e.preventDefault()
+        onPasteBlocked()
+      }
+    : undefined
   return (
     <div id={`q-${q.id}`} className="scroll-mt-24 rounded-xl border border-gray-200 bg-white p-5">
       <div className="flex items-center gap-2">
@@ -356,7 +364,7 @@ function TraceInput({
 }: {
   value: string
   onChange: (v: string) => void
-  onPasteAttempt: (e: SyntheticEvent) => void
+  onPasteAttempt: ((e: SyntheticEvent) => void) | undefined
 }) {
   const lines = Math.max(8, value.split("\n").length)
   return (

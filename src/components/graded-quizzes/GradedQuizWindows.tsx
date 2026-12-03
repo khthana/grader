@@ -9,6 +9,7 @@ import { windowSummary } from "@/lib/windows/summary"
 import { WindowEditor, WindowLine, windowButton as button } from "@/components/windows/WindowLine"
 import { editedTimes } from "@/components/windows/edited-times"
 import { formatInstant, toLocalInput } from "./local-time"
+import { VERIFY_REPORT_ANCHOR } from "./GradedQuizVerifyReport"
 
 type Draft = { opensAt: string; closesAt: string }
 type WindowChange = { groupKey: string; opensAt?: string | null; closesAt?: string | null }
@@ -51,6 +52,8 @@ export function GradedQuizWindows({
   const [editing, setEditing] = useState<Editing | null>(null)
   const [limitDraft, setLimitDraft] = useState("")
   const [busy, setBusy] = useState(false)
+  /** The last opening refused on a Version not verified — its number, for the link to its report (#196). */
+  const [refusedVersion, setRefusedVersion] = useState<number | null>(null)
   const api = `/api/courses/${courseSlug}/graded-quizzes/${gradedQuizId}/windows`
 
   const apply = useCallback((body: WindowsBody) => {
@@ -79,7 +82,11 @@ export function GradedQuizWindows({
     })
     setBusy(false)
     const body = await res.json().catch(() => ({}))
-    if (!res.ok) return notify("error", body.error ?? "บันทึกไม่สำเร็จ")
+    if (!res.ok) {
+      setRefusedVersion(typeof body.versionNo === "number" ? body.versionNo : null)
+      return notify("error", body.error ?? "บันทึกไม่สำเร็จ")
+    }
+    setRefusedVersion(null)
     apply(body)
     setEditing(null)
     notify("success", success)
@@ -94,6 +101,13 @@ export function GradedQuizWindows({
       {data.toolchainWarning && (
         <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {data.toolchainWarning}
+        </p>
+      )}
+      {refusedVersion !== null && (
+        <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <a href={`#${VERIFY_REPORT_ANCHOR}`} className="font-medium underline">
+            ดูรายงาน verify ของ Version {refusedVersion}
+          </a>
         </p>
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">

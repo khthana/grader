@@ -21,6 +21,9 @@ const CHECK_LABELS: Record<VerifierCheck, string> = {
   "compile-error": "compile ไม่ผ่าน",
 }
 
+/** Where a refused opening points to (#196). */
+export const VERIFY_REPORT_ANCHOR = "verify-report"
+
 /**
  * What the Verifier found for a Version (#141): the status, the toolchain, and
  * per question / Variant the step that failed, its words, the output diff and
@@ -39,7 +42,7 @@ export function GradedQuizVerifyReport({
 }) {
   if (status === "not-needed") return null
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 font-thai">
+    <div id={VERIFY_REPORT_ANCHOR} className="scroll-mt-24 rounded-xl border border-gray-200 bg-white p-5 font-thai">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-semibold text-primary">
           ผลการ verify <VerifyStatusBadge status={status} />

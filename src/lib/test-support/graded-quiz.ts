@@ -24,10 +24,15 @@ export async function seedGradedQuiz(db: Queryable, key: CourseKey, createdBy: n
 }
 
 /** An Exit Ticket (#194) from the hand-written fixture (an mcq + a short; nothing to verify). */
-export async function seedExitTicket(db: Queryable, key: CourseKey, createdBy: number): Promise<number> {
+export async function seedExitTicket(
+  db: Queryable,
+  key: CourseKey,
+  createdBy: number,
+  verification: VerifyReport = NOT_NEEDED
+): Promise<number> {
   const parsed = parseGradedQuizImport(exitTicket, { language: "cpp" })
   if (!parsed.ok) throw new Error("Exit Ticket fixture does not parse")
-  return createGradedQuiz(db, key, { weekId: null, content: parsed.quiz, createdBy, verification: NOT_NEEDED })
+  return createGradedQuiz(db, key, { weekId: null, content: parsed.quiz, createdBy, verification })
 }
 
 const NOT_NEEDED: VerifyReport = { status: "not-needed", message: null, toolchain: null, programs: [], verifiedAt: "2026-12-01T00:00:00.000Z" }

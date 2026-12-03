@@ -33,12 +33,15 @@ export function GradedQuizStudent({
   gradedQuizId,
   userId,
   canManage,
+  makeUps,
   backPath,
 }: {
   courseSlug: string
   gradedQuizId: number
   userId: number
   canManage: boolean
+  /** Whether this kind has Make-up Sittings (`kindRules`; not an Exit Ticket, #196). */
+  makeUps: boolean
   backPath: string
 }) {
   const api = `/api/courses/${courseSlug}/graded-quizzes/${gradedQuizId}`
@@ -98,13 +101,15 @@ export function GradedQuizStudent({
         <p className="text-sm text-slate-500">{record.student.groupLabel}</p>
       </div>
 
-      <MakeupCard
-        record={record}
-        canManage={canManage}
-        blocked={counted !== null}
-        busy={busy}
-        onSave={(body) => act(`${api}/makeups/${userId}`, "PUT", body, "บันทึกการสอบย้อนหลังแล้ว")}
-      />
+      {makeUps && (
+        <MakeupCard
+          record={record}
+          canManage={canManage}
+          blocked={counted !== null}
+          busy={busy}
+          onSave={(body) => act(`${api}/makeups/${userId}`, "PUT", body, "บันทึกการสอบย้อนหลังแล้ว")}
+        />
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium text-slate-600">การทำ Quiz</h2>

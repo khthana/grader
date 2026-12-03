@@ -13,6 +13,7 @@ import {
   type ToolchainState,
 } from "./toolchain"
 import type { GradedQuizContent } from "./import"
+import { kindRules } from "./kind"
 import { verifyContent, type VerifyReport } from "./verify"
 import { getQuizVerifier, VerifierUnavailableError, type QuizVerifier } from "./verifier"
 
@@ -28,11 +29,16 @@ export async function readIdentity(db: Queryable, now: Date, verifier: QuizVerif
   }
 }
 
-/** Whether a Sitting Window or Make-up may open on `quiz`'s current Version, toolchain-wise. */
+/** Whether a Sitting Window or Make-up may open on `quiz`'s current Version, toolchain-wise (by its kind's rule, #196 — X7). */
 export async function checkToolchainForOpening(db: Queryable, quiz: GradedQuizRecord, now: Date): Promise<ToolchainOpenCheck> {
   // `toolchainOpenCheck` says the same — this only spares the Verifier a /health call.
   if (quiz.verifyStatus !== "passed") return NO_TOOLCHAIN_CHECK
-  return toolchainOpenCheck(quiz.verifyStatus, quiz.toolchain, await readIdentity(db, now))
+  return toolchainOpenCheck(
+    quiz.verifyStatus,
+    quiz.toolchain,
+    await readIdentity(db, now),
+    kindRules(quiz.kind).toolchainChangeRefuses
+  )
 }
 
 /**

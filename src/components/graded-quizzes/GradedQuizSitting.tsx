@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { FaCheckCircle, FaPlay } from "react-icons/fa"
 import type { StudentSittingPayload } from "@/lib/graded-quizzes/student-view"
+import { kindRules } from "@/lib/graded-quizzes/kind"
 import { GradedQuizResult } from "./GradedQuizResult"
 import { GradedQuizTaker } from "./GradedQuizTaker"
 
@@ -89,6 +90,7 @@ export function GradedQuizSitting({
       <GradedQuizTaker
         api={api}
         attempt={attempt}
+        antiCheat={kindRules(quiz.kind).antiCheat}
         clockOffset={clockOffset}
         onFinished={accept}
         onExpired={reload}
@@ -138,7 +140,9 @@ export function GradedQuizSitting({
           </li>
           {window.closesAt && <li>หน้าต่างสอบปิด {formatTime(window.closesAt)} — หมดเวลาไม่เกินเวลานี้</li>}
           <li>คำตอบบันทึกอัตโนมัติ และส่งอัตโนมัติเมื่อหมดเวลา</li>
-          <li>ช่องตอบแบบเขียนวางข้อความไม่ได้ — ระบบบันทึกทุกครั้งที่พยายามวาง และทุกครั้งที่สลับแท็บหรือหน้าต่าง ให้ผู้สอนเห็น</li>
+          {kindRules(quiz.kind).antiCheat && (
+            <li>ช่องตอบแบบเขียนวางข้อความไม่ได้ — ระบบบันทึกทุกครั้งที่พยายามวาง และทุกครั้งที่สลับแท็บหรือหน้าต่าง ให้ผู้สอนเห็น</li>
+          )}
         </ul>
       </div>
       {data.code.locked ? (

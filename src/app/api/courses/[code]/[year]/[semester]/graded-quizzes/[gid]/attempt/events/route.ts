@@ -7,6 +7,7 @@ import { recordAttemptEvent } from "@/lib/graded-quizzes/event-repository"
 import { parseStudentEvent } from "@/lib/graded-quizzes/events"
 import { findQuestion, getVersionContent } from "@/lib/graded-quizzes/repository"
 import { attemptStatus } from "@/lib/graded-quizzes/sitting"
+import { kindRules } from "@/lib/graded-quizzes/kind"
 
 type Params = { code: string; year: string; semester: string; gid: string }
 
@@ -23,6 +24,8 @@ export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, 
   const { attempt } = sitting
   if (!attempt) return sittingForbidden("ยังไม่ได้เริ่มทำ")
   if (attemptStatus(attempt, now).submitted) return sittingForbidden("ส่งแล้ว")
+  // No paste blocking or window-switch notes on a kind without them (the Exit Ticket, #196).
+  if (!kindRules(sitting.quiz.kind).antiCheat) return sittingForbidden("ไม่บันทึกเหตุการณ์นี้")
 
   const parsed = parseStudentEvent(await readJsonObject(req))
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })

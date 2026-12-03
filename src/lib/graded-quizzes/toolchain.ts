@@ -35,6 +35,8 @@ export type ToolchainOpenCheck = { refused: true; error: string } | { refused: f
 export const NO_TOOLCHAIN_CHECK: ToolchainOpenCheck = { refused: false, warning: null }
 
 export const TOOLCHAIN_CHANGED_ERROR = "ต้อง verify ใหม่ — ข้อสอบ Version นี้ verify กับ compiler หรือ Valgrind รุ่นอื่น"
+/** Opened anyway on such a Version, for a kind whose change only warns (`kindRules#toolchainChangeRefuses`, #196 — X7). */
+export const CHANGED_OPENS_WARNING = "ข้อสอบ Version นี้ verify กับ compiler หรือ Valgrind รุ่นอื่น — เปิดแล้ว ควร verify ใหม่"
 export const DIGEST_WARNING = "image ของ Verifier เปลี่ยน (compiler และ Valgrind รุ่นเดิม) — เปิดได้"
 const NEVER_SEEN_WARNING = "ตรวจรุ่นเครื่องมือไม่ได้ (ติดต่อ Verifier ไม่ได้)"
 const NO_VERSION_TOOLCHAIN_WARNING = "ตรวจรุ่นเครื่องมือไม่ได้ (Version นี้ไม่มีข้อมูลรุ่นที่ใช้ verify)"
@@ -42,18 +44,24 @@ const NO_VERSION_TOOLCHAIN_WARNING = "ตรวจรุ่นเครื่อ
 const seenTime = (iso: string) =>
   new Date(iso).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })
 
-/** Opening a Sitting Window or a Make-up on a Version verified with `version`. */
+/**
+ * Opening a Sitting Window or a Make-up on a Version verified with `version`.
+ * `changeRefuses` false (an Exit Ticket, #196) opens a changed toolchain with a warning.
+ */
 export function toolchainOpenCheck(
   status: VerifyStatus,
   version: VerifierToolchain | null,
-  reading: IdentityReading
+  reading: IdentityReading,
+  changeRefuses = true
 ): ToolchainOpenCheck {
   if (status !== "passed") return NO_TOOLCHAIN_CHECK
   const identity = reading.live ?? reading.seen?.identity ?? null
   if (!identity) return { refused: false, warning: NEVER_SEEN_WARNING }
   if (!version) return { refused: false, warning: NO_VERSION_TOOLCHAIN_WARNING }
   const match = compareToolchain(version, identity)
-  if (match === "changed") return { refused: true, error: TOOLCHAIN_CHANGED_ERROR }
+  if (match === "changed") {
+    return changeRefuses ? { refused: true, error: TOOLCHAIN_CHANGED_ERROR } : { refused: false, warning: CHANGED_OPENS_WARNING }
+  }
   if (!reading.live) {
     return { refused: false, warning: `ตรวจรุ่นเครื่องมือไม่ได้ ใช้ข้อมูลล่าสุดเมื่อ ${seenTime(reading.seen!.at)}` }
   }

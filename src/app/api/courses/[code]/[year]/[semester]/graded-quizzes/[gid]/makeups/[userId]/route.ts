@@ -11,6 +11,7 @@ import { loadStudentRecord, logTime, studentLabel } from "@/lib/graded-quizzes/s
 import { canOpenSitting } from "@/lib/graded-quizzes/verify-status"
 import { checkToolchainForOpening } from "@/lib/graded-quizzes/toolchain-check"
 import { NO_TOOLCHAIN_CHECK } from "@/lib/graded-quizzes/toolchain"
+import { kindRules } from "@/lib/graded-quizzes/kind"
 
 type Params = { code: string; year: string; semester: string; gid: string; userId: string }
 
@@ -28,13 +29,21 @@ const hasCountedAttempt = () =>
  * running Make-up attempt is never moved under them — and when it would open
  * on a Version not verified (#141) or verified on another compiler / Valgrind
  * (#179 — `reason: "toolchain-changed"`). Answers the Student's record, with a
- * `warning` when it opened on another image or with the Verifier down.
+ * `warning` when it opened on another image or with the Verifier down. A kind
+ * without Make-ups (the Exit Ticket, `kindRules`, #196) is refused (409).
  */
 export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" }, async (req, auth, { gid, userId }) => {
   const db = getDb()
   const now = new Date()
   const quiz = await findGradedQuizForCourse(db, auth.course, gid)
   if (!quiz) return gradedQuizNotFound()
+  const rules = kindRules(quiz.kind)
+  if (!rules.makeUps) {
+    return NextResponse.json(
+      { error: `${rules.label} ไม่มีการสอบย้อนหลัง`, reason: "no-makeups" },
+      { status: 409 }
+    )
+  }
   const id = parseId(userId)
   const before = id === null ? null : await loadStudentRecord(db, auth.course, quiz, id, now)
   if (id === null || !before) return gradedQuizNotFound()

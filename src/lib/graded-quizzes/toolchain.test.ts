@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { compareToolchain, toolchainOpenCheck, toolchainState } from "./toolchain"
+import { CHANGED_OPENS_WARNING, compareToolchain, toolchainOpenCheck, toolchainState } from "./toolchain"
 import type { VerifierToolchain } from "./verifier"
 
 const V: VerifierToolchain = {
@@ -33,6 +33,11 @@ describe("toolchainOpenCheck — opening a Sitting (#179, change doc §2.2)", ()
   it("refuses when the live compiler or Valgrind differs (test 7)", () => {
     expect(toolchainOpenCheck("passed", V, live({ ...V, compiler: "g++ 14" }))).toMatchObject({ refused: true })
     expect(toolchainOpenCheck("passed", V, live({ ...V, valgrind: "valgrind-3.24.0" }))).toMatchObject({ refused: true })
+    // A kind whose change only warns (the Exit Ticket, #196 — X7).
+    expect(toolchainOpenCheck("passed", V, live({ ...V, compiler: "g++ 14" }), false)).toEqual({
+      refused: false,
+      warning: CHANGED_OPENS_WARNING,
+    })
   })
 
   it("opens with a warning when only the image differs (test 8)", () => {

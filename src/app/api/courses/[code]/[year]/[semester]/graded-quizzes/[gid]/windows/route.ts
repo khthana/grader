@@ -11,6 +11,7 @@ import { settleQuiz } from "@/lib/graded-quizzes/grading-repository"
 import { setTimeLimitOverride, timePerPerson } from "@/lib/graded-quizzes/repository"
 import { findGradedQuizForCourse, gradedQuizNotFound, toolchainChanged } from "@/lib/graded-quizzes/route-helpers"
 import { checkToolchainForOpening } from "@/lib/graded-quizzes/toolchain-check"
+import { kindRules } from "@/lib/graded-quizzes/kind"
 import { listMakeups } from "@/lib/graded-quizzes/makeup-repository"
 import { sittingState } from "@/lib/graded-quizzes/sitting"
 import { OPEN_ON_CHANGED_WARNING, toolchainState } from "@/lib/graded-quizzes/toolchain"
@@ -76,8 +77,10 @@ function parseTimeLimit(v: unknown): TimeLimitChange {
  * Group's running attempts there. `timeLimitMin` null = the file's. All or nothing.
  * Opening needs a verified Version (`sittingOpenRefused`, #141) — else 409 —
  * verified on the Verifier's compiler and Valgrind (`toolchain.ts`, #179) — else
- * 409 `reason: "toolchain-changed"`; another image, or the Verifier down, opens
- * with a `warning`.
+ * 409 `reason: "toolchain-changed"` (an Exit Ticket opens with a `warning`, #196);
+ * another image, or the Verifier down, opens with a `warning`. An Exit Ticket's
+ * open also sets its close (`kindRules#defaultWindowMin`, #196). The 409 for a
+ * Version not verified carries its `versionNo` for the link to its verify report.
  */
 export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" }, async (req, auth, { gid }) => {
   const db = getDb()
@@ -99,11 +102,20 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
   if (body.windows !== undefined) {
     const stored = await listSittingWindows(db, quiz.id)
     const groups = await quizGroups(db, auth.course, stored)
-    const merged = mergeSittingWindowChanges(body.windows, { stored, groups, now })
+    const merged = mergeSittingWindowChanges(body.windows, {
+      stored,
+      groups,
+      now,
+      defaultWindowMin: kindRules(quiz.kind).defaultWindowMin,
+    })
     if (!merged.ok) return NextResponse.json({ error: merged.error }, { status: 400 })
     if (sittingOpenRefused(quiz.verifyStatus, stored, merged.windows)) {
       return NextResponse.json(
-        { error: "ข้อสอบ Version นี้ยัง verify ไม่ผ่าน — เปิดหน้าต่างสอบไม่ได้", verifyStatus: quiz.verifyStatus },
+        {
+          error: `Version ${quiz.versionNo} ยัง verify ไม่ผ่าน — เปิดหน้าต่างสอบไม่ได้`,
+          verifyStatus: quiz.verifyStatus,
+          versionNo: quiz.versionNo,
+        },
         { status: 409 }
       )
     }

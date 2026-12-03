@@ -30,7 +30,7 @@ export interface KindRules {
   antiCheat: boolean
   /** A changed toolchain refuses opening (409); else it only warns. */
   toolchainChangeRefuses: boolean
-  /** Opening now with no close time (or one already past) closes this many minutes later; null = stays open. */
+  /** A window opened with no close (or a past one) closes this many minutes after it actually opens (`mergeSittingWindowChanges`); null = none set. */
   defaultWindowMin: number | null
 }
 
