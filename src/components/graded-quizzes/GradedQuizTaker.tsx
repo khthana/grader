@@ -275,7 +275,9 @@ function QuestionCard({
     <div id={`q-${q.id}`} className="scroll-mt-24 rounded-xl border border-gray-200 bg-white p-5">
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold text-primary">ข้อ {no}.</span>
-        <span className="ml-auto text-xs text-slate-500">{q.points} คะแนน</span>
+        <span className="ml-auto text-xs text-slate-500">
+          {q.type === "short" && q.notScored ? "ไม่คิดคะแนน" : `${q.points} คะแนน`}
+        </span>
       </div>
       <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{q.prompt}</p>
       {q.code && (

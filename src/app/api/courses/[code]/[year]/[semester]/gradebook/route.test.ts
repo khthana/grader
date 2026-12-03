@@ -4,7 +4,7 @@ import { GET } from "./route"
 import { courseFixture, setDisabledFeatures, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
-import { seedAttempt, seedGradedQuiz } from "@/lib/test-support/graded-quiz"
+import { seedAttempt, seedExitTicket, seedGradedQuiz } from "@/lib/test-support/graded-quiz"
 import { saveAttemptAnswers } from "@/lib/graded-quizzes/attempt-repository"
 import { saveShortReview } from "@/lib/graded-quizzes/grading-repository"
 import { setGradedQuizReleased } from "@/lib/graded-quizzes/repository"
@@ -71,6 +71,18 @@ describe("GET gradebook — sections per Feature (#146)", () => {
     expect(row(s2.id)).toMatchObject({ scores: { [released]: null }, pending: { [released]: 0 }, category: 0 })
     expect(row(s1.id).pending).toEqual({ [released]: 0 }) // a blank short answer is 0, not waiting
     expect(Object.keys(row(s1.id).scores)).not.toContain(String(unreleased))
+  })
+
+  it("X2: a released Exit Ticket never reaches the Gradebook, the Scorebook or the Category Score (#195)", async () => {
+    const before = (await read()).body.gradedQuiz
+    const exit = await seedExitTicket(f.db, f.course, f.ins.id)
+    await sat(exit, s1.id, { E1: "B", E2: "ตอบ" })
+    await setGradedQuizReleased(f.db, exit, new Date())
+    const after = (await read()).body.gradedQuiz
+    expect(after).toEqual(before)
+    const course = (await getCourseByKey(f.db, f.course))!
+    const scorebook = await loadGradedQuizSection(f.db, course, new Date(), { userId: s1.id })
+    expect(scorebook.quizzes.map((q) => q.id)).toEqual([released])
   })
 
   it("Programming off → gradebook null, the Graded Quiz section stays", async () => {

@@ -9,6 +9,7 @@ import type { Queryable } from "@/lib/db"
 import type { CourseRecord } from "@/lib/courses/types"
 import { listQuizScores, settleQuiz } from "./grading-repository"
 import { listLiveRoster } from "./live"
+import { kindRules } from "./kind"
 import { listGradedQuizzes } from "./repository"
 import { buildGradedQuizSection, type GradedQuizSection } from "./scores"
 import { scoreTotals } from "./scoring"
@@ -20,7 +21,10 @@ export async function loadGradedQuizSection(
   now: Date,
   opts: { userId?: number } = {}
 ): Promise<GradedQuizSection> {
-  const released = (await listGradedQuizzes(db, course)).filter((q) => q.releasedAt !== null)
+  // Only kinds that count toward the grade (#195): an Exit Ticket never reaches it.
+  const released = (await listGradedQuizzes(db, course)).filter(
+    (q) => q.releasedAt !== null && kindRules(q.kind).countsTowardGrade
+  )
   const quizzes = []
   for (const q of released) {
     const attempts = await settleQuiz(db, q.id, now)

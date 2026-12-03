@@ -4,6 +4,7 @@ import { ANSWER_KEY_FIELDS, attemptForStudent, resultFor, sectionsForStudent } f
 import { gradeAttempt } from "./scoring"
 import { drawAttempt, fileOrderDraw, type AttemptDraw } from "./randomize"
 import w03 from "./fixtures/w03-quiz.json"
+import exitTicket from "./fixtures/exit-ticket.json"
 
 function w03Content(): GradedQuizContent {
   const parsed = parseGradedQuizImport(w03, { language: "cpp" })
@@ -239,5 +240,34 @@ describe("resultFor — the result of a graded attempt (#140)", () => {
     expect(result.sections[1].questions.map((q) => q.id)).toEqual(["B2", "B1a", "B1b"])
     const b1a = result.sections[1].questions[1]
     expect(b1a.type === "mcq" && b1a.choices.map((c) => `${c.letter}=${c.id}`)).toEqual(["A=C", "B=B", "C=A", "D=D"])
+  })
+})
+
+describe("an Exit Ticket's short answer is not scored (#195)", () => {
+  const parsed = parseGradedQuizImport(exitTicket, { language: "cpp" })
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors))
+  const content = parsed.quiz
+  const attempt = { ...fileOrderDraw(content), answers: { E1: "B", E2: "อ่านค่าที่ไม่ได้กำหนดเป็น UB" } }
+  const scores = gradeAttempt(content, attempt)
+  const e2 = (r: ReturnType<typeof resultFor>) => r!.sections.flatMap((s) => s.questions).find((q) => q.id === "E2")!
+
+  it("X6: while sitting, the questions carry no answer-key field; E2 is shown as not scored", () => {
+    const shown = sectionsForStudent(content, fileOrderDraw(content))
+    const keys = allKeys(JSON.parse(JSON.stringify(shown)))
+    for (const field of ANSWER_KEY_FIELDS) expect(keys.has(field), field).toBe(false)
+    expect(shown[0].questions.find((q) => q.id === "E2")).toMatchObject({ type: "short", notScored: true })
+  })
+
+  it("X6: no result for a Student before release", () => {
+    expect(resultFor({ staff: false }, { releasedAt: null }, content, attempt, scores)).toBeNull()
+  })
+
+  it("after release: the total is out of E1, E2 shows the sample marked not scored — never the rubric", () => {
+    const result = resultFor({ staff: false }, { releasedAt: "2026-12-03T00:00:00.000Z" }, content, attempt, scores)
+    expect(result).toMatchObject({ earned: 1, max: 1, pending: 0 })
+    const q = e2(result)
+    expect(q).toMatchObject({ earned: 0, key: { type: "short", notScored: true, sample: expect.stringContaining("undefined behavior") } })
+    expect(q.key.type === "short" && q.key.rubric).toEqual([])
+    expect(JSON.stringify(result)).not.toContain("บอกว่าอ่านค่าที่ไม่ได้กำหนด")
   })
 })

@@ -11,7 +11,8 @@ export type ShortQuestion = Extract<GradedQuestion, { type: "short" }>
 /** The short question `questionId` of a Version, or null (absent, or another type). */
 export function findShortQuestion(content: GradedQuizContent, questionId: string): ShortQuestion | null {
   for (const s of content.sections) {
-    for (const q of s.questions) if (q.id === questionId && q.type === "short") return q
+    // A not-scored short (an Exit Ticket's, #195) has nothing to review.
+    for (const q of s.questions) if (q.id === questionId && q.type === "short" && !q.notScored) return q
   }
   return null
 }

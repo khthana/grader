@@ -24,7 +24,7 @@ export function shortQuestions(content: GradedQuizContent): ShortQuestionInfo[] 
   return content.sections
     .flatMap((s) => s.questions)
     .flatMap((q, i) =>
-      q.type === "short"
+      q.type === "short" && !q.notScored
         ? [{ id: q.id, no: i + 1, prompt: q.prompt, code: q.code, points: q.points, rubric: q.rubric, sample: q.sample }]
         : []
     )

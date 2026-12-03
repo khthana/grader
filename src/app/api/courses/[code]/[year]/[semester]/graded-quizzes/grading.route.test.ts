@@ -9,7 +9,7 @@ import { GET as GET_RELEASE, PUT as PUT_RELEASE } from "./[gid]/release/route"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
-import { seedAttempt, seedGradedQuiz } from "@/lib/test-support/graded-quiz"
+import { seedAttempt, seedExitTicket, seedGradedQuiz } from "@/lib/test-support/graded-quiz"
 import { saveAttemptAnswers, submitAttempt } from "@/lib/graded-quizzes/attempt-repository"
 import { assignInstructor, createCourse } from "@/lib/courses/repository"
 import { assignRole, createUser } from "@/lib/users/repository"
@@ -79,6 +79,19 @@ describe("Graded Quiz short-answer review by rubric (#142)", () => {
 
     const named = await queue(f.ta.email, "?names=1")
     expect(named.body.items.map((i: { student: { userId: number } }) => i.student.userId)).toEqual([s1.id, s2.id])
+  })
+
+  it("X3: an Exit Ticket's short answers never reach the queue, and release has nothing to warn about (#195)", async () => {
+    quizId = await seedExitTicket(f.db, f.course, f.ins.id)
+    const a = await seedAttempt(f.db, f.course, quizId, s1.id, { startedMinAgo: 5, deadlineInMs: 60_000 })
+    await saveAttemptAnswers(f.db, a.id, { E1: "B", E2: "อ่านค่าที่ไม่ได้กำหนด" })
+    await submitAttempt(f.db, a.id, new Date(), "user")
+
+    expect((await call(LIST as Handler, "GET", f.ins.email)).body.questions).toEqual([])
+    expect((await call(QUEUE as Handler, "GET", f.ins.email, undefined, { qid: "E2" })).status).toBe(404)
+    expect((await call(GET_RELEASE as Handler, "GET", f.ins.email)).body.warnings).toEqual([])
+    attemptOf.set(s1.id, a.id)
+    expect((await review(s1, { rubricIds: ["r1"] }, f.ins.email, "E2")).status).toBe(404)
   })
 
   it("the question picker counts what is left per short question", async () => {

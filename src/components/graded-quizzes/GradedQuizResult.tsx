@@ -34,6 +34,9 @@ export function GradedQuizResult({ result, tools }: { result: StudentResult; too
   )
 }
 
+/** An Exit Ticket's short answer (#195): no score at all, shown with the sample answer. */
+const isNotScored = (q: ResultQuestion) => q.key.type === "short" && q.key.notScored === true
+
 function ResultCard({ q, no, tools }: { q: ResultQuestion; no: number; tools?: ReactNode }) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5">
@@ -42,17 +45,23 @@ function ResultCard({ q, no, tools }: { q: ResultQuestion; no: number; tools?: R
           <span className="mr-2 font-semibold">{no}.</span>
           {q.prompt}
         </p>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
-            q.earned === null
-              ? "bg-amber-100 text-amber-800"
-              : q.earned === q.points
-                ? "bg-green-100 text-green-800"
-                : "bg-slate-100 text-slate-700"
-          }`}
-        >
-          {q.earned === null ? "รอตรวจ" : q.earned} / {q.points}
-        </span>
+        {isNotScored(q) ? (
+          <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+            ไม่คิดคะแนน
+          </span>
+        ) : (
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
+              q.earned === null
+                ? "bg-amber-100 text-amber-800"
+                : q.earned === q.points
+                  ? "bg-green-100 text-green-800"
+                  : "bg-slate-100 text-slate-700"
+            }`}
+          >
+            {q.earned === null ? "รอตรวจ" : q.earned} / {q.points}
+          </span>
+        )}
       </div>
       {q.code && (
         <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-slate-100">{q.code}</pre>
@@ -144,6 +153,12 @@ function Answer({ q }: { q: ResultQuestion }) {
         <p className="text-slate-400">(ไม่ได้ตอบ)</p>
       )}
       {q.key.type === "short" && q.key.reviewed && <ShortReview review={q.key} />}
+      {isNotScored(q) && q.key.type === "short" && q.key.sample && (
+        <div className="rounded-lg bg-slate-50 p-3">
+          <p className="text-xs font-medium text-slate-500">แนวคำตอบ</p>
+          <p className="mt-1 whitespace-pre-wrap text-slate-700">{q.key.sample}</p>
+        </div>
+      )}
     </div>
   )
 }

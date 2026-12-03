@@ -6,7 +6,7 @@
 // with the JSON path it was found at. Pure: no DB, no I/O.
 
 import { supportsQuizVerifier } from "@/lib/languages"
-import { isGradedQuizKind, parseKind, type GradedQuizKind } from "./kind"
+import { isGradedQuizKind, kindRules, parseKind, type GradedQuizKind } from "./kind"
 
 export interface GradedChoice {
   /** The file's letter — stable whatever order a Student is shown. */
@@ -61,7 +61,18 @@ export type GradedQuestion =
   | (QuestionBase & { type: "mcq"; choices: GradedChoice[]; verify: McqVerify | null })
   | (QuestionBase & { type: "trace"; scoring: TraceScoring; variants: TraceVariant[] })
   | (QuestionBase & { type: "fill"; template: string; blanks: FillBlank[] })
-  | (QuestionBase & { type: "short"; maxChars: number | null; rubric: RubricItem[]; sample: string })
+  | (QuestionBase & {
+      type: "short"
+      maxChars: number | null
+      rubric: RubricItem[]
+      sample: string
+      /**
+       * Not scored at all (#195): set by the parser on a kind whose short answers
+       * aren't scored (`kindRules`, the Exit Ticket), with `points` 0 whatever the
+       * file says. Absent = scored and reviewed as usual.
+       */
+      notScored?: true
+    })
 
 export type GradedQuestionType = GradedQuestion["type"]
 
@@ -136,7 +147,6 @@ export function parseGradedQuizImport(
   } else if (!isGradedQuizKind(input.kind)) {
     c.add("kind", "kind ต้องเป็น \"quiz\" หรือ \"exit\" (Exit Ticket)")
   }
-  const kind = parseKind(input.kind)
 
   const key = text(input.key)
   if (!key) c.add("key", "ต้องมี key")
@@ -154,7 +164,9 @@ export function parseGradedQuizImport(
 
   const language = parseLanguage(input.language, course.language, c)
   const shuffle = parseShuffle(input.shuffle, c)
-  const sections = parseSections(input, course.language, c)
+  const parsedSections = parseSections(input, course.language, c)
+  const kind = parseKind(input.kind)
+  const sections = kindRules(kind).scoresShortAnswers ? parsedSections : withShortsNotScored(parsedSections)
 
   const notices: string[] = []
   if (Array.isArray(input.background) && input.background.length > 0) {
@@ -186,6 +198,13 @@ export function parseGradedQuizImport(
     },
   }
 }
+
+/** Every short question not scored, 0 points (#195) — the file's points are ignored. */
+const withShortsNotScored = (sections: GradedQuizSection[]): GradedQuizSection[] =>
+  sections.map((s) => ({
+    ...s,
+    questions: s.questions.map((q) => (q.type === "short" ? { ...q, points: 0, notScored: true as const } : q)),
+  }))
 
 function parseLanguage(value: unknown, courseLanguage: string, c: Collector) {
   if (value === undefined || value === null) return null

@@ -52,7 +52,12 @@ export type StudentQuestion =
       template: string
       blanks: { id: string; kind: "select" | "text"; options: string[] }[]
     })
-  | (StudentQuestionBase & { type: "short"; maxChars: number | null })
+  | (StudentQuestionBase & {
+      type: "short"
+      maxChars: number | null
+      /** An Exit Ticket's short answer (#195): shown as "ไม่คิดคะแนน", not as points. */
+      notScored?: true
+    })
 
 export interface StudentSection {
   id: string
@@ -89,7 +94,7 @@ function questionForStudent(q: GradedQuestion, draw: AttemptDraw): StudentQuesti
         blanks: q.blanks.map((b) => ({ id: b.id, kind: b.kind, options: b.kind === "select" ? [...b.options] : [] })),
       }
     case "short":
-      return { ...base, type: "short", maxChars: q.maxChars }
+      return { ...base, type: "short", maxChars: q.maxChars, ...(q.notScored ? { notScored: true as const } : {}) }
     default:
       return null
   }
@@ -120,6 +125,12 @@ export type ResultKey =
       adjusted: boolean
       rubric: { id: string; text: string; points: number; earned: boolean }[]
       comment: string
+      /**
+       * An Exit Ticket's short answer (#195): not scored, so no rubric (staff
+       * only) — the file's sample answer instead.
+       */
+      notScored?: true
+      sample?: string
     }
 
 export type ResultQuestion = StudentQuestion & {
@@ -169,6 +180,9 @@ function resultKey(q: GradedQuestion, score: QuestionScore | undefined): ResultK
     case "trace":
       return { type: "trace", diff: detail?.type === "trace" ? detail.diff : [] }
     case "short": {
+      if (q.notScored) {
+        return { type: "short", reviewed: false, adjusted: false, rubric: [], comment: "", notScored: true, sample: q.sample }
+      }
       // The review's reason and reviewer stay with staff (the review queue).
       const review = score?.review ?? null
       return {

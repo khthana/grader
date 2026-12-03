@@ -127,6 +127,8 @@ export function scoreAnswer(question: GradedQuestion, variantId: string | null, 
     case "trace":
       return scoreTrace(question, variantId, text)
     case "short":
+      // An Exit Ticket's short answer (#195) carries no score: never pending.
+      if (question.notScored) return { points: 0, max: 0, detail: { type: "short" } }
       return { points: text.trim() === "" ? 0 : null, max: question.points, detail: { type: "short" } }
   }
 }
