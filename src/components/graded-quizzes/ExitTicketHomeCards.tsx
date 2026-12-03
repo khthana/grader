@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react"
 import { FaCheckCircle, FaPlay, FaTicketAlt } from "react-icons/fa"
 import { homeCards } from "@/lib/graded-quizzes/home-card"
 import { kindRules } from "@/lib/graded-quizzes/kind"
+import { UngradedBadge } from "./UngradedBadge"
 import type { StudentGradedQuizItem } from "@/lib/graded-quizzes/student-view"
 
 /** How often the cards are read again — one goes once its window closes. */
@@ -102,6 +103,7 @@ function ExitTicketCard({
         <FaTicketAlt className="h-4 w-4 text-amber-700" />
         <span className="text-sm font-semibold text-amber-900">{kindRules(q.kind).label} เปิดอยู่</span>
         <span className="text-sm text-slate-700">{q.title}</span>
+        <UngradedBadge kind={q.kind} />
         {q.closesAt && <span className="ml-auto text-xs text-slate-500">ปิด {formatClock(q.closesAt)} น.</span>}
       </div>
       {q.status === "open" && locked && <p className="mt-3 text-sm text-red-700">{error}</p>}

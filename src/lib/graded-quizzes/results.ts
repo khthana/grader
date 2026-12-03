@@ -25,8 +25,8 @@ export interface ResultRow extends LiveStudent {
 }
 
 export interface QuizResults {
-  /** In file order, numbered as staff read the Version. */
-  questions: { id: string; no: number; type: string; max: number }[]
+  /** In file order, numbered as staff read the Version; `notScored` = an Exit Ticket's short question, no score to show (#195). */
+  questions: { id: string; no: number; type: string; max: number; notScored?: true }[]
   rows: ResultRow[]
 }
 
@@ -43,7 +43,13 @@ export function quizResults(
 ): QuizResults {
   const questions = input.content.sections
     .flatMap((s) => s.questions)
-    .map((q, i) => ({ id: q.id, no: i + 1, type: q.type, max: q.points }))
+    .map((q, i) => ({
+      id: q.id,
+      no: i + 1,
+      type: q.type,
+      max: q.points,
+      ...(q.type === "short" && q.notScored ? { notScored: true as const } : {}),
+    }))
   const attemptOf = new Map(input.attempts.map((a) => [a.userId, a]))
   const rows = input.roster.map((r): ResultRow => {
     const student = liveStudent(r)

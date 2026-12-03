@@ -8,6 +8,7 @@ import type { StudentGradedQuizItem } from "@/lib/graded-quizzes/student-view"
 import { GradedQuizzesTable } from "@/components/graded-quizzes/GradedQuizzesTable"
 import { SittingStatusBadge } from "@/components/graded-quizzes/SittingStatusBadge"
 import { formatTerm } from "@/lib/courses/term"
+import { UngradedBadge } from "@/components/graded-quizzes/UngradedBadge"
 import { DEFAULT_GRADED_QUIZ_KIND, GRADED_QUIZ_KINDS, kindRules, parseKind, type GradedQuizKind } from "@/lib/graded-quizzes/kind"
 
 interface PageProps {
@@ -87,36 +88,43 @@ function StudentList({
   coursePath: string
   kind: GradedQuizKind
 }) {
+  const badge = <UngradedBadge kind={kind} className="mb-3" />
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
-        ยังไม่มี {kindRules(kind).label} ที่เปิดให้ทำ
-      </div>
+      <>
+        {badge}
+        <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
+          ยังไม่มี {kindRules(kind).label} ที่เปิดให้ทำ
+        </div>
+      </>
     )
   }
   return (
-    <ul className="flex flex-col gap-3">
-      {items.map((q) => (
-        <li key={q.id}>
-          <Link
-            href={`${coursePath}/graded-quizzes/${q.id}`}
-            className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4 transition hover:border-secondary"
-          >
-            <div className="flex-1">
-              <p className="font-medium text-slate-800">{q.title}</p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {q.weekNo ? `สัปดาห์ที่ ${q.weekNo} · ` : ""}
-                {q.timeLimitMin} นาที
-                {q.closesAt && ` · ปิด ${new Date(q.closesAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}`}
-              </p>
-            </div>
-            {q.released && q.status === "submitted" && (
-              <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">ประกาศผลแล้ว</span>
-            )}
-            <SittingStatusBadge status={q.status} />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      {badge}
+      <ul className="flex flex-col gap-3">
+        {items.map((q) => (
+          <li key={q.id}>
+            <Link
+              href={`${coursePath}/graded-quizzes/${q.id}`}
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4 transition hover:border-secondary"
+            >
+              <div className="flex-1">
+                <p className="font-medium text-slate-800">{q.title}</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {q.weekNo ? `สัปดาห์ที่ ${q.weekNo} · ` : ""}
+                  {q.timeLimitMin} นาที
+                  {q.closesAt && ` · ปิด ${new Date(q.closesAt).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })}`}
+                </p>
+              </div>
+              {q.released && q.status === "submitted" && (
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">ประกาศผลแล้ว</span>
+              )}
+              <SittingStatusBadge status={q.status} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

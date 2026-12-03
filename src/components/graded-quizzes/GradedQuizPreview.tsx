@@ -58,7 +58,9 @@ function QuestionCard({ no, question: q, showKey }: { no: number; question: Grad
         <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-500">{q.id}</span>
         <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs text-secondary">{QUESTION_TYPE_LABELS[q.type]}</span>
         {q.topic && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{q.topic}</span>}
-        <span className="ml-auto text-xs text-slate-500">{q.points} คะแนน</span>
+        <span className="ml-auto text-xs text-slate-500">
+          {q.type === "short" && q.notScored ? "ไม่คิดคะแนน" : `${q.points} คะแนน`}
+        </span>
         {q.type === "trace" && q.variants.length > 1 && (
           <select
             value={variant?.id}
@@ -197,7 +199,8 @@ function AnswerKey({ question: q, variant }: { question: GradedQuestion; variant
           <ul className="list-disc pl-5">
             {q.rubric.map((r) => (
               <li key={r.id}>
-                {r.text} ({r.points} คะแนน)
+                {r.text}
+                {!q.notScored && ` (${r.points} คะแนน)`}
               </li>
             ))}
           </ul>

@@ -97,6 +97,15 @@ describe("the Exit Ticket report (#198)", () => {
   const ub = choiceId(c, "ไม่กำหนด")
   const zero = choiceId(c, "0 เสมอ")
 
+  it("the results table marks the short question as not scored — no score shown for it", () => {
+    const { results } = build(c, [{ E1: ub, E2: "ตอบ" }])
+    expect(results.questions.map((q) => [q.id, q.notScored ?? false])).toEqual([
+      ["E1", false],
+      ["E2", true],
+      ["E3", false],
+    ])
+  })
+
   it("counts submitted out of enrolled", () => {
     const { report } = build(c, [{ E1: ub }, { E1: zero }, undefined])
     expect(report.overview).toEqual({ enrolled: 3, submitted: 2 })

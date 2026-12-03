@@ -146,7 +146,7 @@ export function GradedQuizResults({
               {results.questions.map((q) => (
                 <th key={q.id} className="px-2 py-2 text-right font-medium" title={q.id}>
                   {q.no}
-                  <span className="block text-[10px] font-normal text-slate-400">/{q.max}</span>
+                  <span className="block text-[10px] font-normal text-slate-400">{q.notScored ? "ไม่คิดคะแนน" : `/${q.max}`}</span>
                 </th>
               ))}
               <th className="px-3 py-2 text-right font-medium">รวม</th>
@@ -180,7 +180,7 @@ export function GradedQuizResults({
                   const p = r.scores[q.id]
                   return (
                     <td key={q.id} className="px-2 py-2 text-right tabular-nums">
-                      {p === undefined ? (
+                      {p === undefined || q.notScored ? (
                         <span className="text-slate-300">–</span>
                       ) : p === null ? (
                         <span className="text-amber-700">รอ</span>
