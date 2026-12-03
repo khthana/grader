@@ -32,6 +32,8 @@ export interface KindRules {
   toolchainChangeRefuses: boolean
   /** A window opened with no close (or a past one) closes this many minutes after it actually opens (`mergeSittingWindowChanges`); null = none set. */
   defaultWindowMin: number | null
+  /** While its window is open, a Student's course home shows its card with the Access Code box (#197). */
+  homeCard: boolean
 }
 
 const RULES: Record<GradedQuizKind, KindRules> = {
@@ -44,6 +46,7 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     antiCheat: true,
     toolchainChangeRefuses: true,
     defaultWindowMin: null,
+    homeCard: false,
   },
   exit: {
     label: "Exit Ticket",
@@ -54,6 +57,7 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     antiCheat: false,
     toolchainChangeRefuses: false,
     defaultWindowMin: 10,
+    homeCard: true,
   },
 }
 

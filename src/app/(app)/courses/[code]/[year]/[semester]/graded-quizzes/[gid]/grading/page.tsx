@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db"
 import { findGradedQuizForCourse } from "@/lib/graded-quizzes/route-helpers"
 import { GradedQuizGrading } from "@/components/graded-quizzes/GradedQuizGrading"
 import { formatTerm } from "@/lib/courses/term"
+import { kindRules } from "@/lib/graded-quizzes/kind"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; gid: string }>
@@ -28,7 +29,7 @@ export default async function GradedQuizGradingPage({ params, searchParams }: Pa
       <CrumbLabels names={{ "[gid]": quiz.title }} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">ตรวจข้อตอบสั้น · {quiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Quiz</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · {kindRules(quiz.kind).label}</p>
       </div>
       <GradedQuizGrading
         courseSlug={courseSlugString(slug)}

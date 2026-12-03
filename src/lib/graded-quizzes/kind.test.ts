@@ -12,6 +12,7 @@ describe("kindRules — how a Graded Quiz kind differs (#193)", () => {
       antiCheat: true,
       toolchainChangeRefuses: true,
       defaultWindowMin: null,
+      homeCard: false,
     })
   })
 
@@ -25,6 +26,7 @@ describe("kindRules — how a Graded Quiz kind differs (#193)", () => {
       antiCheat: false,
       toolchainChangeRefuses: false,
       defaultWindowMin: 10,
+      homeCard: true,
     })
   })
 

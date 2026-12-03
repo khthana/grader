@@ -10,6 +10,7 @@ import { resolveStudentSitting } from "@/lib/graded-quizzes/student-access"
 import { GradedQuizDetail } from "@/components/graded-quizzes/GradedQuizDetail"
 import { GradedQuizSitting } from "@/components/graded-quizzes/GradedQuizSitting"
 import { formatTerm } from "@/lib/courses/term"
+import { kindRules } from "@/lib/graded-quizzes/kind"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; gid: string }>
@@ -35,7 +36,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
         <CrumbLabels names={{ "[gid]": sitting.quiz.title }} />
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-primary">{sitting.quiz.title}</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Quiz</p>
+          <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · {kindRules(sitting.quiz.kind).label}</p>
         </div>
         <GradedQuizSitting
           courseSlug={courseSlugString(slug)}
@@ -56,7 +57,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
       <CrumbLabels names={{ "[gid]": gradedQuiz.title }} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">{gradedQuiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Quiz</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · {kindRules(gradedQuiz.kind).label}</p>
       </div>
       <GradedQuizDetail
         gradedQuiz={gradedQuiz}

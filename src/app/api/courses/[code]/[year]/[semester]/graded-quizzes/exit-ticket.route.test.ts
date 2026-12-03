@@ -6,8 +6,13 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { NextRequest, type NextResponse } from "next/server"
 import { POST as START } from "./[gid]/attempt/route"
 import { POST as EVENT } from "./[gid]/attempt/events/route"
+import { POST as SUBMIT } from "./[gid]/attempt/submit/route"
 import { PUT as PUT_WINDOWS } from "./[gid]/windows/route"
 import { PUT as MAKEUP } from "./[gid]/makeups/[userId]/route"
+import { GET as LIST } from "./route"
+import { createCourse } from "@/lib/courses/repository"
+import { createEnrollment } from "@/lib/enrollments/repository"
+import { homeCards } from "@/lib/graded-quizzes/home-card"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
@@ -192,6 +197,41 @@ describe("Running an Exit Ticket in class (#196)", () => {
       const deadline = Date.parse(res.body.attempt.deadlineAt)
       expect(deadline - Date.now()).toBeLessThanOrEqual(7 * MINUTE)
       expect(deadline - Date.now()).toBeGreaterThan(6 * MINUTE)
+    })
+  })
+
+  describe("the course home card (#197)", () => {
+    const cards = async (email: string) => homeCards((await call(LIST as Handler, "GET", email)).body.gradedQuizzes)
+
+    it("shows while the window is open for the Student's Group, ส่งแล้ว after submitting, gone once closed", async () => {
+      expect(await cards(student.email)).toEqual([])
+      await setSittingWindow(f.db, quizId, "1", "open")
+      expect(await cards(student.email)).toEqual([expect.objectContaining({ id: quizId, status: "open" })])
+      await start(ACCESS_CODE)
+      expect((await cards(student.email))[0].status).toBe("in-progress")
+      await call(SUBMIT as Handler, "POST", student.email)
+      expect((await cards(student.email))[0].status).toBe("submitted")
+      await setSittingWindow(f.db, quizId, "1", "closed")
+      expect(await cards(student.email)).toEqual([])
+    })
+
+    it("another Group's open window shows nothing", async () => {
+      await setSittingWindow(f.db, quizId, "2", "open")
+      expect(await cards(student.email)).toEqual([])
+    })
+
+    it("another course's open Exit Ticket never shows", async () => {
+      const other = await createCourse(f.db, { code: "C02", year: 2567, semester: 1, nameTh: "ข", nameEn: "B" })
+      await createEnrollment(f.db, {
+        userId: student.id,
+        courseCode: other.code,
+        courseYear: other.year,
+        courseSemester: other.semester,
+        studyGroup: "1",
+      })
+      const otherId = await seedExitTicket(f.db, other, f.ins.id)
+      await setSittingWindow(f.db, otherId, "1", "open")
+      expect(await cards(student.email)).toEqual([])
     })
   })
 
