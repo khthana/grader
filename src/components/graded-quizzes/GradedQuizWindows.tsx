@@ -7,7 +7,8 @@ import { RoundStateBadge } from "@/components/quizzes/RoundStateBadge"
 import type { SittingWindowRow } from "@/lib/graded-quizzes/windows"
 import { windowSummary } from "@/lib/windows/summary"
 import { WindowEditor, WindowLine, windowButton as button } from "@/components/windows/WindowLine"
-import { formatInstant, fromLocalInput, toLocalInput } from "./local-time"
+import { editedTimes } from "@/components/windows/edited-times"
+import { formatInstant, toLocalInput } from "./local-time"
 
 type Draft = { opensAt: string; closesAt: string }
 type WindowChange = { groupKey: string; opensAt?: string | null; closesAt?: string | null }
@@ -28,7 +29,7 @@ const TIME_FIELDS = [
   { key: "closesAt", label: "เวลาปิด" },
 ] as const
 
-const toChange = (d: Draft) => ({ opensAt: fromLocalInput(d.opensAt), closesAt: fromLocalInput(d.closesAt) })
+const TIME_KEYS = TIME_FIELDS.map((f) => f.key)
 
 /**
  * Sitting Windows per Group (#136), compact (#191): one summary line per Group —
@@ -150,13 +151,13 @@ export function GradedQuizWindows({
                       onDraft={(patch) => setEditing({ ...editing, draft: { ...editing.draft, ...patch } })}
                       onSave={() =>
                         save(
-                          { windows: [{ groupKey: g.groupKey, ...toChange(editing.draft) }] },
+                          { windows: [{ groupKey: g.groupKey, ...editedTimes(g, editing.draft, TIME_KEYS) }] },
                           `บันทึกหน้าต่าง ${g.label} แล้ว`
                         )
                       }
                       onApplyAll={() =>
                         save(
-                          { windows: data.groups.map((r) => ({ groupKey: r.groupKey, ...toChange(editing.draft) })) },
+                          { windows: data.groups.map((r) => ({ groupKey: r.groupKey, ...editedTimes(r, editing.draft, TIME_KEYS) })) },
                           "ใช้ช่วงเวลานี้กับทุกกลุ่มแล้ว"
                         )
                       }

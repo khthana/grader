@@ -7,7 +7,8 @@ import { RoundStateBadge } from "./RoundStateBadge"
 import type { WindowGridRow, WindowSlot } from "@/lib/quizzes/windows"
 import { windowSummary } from "@/lib/windows/summary"
 import { WindowEditor, WindowLine } from "@/components/windows/WindowLine"
-import { formatInstant, fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
+import { formatInstant, toLocalInput } from "@/components/graded-quizzes/local-time"
+import { editedTimes } from "@/components/windows/edited-times"
 
 const ROUNDS = QUIZ_ROUNDS.map((round) => ({ round, label: QUIZ_ROUND_LABEL[round] }))
 
@@ -20,6 +21,7 @@ const TIME_FIELDS = [
   { key: "opensAt", label: "เวลาเปิด" },
   { key: "closesAt", label: "เวลาปิด" },
 ] as const
+const TIME_KEYS = TIME_FIELDS.map((f) => f.key)
 
 /**
  * Round Windows per Group (#91), compact (#190): one summary line per Group ×
@@ -114,13 +116,13 @@ export function QuizWindowsGrid({
                           onDraft={(patch) => setEditing({ ...editing, draft: { ...editing.draft, ...patch } })}
                           onSave={() =>
                             save(
-                              [{ round, groupKey: row.groupKey, ...toChange(editing.draft) }],
+                              [{ round, groupKey: row.groupKey, ...editedTimes(slot, editing.draft, TIME_KEYS) }],
                               `บันทึก ${where} แล้ว`
                             )
                           }
                           onApplyAll={() =>
                             save(
-                              rows.map((r) => ({ round, groupKey: r.groupKey, ...toChange(editing.draft) })),
+                              rows.map((r) => ({ round, groupKey: r.groupKey, ...editedTimes(r.windows[round], editing.draft, TIME_KEYS) })),
                               `ใช้ช่วงเวลา ${label} กับทุกกลุ่มแล้ว`
                             )
                           }
@@ -158,5 +160,3 @@ export function QuizWindowsGrid({
     </div>
   )
 }
-
-const toChange = (d: Draft) => ({ opensAt: fromLocalInput(d.opensAt), closesAt: fromLocalInput(d.closesAt) })
