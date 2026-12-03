@@ -112,7 +112,11 @@ describe("Lab Windows, Lab Submissions and the Student result (#161)", () => {
       const res = await openFor("1")
       expect(res.status).toBe(200)
       expect(res.body.groups[0]).toMatchObject({ groupKey: "1", state: "open" })
-      expect(await lastLog()).toMatchObject({ action: "lab.window", targetId: labId, detail: "กลุ่ม 1" })
+      const log = await lastLog()
+      expect(log).toMatchObject({ action: "lab.window", targetId: labId })
+      expect(log?.detail).toMatch(/^กลุ่ม 1: เปิด \d{1,2} \S+ \d{2} \d{2}:\d{2} กำหนดส่ง \d{1,2} \S+ \d{2} \d{2}:\d{2} ปิด \d{1,2} \S+ \d{2} \d{2}:\d{2}$/)
+      await setWindow("1", { dueAt: null })
+      expect((await lastLog())?.detail).toBe("กลุ่ม 1: กำหนดส่ง ล้าง")
     })
 
     it("a Version that failed its Fixtures can't open one either", async () => {

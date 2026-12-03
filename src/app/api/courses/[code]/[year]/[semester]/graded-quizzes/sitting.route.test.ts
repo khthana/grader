@@ -90,7 +90,8 @@ describe("Graded Quiz sittings — windows, start, autosave, submit (#136)", () 
       expect(row).toMatchObject({ state: "open" })
       expect(row.accessCode).toMatch(/^\d{4}$/)
       const { logs } = await listLogs(f.db, { page: 1, pageSize: 50 })
-      expect(logs.find((l) => l.action === "graded-quiz.window")?.detail).toContain("กลุ่ม 1")
+      // #200: what changed, in Thai time — a Quiz sets no close of its own
+      expect(logs.find((l) => l.action === "graded-quiz.window")?.detail).toMatch(/^กลุ่ม 1: เปิด \d{1,2} \S+ \d{2} \d{2}:\d{2}$/)
     })
 
     it("sets the time per person, and null goes back to the file's", async () => {

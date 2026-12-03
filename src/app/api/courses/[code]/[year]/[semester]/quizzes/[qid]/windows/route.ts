@@ -2,10 +2,11 @@ import { NextResponse } from "next/server"
 import { getDb, withTransaction } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { safeLog } from "@/lib/logs"
+import { OPEN_CLOSE, windowChangeDetail, windowChangeLine } from "@/lib/windows/log-detail"
 import { sealAttempts } from "@/lib/quizzes/attempt-repository"
-import { roundWindow } from "@/lib/quizzes/round-window"
+import { QUIZ_ROUND_LABEL, roundWindow } from "@/lib/quizzes/round-window"
 import { findQuizForCourse, quizNotFound, readJsonObject } from "@/lib/quizzes/route-helpers"
-import { listWindows, mergeWindowChanges, quizGroups, saveWindows, windowGrid } from "@/lib/quizzes/windows"
+import { groupLabel, listWindows, mergeWindowChanges, quizGroups, saveWindows, windowGrid } from "@/lib/quizzes/windows"
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 
@@ -60,6 +61,16 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "quizzes" }, asy
     actorEmail: auth.user.email,
     action: "quiz.window",
     targetId: quiz.id,
+    detail: windowChangeDetail(
+      merged.windows.map((w) =>
+        windowChangeLine(
+          `${groupLabel(w.groupKey)} ${QUIZ_ROUND_LABEL[w.round]}`,
+          stored.find((x) => x.round === w.round && x.groupKey === w.groupKey),
+          w,
+          OPEN_CLOSE
+        )
+      )
+    ),
   })
   return gridResponse(db, auth.course, quiz.id, now)
 })

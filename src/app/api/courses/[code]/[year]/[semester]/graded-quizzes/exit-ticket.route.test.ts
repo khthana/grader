@@ -14,6 +14,8 @@ import { createCourse } from "@/lib/courses/repository"
 import { createEnrollment } from "@/lib/enrollments/repository"
 import { homeCards } from "@/lib/graded-quizzes/home-card"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
+import { listLogs } from "@/lib/logs"
+import { logInstant } from "@/lib/windows/log-detail"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
 import {
@@ -86,6 +88,9 @@ describe("Running an Exit Ticket in class (#196)", () => {
       const closes = Date.parse(g.closesAt!)
       expect(closes - Date.parse(g.opensAt)).toBe(10 * MINUTE)
       expect(closes).toBeGreaterThanOrEqual(before + 10 * MINUTE)
+      // #200: the log names the open and the close the server set
+      const { logs } = await listLogs(f.db, { action: "graded-quiz.window", page: 1, pageSize: 1 })
+      expect(logs[0].detail).toBe(`กลุ่ม 1: เปิด ${logInstant(new Date(g.opensAt))} ปิด ${logInstant(new Date(closes))}`)
     })
 
     it("the close already passed (the card's open now) → closes 10 minutes after now", async () => {
@@ -125,7 +130,10 @@ describe("Running an Exit Ticket in class (#196)", () => {
 
     it("closing now stays closed", async () => {
       await setSittingWindow(f.db, quizId, "1", "open")
-      expect(group1((await putWindows([{ groupKey: "1", closesAt: "now" }])).body).state).toBe("closed")
+      const g = group1((await putWindows([{ groupKey: "1", closesAt: "now" }])).body)
+      expect(g.state).toBe("closed")
+      const { logs } = await listLogs(f.db, { action: "graded-quiz.window", page: 1, pageSize: 1 })
+      expect(logs[0].detail).toBe(`กลุ่ม 1: ปิด ${logInstant(new Date(g.closesAt!))}`)
     })
 
     it("a Quiz opened with no close keeps no close", async () => {

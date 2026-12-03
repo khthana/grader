@@ -4,6 +4,7 @@ import type { Queryable } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import type { CourseKey } from "@/lib/courses/types"
 import { safeLog } from "@/lib/logs"
+import { OPEN_DUE_CLOSE, windowChangeDetail, windowChangeLine } from "@/lib/windows/log-detail"
 import { groupLabel, quizGroups } from "@/lib/quizzes/windows"
 import { readJsonObject } from "@/lib/quizzes/route-helpers"
 import { findLabForCourse, labNotFound } from "@/lib/labs/route-helpers"
@@ -58,7 +59,11 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "lab" }, async (
     actorEmail: auth.user.email,
     action: "lab.window",
     targetId: lab.id,
-    detail: merged.windows.map((w) => groupLabel(w.groupKey)).join(", "),
+    detail: windowChangeDetail(
+      merged.windows.map((w) =>
+        windowChangeLine(groupLabel(w.groupKey), stored.find((x) => x.groupKey === w.groupKey), w, OPEN_DUE_CLOSE)
+      )
+    ),
   })
   return windowsResponse(db, auth.course, lab.id, now)
 })

@@ -4,6 +4,7 @@ import { courseRoute } from "@/lib/courses/route"
 import type { CourseKey } from "@/lib/courses/types"
 import type { Queryable } from "@/lib/db"
 import { safeLog } from "@/lib/logs"
+import { OPEN_CLOSE, windowChangeDetail, windowChangeLine } from "@/lib/windows/log-detail"
 import { groupLabel, quizGroups } from "@/lib/quizzes/windows"
 import { readJsonObject } from "@/lib/quizzes/route-helpers"
 import { clampWindowDeadlines } from "@/lib/graded-quizzes/attempt-repository"
@@ -98,9 +99,10 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
   }
 
   let windows: SittingWindow[] = []
+  let stored: SittingWindow[] = []
   let warning: string | null = null
   if (body.windows !== undefined) {
-    const stored = await listSittingWindows(db, quiz.id)
+    stored = await listSittingWindows(db, quiz.id)
     const groups = await quizGroups(db, auth.course, stored)
     const merged = mergeSittingWindowChanges(body.windows, {
       stored,
@@ -137,10 +139,13 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
   // A clamped attempt already past its deadline is sealed and graded now.
   await settleQuiz(db, quiz.id, now)
 
-  const detail = [
-    ...windows.map((w) => groupLabel(w.groupKey)),
-    ...(timeLimit.value !== undefined ? [`เวลาต่อคน ${timeLimit.value ?? quiz.timeLimitMin} นาที`] : []),
-  ].join(", ")
+  const limitChanged = timeLimit.value !== undefined && timeLimit.value !== quiz.timeLimitOverrideMin
+  const detail = windowChangeDetail(
+    windows.map((w) =>
+      windowChangeLine(groupLabel(w.groupKey), stored.find((s) => s.groupKey === w.groupKey), w, OPEN_CLOSE)
+    ),
+    limitChanged ? [`เวลาต่อคน ${timeLimit.value ?? quiz.timeLimitMin} นาที`] : []
+  )
   await safeLog(db, {
     actorId: auth.user.id,
     actorEmail: auth.user.email,

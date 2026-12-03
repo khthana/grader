@@ -132,7 +132,9 @@ describe("/api/courses/[code]/[year]/[semester]/quizzes/[qid]/windows", () => {
       const rows: Row[] = (await res.json()).groups
       expect(row(rows, "1").windows.pre).toEqual({ opensAt, closesAt, state: "open" })
       expect(row(rows, "2").windows.pre.state).toBe("not-open")
-      expect((await listLogs(f.db, { action: "quiz.window", page: 1, pageSize: 50 })).logs).toHaveLength(1)
+      const { logs } = await listLogs(f.db, { action: "quiz.window", page: 1, pageSize: 50 })
+      expect(logs).toHaveLength(1)
+      expect(logs[0].detail).toMatch(/^กลุ่ม 1 Pre-test: เปิด \d{1,2} \S+ \d{2} \d{2}:\d{2} ปิด \d{1,2} \S+ \d{2} \d{2}:\d{2}$/)
     })
 
     it('"now" opens and later closes a window by the server clock', async () => {
@@ -163,6 +165,8 @@ describe("/api/courses/[code]/[year]/[semester]/quizzes/[qid]/windows", () => {
       await PUT(req("PUT", { windows: [{ round: "pre", groupKey: "1", opensAt: at(-HOUR) }] }), ctx())
       await PUT(req("PUT", { windows: [{ round: "pre", groupKey: "1", opensAt: null }] }), ctx())
       expect(row(await grid(), "1").windows.pre).toEqual({ opensAt: null, closesAt: null, state: "not-open" })
+      const { logs } = await listLogs(f.db, { action: "quiz.window", page: 1, pageSize: 50 })
+      expect(logs.map((l) => l.detail)).toContain("กลุ่ม 1 Pre-test: เปิด ล้าง")
     })
 
     it("refuses Pre and Post of the same Group overlapping, and saves nothing", async () => {
