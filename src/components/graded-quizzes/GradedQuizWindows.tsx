@@ -10,7 +10,8 @@ import { WindowEditor, WindowLine, windowButton as button } from "@/components/w
 import { editedTimes } from "@/components/windows/edited-times"
 import { toTimeDraft } from "@/lib/time/input"
 import { formatTimes } from "@/lib/time/format"
-import { closesInText, openedMessage } from "@/lib/windows/countdown"
+import { closesInText, extendedMessage, openedMessage } from "@/lib/windows/countdown"
+import { kindRules, type GradedQuizKind } from "@/lib/graded-quizzes/kind"
 import { VERIFY_REPORT_ANCHOR } from "./GradedQuizVerifyReport"
 
 type Draft = { opensAt: string; closesAt: string }
@@ -45,12 +46,16 @@ const TICK_MS = 15_000
 export function GradedQuizWindows({
   courseSlug,
   gradedQuizId,
+  kind,
   canManage,
 }: {
   courseSlug: string
   gradedQuizId: number
+  kind: GradedQuizKind
   canManage: boolean
 }) {
+  /** "+N นาที" on an open line — an Exit Ticket's, not a Quiz's (#204). */
+  const extendMin = kindRules(kind).extendWindowMin
   const router = useRouter()
   const { notify } = useToast()
   const [data, setData] = useState<WindowsBody | null>(null)
@@ -92,7 +97,7 @@ export function GradedQuizWindows({
 
   /** `success` is the toast — or made from the saved body, to name what the server set. */
   async function save(
-    payload: { windows?: WindowChange[]; timeLimitMin?: number | null },
+    payload: { windows?: WindowChange[]; timeLimitMin?: number | null; extend?: { groupKey: string } },
     success: string | ((body: WindowsBody) => string)
   ) {
     setBusy(true)
@@ -232,6 +237,20 @@ export function GradedQuizWindows({
                     >
                       {g.state === "open" && (
                         <span className="whitespace-nowrap text-xs font-medium text-amber-700">{closesInText(g.closesAt, now)}</span>
+                      )}
+                      {canManage && extendMin !== null && g.state === "open" && g.closesAt && (
+                        <button
+                          onClick={() =>
+                            save({ extend: { groupKey: g.groupKey } }, (body) =>
+                              extendedMessage(g.label, extendMin, body.groups.find((r) => r.groupKey === g.groupKey)?.closesAt ?? g.closesAt!)
+                            )
+                          }
+                          disabled={busy || editing !== null}
+                          className={button}
+                          aria-label={`ขยายเวลา ${g.label} ${extendMin} นาที`}
+                        >
+                          +{extendMin} นาที
+                        </button>
                       )}
                       {g.accessCode && g.state !== "closed" && (
                         <span className="ml-auto whitespace-nowrap text-xs text-slate-500">

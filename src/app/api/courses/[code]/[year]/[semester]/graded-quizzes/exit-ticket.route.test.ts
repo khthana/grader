@@ -16,6 +16,7 @@ import { homeCards } from "@/lib/graded-quizzes/home-card"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import { listLogs } from "@/lib/logs"
 import { logInstant } from "@/lib/windows/log-detail"
+import { listSittingWindows, saveSittingWindows } from "@/lib/graded-quizzes/windows"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
 import {
@@ -23,6 +24,7 @@ import {
   MINUTE,
   PASSED,
   seedExitTicket,
+  seedAttempt,
   seedGradedQuiz,
   setSittingWindow,
 } from "@/lib/test-support/graded-quiz"
@@ -205,6 +207,94 @@ describe("Running an Exit Ticket in class (#196)", () => {
       const deadline = Date.parse(res.body.attempt.deadlineAt)
       expect(deadline - Date.now()).toBeLessThanOrEqual(7 * MINUTE)
       expect(deadline - Date.now()).toBeGreaterThan(6 * MINUTE)
+    })
+  })
+
+  describe("+10 นาที on an open window (#204)", () => {
+    const extend = (groupKey = "1") => call(PUT_WINDOWS as Handler, "PUT", f.ins.email, { extend: { groupKey } })
+    /** Group 1's window closing `min` minutes from now, open since 5 minutes ago. */
+    const openClosingIn = (min: number) =>
+      saveSittingWindows(f.db, quizId, [
+        { groupKey: "1", opensAt: new Date(Date.now() - 5 * MINUTE), closesAt: new Date(Date.now() + min * MINUTE), accessCode: ACCESS_CODE },
+      ])
+    /** The Student's attempt as stored: when it started and its deadline. */
+    const stored = async () => {
+      const { rows } = await f.db.query<{ started_at: Date; deadline_at: Date }>(
+        `SELECT started_at, deadline_at FROM graded_attempts WHERE user_id = $1::int`,
+        [student.id]
+      )
+      return { startedAt: new Date(rows[0].started_at).getTime(), deadline: new Date(rows[0].deadline_at).getTime() }
+    }
+
+    it("moves the close ten minutes later and keeps the Access Code", async () => {
+      await openClosingIn(3)
+      const [was] = await listSittingWindows(f.db, quizId)
+      const res = await extend()
+      expect(res.status).toBe(200)
+      const g = group1(res.body) as ReturnType<typeof group1> & { accessCode: string }
+      expect(Date.parse(g.closesAt!)).toBe(was.closesAt!.getTime() + 10 * MINUTE)
+      expect(g.accessCode).toBe(ACCESS_CODE)
+      expect(g.state).toBe("open")
+    })
+
+    it("a Student still sitting gets the extra time, up to their time per person", async () => {
+      await openClosingIn(3)
+      expect((await start(ACCESS_CODE)).status).toBe(201)
+      const before = await stored()
+      expect(before.deadline).toBeLessThan(before.startedAt + 4 * MINUTE) // capped by the close
+
+      await extend()
+      // min(start + 7 minutes, the new close 13 minutes away) = start + 7
+      expect((await stored()).deadline).toBe(before.startedAt + 7 * MINUTE)
+    })
+
+    it("the extra time stops at the new close when the time per person is longer", async () => {
+      await f.db.query(`UPDATE graded_quizzes SET time_limit_override_min = 60 WHERE id = $1::int`, [quizId])
+      await openClosingIn(3)
+      expect((await start(ACCESS_CODE)).status).toBe(201)
+      await extend()
+      const [w] = await listSittingWindows(f.db, quizId)
+      expect((await stored()).deadline).toBe(w.closesAt!.getTime())
+    })
+
+    it("an attempt not held by the close keeps its deadline — one whose time ran out stays over", async () => {
+      await openClosingIn(3)
+      // started 8 minutes ago, its own deadline (start + 7) a minute past; not sealed yet
+      await seedAttempt(f.db, f.course, quizId, student.id, { startedMinAgo: 8, deadlineInMs: -MINUTE })
+      await f.db.query(`UPDATE graded_quizzes SET time_limit_override_min = 60 WHERE id = $1::int`, [quizId])
+      const before = await stored()
+      await extend()
+      expect((await stored()).deadline).toBe(before.deadline)
+    })
+
+    it("is logged with the new close", async () => {
+      await openClosingIn(3)
+      const g = group1((await extend()).body)
+      const { logs } = await listLogs(f.db, { action: "graded-quiz.window", page: 1, pageSize: 1 })
+      expect(logs[0].detail).toBe(`กลุ่ม 1: ขยายเวลา +10 นาที ปิด ${logInstant(new Date(g.closesAt!))}`)
+    })
+
+    it("refused on a window that is not open — not yet open, closed, or never set", async () => {
+      await setSittingWindow(f.db, quizId, "1", "not-open")
+      expect((await extend()).status).toBe(409)
+      await setSittingWindow(f.db, quizId, "1", "closed")
+      expect((await extend()).status).toBe(409)
+      expect((await extend("")).status).toBe(409)
+    })
+
+    it("refused on a Quiz — its close moves only through the editor", async () => {
+      quizId = await seedGradedQuiz(f.db, f.course, f.ins.id)
+      await setSittingWindow(f.db, quizId, "1", "open")
+      const [was] = await listSittingWindows(f.db, quizId)
+      expect((await extend()).status).toBe(409)
+      const [now] = await listSittingWindows(f.db, quizId)
+      expect(now.closesAt).toEqual(was.closesAt)
+    })
+
+    it("a TA (not a manager) can't — 403", async () => {
+      await openClosingIn(3)
+      const res = await call(PUT_WINDOWS as Handler, "PUT", f.ta.email, { extend: { groupKey: "1" } })
+      expect(res.status).toBe(403)
     })
   })
 

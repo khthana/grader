@@ -154,7 +154,7 @@ export function GradedQuizDetail({
         busy={verifying}
       />
 
-      <GradedQuizWindows courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
+      <GradedQuizWindows courseSlug={courseSlug} gradedQuizId={q.id} kind={q.kind} canManage={canManage} />
 
       <GradedQuizLive courseSlug={courseSlug} coursePath={coursePath} gradedQuizId={q.id} canManage={canManage} />
 

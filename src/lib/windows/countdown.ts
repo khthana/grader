@@ -17,6 +17,11 @@ export function closesInText(closesAt: string | Date | null, now: Date = new Dat
   return m === 0 ? `ปิดใน ${h} ชม.` : `ปิดใน ${h} ชม. ${m} นาที`
 }
 
+/** The toast after "+N นาที" (#204), from the close in the server's response. */
+export function extendedMessage(groupLabel: string, minutes: number, closesAt: string | Date, now: Date = new Date()): string {
+  return `ขยายเวลา ${groupLabel} +${minutes} นาที — ปิดเองเวลา ${formatClock(closesAt, now)}`
+}
+
 /** The toast after opening a Group's window, from the close in the server's response. */
 export function openedMessage(groupLabel: string, closesAt: string | Date | null, now: Date = new Date()): string {
   const opened = `เปิดให้ทำ ${groupLabel} แล้ว`

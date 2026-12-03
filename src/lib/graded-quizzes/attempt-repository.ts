@@ -9,7 +9,7 @@ import { jsonColumn } from "./repository"
 import type { CourseKey } from "@/lib/courses/types"
 import { groupKeyOf } from "@/lib/quizzes/windows"
 import type { GradedAnswers } from "./answers"
-import { isTimedOutForGood, type AttemptTimes, type SubmitReason } from "./sitting"
+import { deadlineFor, isTimedOutForGood, type AttemptTimes, type SubmitReason } from "./sitting"
 import type { AttemptDraw, VariantMap } from "./randomize"
 
 /** A Student's sitting — `AttemptDraw` is what it was given at its start (#138). */
@@ -251,6 +251,43 @@ export async function sealIfTimedOut(db: Queryable, attempt: GradedAttempt, now:
   return { ...attempt, submittedAt: attempt.deadlineAt, submitReason: "timeout" }
 }
 
+/** A Group's running attempts started from its window — not a Make-up's, not voided, not staff-extended (#143). */
+async function runningWindowAttempts(db: Queryable, course: CourseKey, gradedQuizId: number, groupKey: string) {
+  const { rows } = await db.query<{ id: number; started_at: Date | string; deadline_at: Date | string; study_group: string | null }>(
+    `SELECT a.id, a.started_at, a.deadline_at, e.study_group
+     FROM graded_attempts a
+     JOIN enrollments e ON e.user_id = a.user_id
+       AND e.course_code = $2 AND e.course_year = $3::int AND e.course_semester = $4::int
+     WHERE a.graded_quiz_id = $1::int AND a.source = 'window' AND a.submitted_at IS NULL AND a.voided_at IS NULL
+       AND a.extended_at IS NULL`,
+    [gradedQuizId, course.code, course.year, course.semester]
+  )
+  return rows
+    .filter((r) => groupKeyOf(r.study_group) === groupKey)
+    .map((r) => ({ id: r.id, startedAt: new Date(r.started_at), deadlineAt: new Date(r.deadline_at) }))
+}
+
+/**
+ * A Group's open window was extended from `wasClosesAt` to `closesAt` (#204):
+ * the running attempts the old close was ending get the time too, up to their
+ * time per person — min(start + time per person, the new close), never earlier
+ * than they had. An attempt ending by its own time (or already over) is left.
+ */
+export async function extendWindowDeadlines(
+  db: Queryable,
+  course: CourseKey,
+  gradedQuizId: number,
+  groupKey: string,
+  window: { wasClosesAt: Date; closesAt: Date },
+  limitMin: number
+): Promise<void> {
+  for (const a of await runningWindowAttempts(db, course, gradedQuizId, groupKey)) {
+    if (a.deadlineAt.getTime() !== window.wasClosesAt.getTime()) continue
+    const next = deadlineFor(a.startedAt, limitMin, window.closesAt)
+    if (next > a.deadlineAt) await db.query(`UPDATE graded_attempts SET deadline_at = $2 WHERE id = $1::int`, [a.id, next])
+  }
+}
+
 /**
  * A Group's window now closes at `closesAt`: the running attempts its
  * Students started from it end there too (an attempt's deadline never
@@ -263,17 +300,8 @@ export async function clampWindowDeadlines(
   groupKey: string,
   closesAt: Date
 ): Promise<void> {
-  const { rows } = await db.query<{ id: number; deadline_at: Date | string; study_group: string | null }>(
-    `SELECT a.id, a.deadline_at, e.study_group
-     FROM graded_attempts a
-     JOIN enrollments e ON e.user_id = a.user_id
-       AND e.course_code = $2 AND e.course_year = $3::int AND e.course_semester = $4::int
-     WHERE a.graded_quiz_id = $1::int AND a.source = 'window' AND a.submitted_at IS NULL AND a.voided_at IS NULL
-       AND a.extended_at IS NULL`,
-    [gradedQuizId, course.code, course.year, course.semester]
-  )
-  for (const r of rows) {
-    if (groupKeyOf(r.study_group) !== groupKey || new Date(r.deadline_at) <= closesAt) continue
-    await db.query(`UPDATE graded_attempts SET deadline_at = $2 WHERE id = $1::int`, [r.id, closesAt])
+  for (const a of await runningWindowAttempts(db, course, gradedQuizId, groupKey)) {
+    if (a.deadlineAt <= closesAt) continue
+    await db.query(`UPDATE graded_attempts SET deadline_at = $2 WHERE id = $1::int`, [a.id, closesAt])
   }
 }

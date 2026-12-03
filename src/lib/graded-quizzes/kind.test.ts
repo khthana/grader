@@ -12,12 +12,13 @@ describe("kindRules — how a Graded Quiz kind differs (#193)", () => {
       antiCheat: true,
       toolchainChangeRefuses: true,
       defaultWindowMin: null,
+      extendWindowMin: null,
       homeCard: false,
       classReport: false,
     })
   })
 
-  it("an Exit Ticket is ungraded, has no Make-up or anti-cheat, warns on a changed toolchain and opens for 10 minutes", () => {
+  it("an Exit Ticket is ungraded, has no Make-up or anti-cheat, warns on a changed toolchain, opens for 10 minutes and extends by 10", () => {
     expect(kindRules("exit")).toEqual({
       label: "Exit Ticket",
       listHeading: "Exit Ticket (ไม่คิดคะแนน · ท้ายคาบ)",
@@ -27,6 +28,7 @@ describe("kindRules — how a Graded Quiz kind differs (#193)", () => {
       antiCheat: false,
       toolchainChangeRefuses: false,
       defaultWindowMin: 10,
+      extendWindowMin: 10,
       homeCard: true,
       classReport: true,
     })

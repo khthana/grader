@@ -4,10 +4,10 @@ import { courseRoute } from "@/lib/courses/route"
 import type { CourseKey } from "@/lib/courses/types"
 import type { Queryable } from "@/lib/db"
 import { safeLog } from "@/lib/logs"
-import { OPEN_CLOSE, windowChangeDetail, windowChangeLine } from "@/lib/windows/log-detail"
+import { OPEN_CLOSE, logInstant, windowChangeDetail, windowChangeLine } from "@/lib/windows/log-detail"
 import { groupLabel, quizGroups } from "@/lib/quizzes/windows"
 import { readJsonObject } from "@/lib/quizzes/route-helpers"
-import { clampWindowDeadlines } from "@/lib/graded-quizzes/attempt-repository"
+import { clampWindowDeadlines, extendWindowDeadlines } from "@/lib/graded-quizzes/attempt-repository"
 import { settleQuiz } from "@/lib/graded-quizzes/grading-repository"
 import { setTimeLimitOverride, timePerPerson } from "@/lib/graded-quizzes/repository"
 import { findGradedQuizForCourse, gradedQuizNotFound, toolchainChanged } from "@/lib/graded-quizzes/route-helpers"
@@ -72,7 +72,50 @@ function parseTimeLimit(v: unknown): TimeLimitChange {
 }
 
 /**
+ * "+10 นาที" (#204): `{ extend: { groupKey } }` moves an open window's close
+ * `kindRules#extendWindowMin` later, keeps its Access Code, and gives its Group's
+ * running attempts the time up to their time per person. 409 on a kind without
+ * it (a Quiz) or a window not open (or open with no close to move).
+ */
+async function extendWindow(
+  db: Queryable,
+  auth: { course: CourseKey; user: { id: number; email: string } },
+  quiz: NonNullable<Awaited<ReturnType<typeof findGradedQuizForCourse>>>,
+  gid: string,
+  extend: unknown,
+  now: Date
+) {
+  const minutes = kindRules(quiz.kind).extendWindowMin
+  if (minutes === null) {
+    return NextResponse.json({ error: "Quiz ขยายเวลาแบบนี้ไม่ได้ — แก้เวลาปิดในช่องแก้ไข" }, { status: 409 })
+  }
+  const groupKey = typeof extend === "object" && extend !== null ? (extend as Record<string, unknown>).groupKey : undefined
+  if (typeof groupKey !== "string") return NextResponse.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 })
+  // Read and moved in one transaction, so two quick clicks give two extensions.
+  const closesAt = await withTransaction(async (tx) => {
+    const window = (await listSittingWindows(tx, quiz.id)).find((w) => w.groupKey === groupKey)
+    if (!window?.closesAt || sittingState(window, now) !== "open") return null
+    const next = new Date(window.closesAt.getTime() + minutes * 60_000)
+    await saveSittingWindows(tx, quiz.id, [{ ...window, closesAt: next }])
+    await extendWindowDeadlines(tx, auth.course, quiz.id, groupKey, { wasClosesAt: window.closesAt, closesAt: next }, timePerPerson(quiz))
+    return next
+  })
+  if (!closesAt) {
+    return NextResponse.json({ error: `${groupLabel(groupKey)} ไม่ได้เปิดอยู่ — ขยายเวลาไม่ได้` }, { status: 409 })
+  }
+  await safeLog(db, {
+    actorId: auth.user.id,
+    actorEmail: auth.user.email,
+    action: "graded-quiz.window",
+    targetId: quiz.id,
+    detail: `${groupLabel(groupKey)}: ขยายเวลา +${minutes} นาที ปิด ${logInstant(closesAt)}`,
+  })
+  return windowsResponse(db, auth.course, gid, now)
+}
+
+/**
  * `{ windows?: [{ groupKey, opensAt?, closesAt? }], timeLimitMin?: number | null }`
+ * or `{ extend: { groupKey } }` (`extendWindow`, alone)
  * — instants are ISO, "now" or null (omitted keeps it); setting or moving an
  * open instant draws a new Access Code; a window's close also ends its
  * Group's running attempts there. `timeLimitMin` null = the file's. All or nothing.
@@ -90,6 +133,12 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
   if (!quiz) return gradedQuizNotFound()
 
   const body = await readJsonObject(req)
+  if (body?.extend !== undefined) {
+    if (body.windows !== undefined || body.timeLimitMin !== undefined) {
+      return NextResponse.json({ error: "ขยายเวลาต้องส่งแยกจากการแก้ช่วงเวลา" }, { status: 400 })
+    }
+    return extendWindow(db, auth, quiz, gid, body.extend, now)
+  }
   if (!body || (body.windows === undefined && body.timeLimitMin === undefined)) {
     return NextResponse.json({ error: "ไม่มีสิ่งที่จะบันทึก" }, { status: 400 })
   }

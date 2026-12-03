@@ -1,6 +1,6 @@
 // What staff are told about an open Sitting Window's close (#203).
 import { describe, expect, it } from "vitest"
-import { closesInText, openedMessage } from "./countdown"
+import { closesInText, extendedMessage, openedMessage } from "./countdown"
 
 const NOW = new Date("2026-12-03T11:39:32Z") // พฤ. 3 ธ.ค. 18:39 Bangkok
 
@@ -34,5 +34,11 @@ describe("openedMessage — the toast after opening", () => {
   it("says so when there is no close", () => {
     // spaced like the close toast, "ปิดให้ทำ กลุ่ม 1 แล้ว"
     expect(openedMessage("กลุ่ม 1", null, NOW)).toBe("เปิดให้ทำ กลุ่ม 1 แล้ว — ยังไม่ตั้งเวลาปิด จะไม่ปิดเอง")
+  })
+})
+
+describe("extendedMessage — the toast after +10 นาที (#204)", () => {
+  it("names the new close", () => {
+    expect(extendedMessage("กลุ่ม 1", 10, "2026-12-03T11:59:32Z", NOW)).toBe("ขยายเวลา กลุ่ม 1 +10 นาที — ปิดเองเวลา 18:59")
   })
 })

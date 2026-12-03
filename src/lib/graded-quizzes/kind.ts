@@ -32,6 +32,8 @@ export interface KindRules {
   toolchainChangeRefuses: boolean
   /** A window opened with no close (or a past one) closes this many minutes after it actually opens (`mergeSittingWindowChanges`); null = none set. */
   defaultWindowMin: number | null
+  /** An open window's "+N นาที" button moves its close this many minutes (#204); null = none (a Quiz's close moves only through the editor). */
+  extendWindowMin: number | null
   /** While its window is open, a Student's course home shows its card with the Access Code box (#197). */
   homeCard: boolean
   /** Its report is the class check (`exit-report.ts`, #198 — no names, a CSV) instead of the scored one (`report.ts`). */
@@ -48,6 +50,7 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     antiCheat: true,
     toolchainChangeRefuses: true,
     defaultWindowMin: null,
+    extendWindowMin: null,
     homeCard: false,
     classReport: false,
   },
@@ -60,6 +63,7 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     antiCheat: false,
     toolchainChangeRefuses: false,
     defaultWindowMin: 10,
+    extendWindowMin: 10,
     homeCard: true,
     classReport: true,
   },
