@@ -366,7 +366,7 @@ function MakeupCard({
           <p className="text-xs text-slate-500">เหตุผล: {m.reason}</p>
         </div>
       ) : (
-        <p className="mt-2 text-sm text-slate-400">ไม่มี — ใช้หน้าต่างของ{record.student.groupLabel}</p>
+        <p className="mt-2 text-sm text-slate-400">ไม่มี — ใช้เวลาเปิด–ปิดของ{record.student.groupLabel}</p>
       )}
       {canManage && blocked && (
         <p className="mt-2 text-xs text-slate-400">มี attempt ที่นับคะแนนอยู่ — ยกเลิก (Void) attempt นั้นก่อนจึงให้สอบย้อนหลังได้</p>

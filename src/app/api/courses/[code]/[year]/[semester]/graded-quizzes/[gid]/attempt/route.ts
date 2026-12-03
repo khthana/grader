@@ -49,7 +49,7 @@ export const POST = courseRoute<Params>({ feature: "graded-quiz" }, async (req, 
   if (sitting instanceof NextResponse) return sitting
   if (sitting.attempt) return sittingResponse(db, sitting, now)
 
-  if (sitting.state !== "open" || !sitting.window) return sittingForbidden("หน้าต่างสอบปิดแล้ว เริ่มทำไม่ได้")
+  if (sitting.state !== "open" || !sitting.window) return sittingForbidden("ปิดให้ทำแล้ว เริ่มทำไม่ได้")
   const { quiz, window } = sitting
   if (!canOpenSitting(quiz.verifyStatus)) {
     return sittingForbidden("ข้อสอบนี้ยังไม่พร้อมให้เริ่มทำ — ติดต่อผู้สอน", "not-verified")

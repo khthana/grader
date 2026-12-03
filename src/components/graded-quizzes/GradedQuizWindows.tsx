@@ -94,7 +94,7 @@ export function GradedQuizWindows({
     router.refresh()
   }
 
-  if (!data) return <p className="text-sm text-slate-400">กำลังโหลดหน้าต่างสอบ...</p>
+  if (!data) return <p className="text-sm text-slate-400">กำลังโหลดเวลาเปิด–ปิด...</p>
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4">
@@ -112,9 +112,9 @@ export function GradedQuizWindows({
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-sm font-medium text-slate-600">หน้าต่างสอบ (แยกตามกลุ่ม)</h2>
+          <h2 className="text-sm font-medium text-slate-600">เวลาเปิด–ปิดให้ทำ (แต่ละกลุ่ม)</h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            เปิดหน้าต่างแล้วระบบสุ่มรหัสเข้าสอบ 4 หลักใหม่ทุกครั้ง · ปิดหน้าต่างแล้ว attempt ที่ยังทำอยู่ของกลุ่มนั้นจบที่เวลาปิด
+            กด &quot;เปิด&quot; แล้วระบบสุ่มรหัสเข้า 4 หลักใหม่ทุกครั้ง ให้นักศึกษาใช้รหัสนี้เริ่มทำ · ถึงเวลาปิด คนที่ยังทำอยู่ในกลุ่มนั้นจะถูกส่งอัตโนมัติ
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -166,7 +166,7 @@ export function GradedQuizWindows({
                       onSave={() =>
                         save(
                           { windows: [{ groupKey: g.groupKey, ...editedTimes(g, editing.draft, TIME_KEYS) }] },
-                          `บันทึกหน้าต่าง ${g.label} แล้ว`
+                          `บันทึกเวลา ${g.label} แล้ว`
                         )
                       }
                       onApplyAll={() =>
@@ -201,11 +201,11 @@ export function GradedQuizWindows({
                         save(
                           // Reopening after a close starts with no close time — set one later.
                           { windows: [{ groupKey: g.groupKey, opensAt: "now", ...(closePassed ? { closesAt: null } : {}) }] },
-                          `เปิดหน้าต่าง ${g.label} แล้ว`
+                          `เปิดให้ทำ ${g.label} แล้ว`
                         )
                       }}
                       onCloseNow={() =>
-                        save({ windows: [{ groupKey: g.groupKey, closesAt: "now" }] }, `ปิดหน้าต่าง ${g.label} แล้ว`)
+                        save({ windows: [{ groupKey: g.groupKey, closesAt: "now" }] }, `ปิดให้ทำ ${g.label} แล้ว`)
                       }
                     >
                       {g.accessCode && g.state !== "closed" && (

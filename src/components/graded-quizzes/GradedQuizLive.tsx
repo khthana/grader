@@ -67,13 +67,13 @@ export function GradedQuizLive({
     void refresh()
   }
 
-  if (!live) return <p className="text-sm text-slate-400">กำลังโหลดสถานะสด...</p>
+  if (!live) return <p className="text-sm text-slate-400">กำลังโหลด...</p>
   const projector = `${coursePath}/graded-quizzes/${gradedQuizId}/projector`
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-slate-600">สถานะสด</h2>
+        <h2 className="text-sm font-medium text-slate-600">ติดตามการทำ (อัปเดตอัตโนมัติ)</h2>
         <span className="text-xs text-slate-400">อัปเดตทุก {LIVE_POLL_MS / 1000} วินาที</span>
       </div>
 

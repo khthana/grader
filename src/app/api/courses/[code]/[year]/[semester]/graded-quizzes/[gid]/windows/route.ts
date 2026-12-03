@@ -112,7 +112,7 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
     if (sittingOpenRefused(quiz.verifyStatus, stored, merged.windows)) {
       return NextResponse.json(
         {
-          error: `Version ${quiz.versionNo} ยัง verify ไม่ผ่าน — เปิดหน้าต่างสอบไม่ได้`,
+          error: `Version ${quiz.versionNo} ยัง verify ไม่ผ่าน — เปิดให้ทำไม่ได้`,
           verifyStatus: quiz.verifyStatus,
           versionNo: quiz.versionNo,
         },

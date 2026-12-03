@@ -59,7 +59,7 @@ export function GradedQuizVerifyReport({
         )}
       </div>
       {!canOpenSitting(status) && (
-        <p className="mt-2 text-sm text-amber-700">ยังเปิดหน้าต่างสอบไม่ได้จนกว่าจะ verify ผ่าน</p>
+        <p className="mt-2 text-sm text-amber-700">ยังเปิดให้ทำไม่ได้จนกว่าจะ verify ผ่าน</p>
       )}
       {report?.message && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{report.message}</p>}
       {report?.toolchain && (

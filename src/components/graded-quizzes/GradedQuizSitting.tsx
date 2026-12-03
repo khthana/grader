@@ -120,7 +120,7 @@ export function GradedQuizSitting({
   if (status === "missed") {
     return (
       <div className="flex flex-col gap-4">
-        <Notice>ไม่ได้ทำ — หน้าต่างสอบของกลุ่มคุณปิดแล้ว</Notice>
+        <Notice>ไม่ได้ทำ — ปิดให้ทำของกลุ่มคุณแล้ว</Notice>
         {back}
       </div>
     )
@@ -138,7 +138,7 @@ export function GradedQuizSitting({
           <li>
             เวลาทำ <span className="font-semibold">{quiz.timeLimitMin} นาที</span> เริ่มนับเมื่อกด &quot;เริ่มทำ&quot;
           </li>
-          {window.closesAt && <li>หน้าต่างสอบปิด {formatTime(window.closesAt)} — หมดเวลาไม่เกินเวลานี้</li>}
+          {window.closesAt && <li>ปิดให้ทำ {formatTime(window.closesAt)} — ต้องส่งไม่เกินเวลานี้</li>}
           <li>คำตอบบันทึกอัตโนมัติ และส่งอัตโนมัติเมื่อหมดเวลา</li>
           {kindRules(quiz.kind).antiCheat && (
             <li>ช่องตอบแบบเขียนวางข้อความไม่ได้ — ระบบบันทึกทุกครั้งที่พยายามวาง และทุกครั้งที่สลับแท็บหรือหน้าต่าง ให้ผู้สอนเห็น</li>
