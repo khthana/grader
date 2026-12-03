@@ -264,7 +264,7 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
                   {/* A Category Score setting sits under its Feature, shown while it is on (#146, #163). */}
                   {feature === "graded-quiz" && features["graded-quiz"] && (
                     <CategoryFields
-                      label="คะแนนหมวดแบบทดสอบย่อย"
+                      label="คะแนนหมวด Quiz"
                       hint="แต่ละครั้งคิดเป็นร้อยละ (ขาดสอบ = 0%) ตัดครั้งที่ต่ำสุดออก แล้วแปลงคะแนนดิบที่เหลือเป็นคะแนนเต็มของหมวด"
                       value={category}
                       onChange={setCategory}

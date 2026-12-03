@@ -95,7 +95,7 @@ export function GradedQuizImportForm({
       return
     }
     if (mode === "create") {
-      notify("success", `สร้างแบบทดสอบย่อย "${body.gradedQuiz.title}" เรียบร้อยแล้ว`)
+      notify("success", `สร้าง Quiz "${body.gradedQuiz.title}" เรียบร้อยแล้ว`)
       router.push(`${coursePath}/graded-quizzes/${body.gradedQuiz.id}`)
       router.refresh()
     } else {
@@ -194,7 +194,7 @@ export function GradedQuizImportForm({
             title={preview ? undefined : "กดตรวจและดูตัวอย่างก่อนบันทึก"}
             className="rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover disabled:opacity-50"
           >
-            {mode === "create" ? "บันทึกแบบทดสอบย่อย" : "บันทึกเป็น Version ใหม่"}
+            {mode === "create" ? "บันทึก Quiz" : "บันทึกเป็น Version ใหม่"}
           </button>
         </div>
       </div>

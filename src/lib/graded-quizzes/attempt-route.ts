@@ -22,7 +22,7 @@ export async function resolveSittingFor(
   gid: string,
   now: Date
 ): Promise<StudentSitting | NextResponse> {
-  if (auth.staff) return sittingForbidden("ผู้สอนใช้หน้าตัวอย่างแทนการทำแบบทดสอบย่อย")
+  if (auth.staff) return sittingForbidden("ผู้สอนใช้หน้าตัวอย่างแทนการทำ Quiz")
   return (await resolveStudentSitting(db, auth.course, auth.user.id, gid, now)) ?? gradedQuizNotFound()
 }
 

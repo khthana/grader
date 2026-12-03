@@ -45,24 +45,24 @@ export function GradedQuizzesTable({
     setDeleting(false)
     setDeleteTarget(null)
     if (res.ok) {
-      notify("success", `ลบแบบทดสอบย่อย "${deleteTarget.title}" เรียบร้อยแล้ว`)
+      notify("success", `ลบ Quiz "${deleteTarget.title}" เรียบร้อยแล้ว`)
       load()
     } else {
-      notify("error", "ลบแบบทดสอบย่อยไม่สำเร็จ")
+      notify("error", "ลบ Quiz ไม่สำเร็จ")
     }
   }
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white font-thai">
       <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
-        <span className="text-sm font-medium text-slate-600">แบบทดสอบย่อย (มีคะแนน · จับเวลา)</span>
+        <span className="text-sm font-medium text-slate-600">Quiz (มีคะแนน · จับเวลา)</span>
         {canManage && (
           <Link
             href={`${coursePath}/graded-quizzes/new`}
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-sm text-white transition hover:bg-primary-hover"
           >
             <FaPlus className="h-3 w-3" />
-            นำเข้าแบบทดสอบย่อย
+            นำเข้า Quiz
           </Link>
         )}
       </div>
@@ -70,13 +70,13 @@ export function GradedQuizzesTable({
       {loading ? (
         <div className="px-5 py-10 text-center text-sm text-slate-400">กำลังโหลด...</div>
       ) : quizzes.length === 0 ? (
-        <div className="px-5 py-10 text-center text-sm text-slate-400">ยังไม่มีแบบทดสอบย่อย</div>
+        <div className="px-5 py-10 text-center text-sm text-slate-400">ยังไม่มี Quiz</div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-400">
               <tr>
-                <th className="px-5 py-3 text-left">ชื่อแบบทดสอบย่อย</th>
+                <th className="px-5 py-3 text-left">ชื่อ Quiz</th>
                 <th className="px-5 py-3 text-left">สัปดาห์</th>
                 <th className="px-5 py-3 text-right">เวลา</th>
                 <th className="px-5 py-3 text-right">คะแนนเต็ม</th>
@@ -121,9 +121,9 @@ export function GradedQuizzesTable({
 
       {deleteTarget && (
         <ConfirmDialog
-          title="ลบแบบทดสอบย่อย"
-          message={`ต้องการลบแบบทดสอบย่อย "${deleteTarget.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
-          confirmLabel="ลบแบบทดสอบย่อย"
+          title="ลบ Quiz"
+          message={`ต้องการลบ Quiz "${deleteTarget.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+          confirmLabel="ลบ Quiz"
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
           busy={deleting}

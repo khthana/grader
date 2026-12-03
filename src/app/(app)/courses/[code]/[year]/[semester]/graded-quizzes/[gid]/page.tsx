@@ -35,7 +35,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
         <CrumbLabels names={{ "[gid]": sitting.quiz.title }} />
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-primary">{sitting.quiz.title}</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
+          <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Quiz</p>
         </div>
         <GradedQuizSitting
           courseSlug={courseSlugString(slug)}
@@ -56,7 +56,7 @@ export default async function GradedQuizPage({ params }: PageProps) {
       <CrumbLabels names={{ "[gid]": gradedQuiz.title }} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">{gradedQuiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Quiz</p>
       </div>
       <GradedQuizDetail
         gradedQuiz={gradedQuiz}

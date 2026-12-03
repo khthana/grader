@@ -36,10 +36,10 @@ describe("deriveBreadcrumbs", () => {
     ])
   })
 
-  it("labels the Graded Quizzes section แบบทดสอบย่อย (#135)", () => {
+  it("labels the Graded Quizzes section Quiz (#135)", () => {
     expect(deriveBreadcrumbs("/graded-quizzes/new")).toEqual([
       { label: "หน้าหลัก", href: "/dashboard" },
-      { label: "แบบทดสอบย่อย", href: "/graded-quizzes" },
+      { label: "Quiz", href: "/graded-quizzes" },
       { label: "new", href: "/graded-quizzes/new" },
     ])
   })
@@ -152,7 +152,7 @@ describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
   it("each new page is named for what it makes", () => {
     expect(labels("problems/new")).toEqual(["โจทย์ปัญหา", "สร้างโจทย์"])
     expect(labels("quizzes/new")).toEqual(["แบบทดสอบ", "นำเข้าแบบทดสอบ"])
-    expect(labels("graded-quizzes/new")).toEqual(["แบบทดสอบย่อย", "นำเข้าแบบทดสอบย่อย"])
+    expect(labels("graded-quizzes/new")).toEqual(["Quiz", "นำเข้า Quiz"])
     expect(labels("labs/new")).toEqual(["ปฏิบัติการ", "อัปโหลด Lab Pack"])
   })
 
@@ -162,15 +162,15 @@ describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
   })
 
   it("Graded Quiz pages are in Thai; Graded Quiz and user ids stay", () => {
-    expect(labels("graded-quizzes/5/projector")).toEqual(["แบบทดสอบย่อย", "5", "หน้าฉายรหัส"])
-    expect(labels("graded-quizzes/5/grading")).toEqual(["แบบทดสอบย่อย", "5", "ตรวจข้อตอบสั้น"])
-    expect(labels("graded-quizzes/5/report")).toEqual(["แบบทดสอบย่อย", "5", "รายงาน"])
-    expect(labels("graded-quizzes/5/students/42")).toEqual(["แบบทดสอบย่อย", "5", "รายชื่อนักศึกษา", "42"])
+    expect(labels("graded-quizzes/5/projector")).toEqual(["Quiz", "5", "หน้าฉายรหัส"])
+    expect(labels("graded-quizzes/5/grading")).toEqual(["Quiz", "5", "ตรวจข้อตอบสั้น"])
+    expect(labels("graded-quizzes/5/report")).toEqual(["Quiz", "5", "รายงาน"])
+    expect(labels("graded-quizzes/5/students/42")).toEqual(["Quiz", "5", "รายชื่อนักศึกษา", "42"])
   })
 
   it("sections read in Thai", () => {
     expect(labels("scorebook")).toEqual(["สมุดคะแนน"])
-    expect(labels("graded-quizzes/5/students")).toEqual(["แบบทดสอบย่อย", "5", "รายชื่อนักศึกษา"])
+    expect(labels("graded-quizzes/5/students")).toEqual(["Quiz", "5", "รายชื่อนักศึกษา"])
   })
 
   it("course-only labels leave non-course paths alone", () => {
@@ -179,7 +179,7 @@ describe("deriveBreadcrumbs — Thai labels inside a Course (#156)", () => {
 
   it("a segment only means something in its own place", () => {
     // "pre" is a round only after a Quiz id; a week/number only under problems.
-    expect(labels("graded-quizzes/pre")).toEqual(["แบบทดสอบย่อย", "pre"])
+    expect(labels("graded-quizzes/pre")).toEqual(["Quiz", "pre"])
     expect(labels("quizzes/7")).toEqual(["แบบทดสอบ", "7"])
   })
 })
@@ -191,7 +191,7 @@ describe("deriveBreadcrumbs — names a page passes for its ids (#151)", () => {
 
   it("replaces each id crumb with the name for its placeholder", () => {
     expect(labels("graded-quizzes/5/students/42", { "[gid]": "W03 Quiz", "[userId]": "นายสมชาย ใจดี" })).toEqual([
-      "แบบทดสอบย่อย",
+      "Quiz",
       "W03 Quiz",
       "รายชื่อนักศึกษา",
       "นายสมชาย ใจดี",
@@ -201,7 +201,7 @@ describe("deriveBreadcrumbs — names a page passes for its ids (#151)", () => {
 
   it("keys by place, so equal ids don't collide", () => {
     expect(labels("graded-quizzes/5/students/5", { "[gid]": "Q", "[userId]": "S" })).toEqual([
-      "แบบทดสอบย่อย",
+      "Quiz",
       "Q",
       "รายชื่อนักศึกษา",
       "S",
@@ -209,7 +209,7 @@ describe("deriveBreadcrumbs — names a page passes for its ids (#151)", () => {
   })
 
   it("an id without a name stays as it is; links are unchanged", () => {
-    expect(labels("graded-quizzes/5/report", {})).toEqual(["แบบทดสอบย่อย", "5", "รายงาน"])
+    expect(labels("graded-quizzes/5/report", {})).toEqual(["Quiz", "5", "รายงาน"])
     const crumb = deriveBreadcrumbs(`${base}/graded-quizzes/5`, { names: { "[gid]": "Q" } })[3]
     expect(crumb).toEqual({ label: "Q", href: `${base}/graded-quizzes/5` })
   })

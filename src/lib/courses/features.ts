@@ -17,7 +17,7 @@ export const COURSE_FEATURE_LABELS: Record<CourseFeature, string> = {
   materials: "เอกสารการสอน",
   quizzes: "แบบทดสอบ",
   programming: "โจทย์เขียนโปรแกรม",
-  "graded-quiz": "แบบทดสอบย่อย",
+  "graded-quiz": "Quiz",
   lab: "ปฏิบัติการ (Lab)",
 }
 

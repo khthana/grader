@@ -23,7 +23,7 @@ export default async function NewGradedQuizPage({ params }: PageProps) {
   return (
     <div className="font-thai">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-primary">นำเข้าแบบทดสอบย่อย</h1>
+        <h1 className="text-2xl font-semibold text-primary">นำเข้า Quiz</h1>
         <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
       <GradedQuizImportForm

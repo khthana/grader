@@ -116,7 +116,7 @@ describe("Graded Quiz Category Score — course PUT", () => {
     expect(res.status).toBe(200)
     expect(await stored()).toEqual({ scaleTo: 12.5, dropLowest: 1 })
     const { rows } = await f.db.query(`SELECT detail FROM user_logs WHERE action = 'course.update'`)
-    expect(rows[0].detail).toBe("คะแนนหมวด 10 ตัด 0 → 12.5 ตัด 1")
+    expect(rows[0].detail).toBe("คะแนนหมวด Quiz 10 ตัด 0 → 12.5 ตัด 1")
     await put({})
     expect(await stored()).toEqual({ scaleTo: 12.5, dropLowest: 1 })
   })

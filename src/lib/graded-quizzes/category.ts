@@ -90,13 +90,13 @@ export function parseCategorySettings(value: unknown, base: CategorySettings): P
 }
 
 /**
- * The activity-log detail of a change, e.g. "คะแนนหมวด 10 ตัด 0 → 10 ตัด 1";
+ * The activity-log detail of a change, e.g. "คะแนนหมวด Quiz 10 ตัด 0 → 10 ตัด 1";
  * `name` tells the Lab one apart (#163 — "คะแนนหมวด Lab …").
  */
 export function categoryChangeDetail(
   before: CategorySettings,
   after: CategorySettings,
-  name = "คะแนนหมวด"
+  name = "คะแนนหมวด Quiz"
 ): string | null {
   if (before.scaleTo === after.scaleTo && before.dropLowest === after.dropLowest) return null
   const text = (s: CategorySettings) => `${s.scaleTo} ตัด ${s.dropLowest}`

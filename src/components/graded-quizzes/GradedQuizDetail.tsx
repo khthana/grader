@@ -67,8 +67,8 @@ export function GradedQuizDetail({
     const res = await fetch(url, { method: "DELETE" })
     setBusy(false)
     setConfirmDelete(false)
-    if (!res.ok) return notify("error", "ลบแบบทดสอบย่อยไม่สำเร็จ")
-    notify("success", `ลบแบบทดสอบย่อย "${q.title}" เรียบร้อยแล้ว`)
+    if (!res.ok) return notify("error", "ลบ Quiz ไม่สำเร็จ")
+    notify("success", `ลบ Quiz "${q.title}" เรียบร้อยแล้ว`)
     router.push(`${coursePath}/graded-quizzes`)
     router.refresh()
   }
@@ -178,9 +178,9 @@ export function GradedQuizDetail({
 
       {confirmDelete && (
         <ConfirmDialog
-          title="ลบแบบทดสอบย่อย"
-          message={`ต้องการลบแบบทดสอบย่อย "${q.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
-          confirmLabel="ลบแบบทดสอบย่อย"
+          title="ลบ Quiz"
+          message={`ต้องการลบ Quiz "${q.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+          confirmLabel="ลบ Quiz"
           onConfirm={handleDelete}
           onCancel={() => setConfirmDelete(false)}
           busy={busy}

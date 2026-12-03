@@ -17,7 +17,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   logs: "บันทึกกิจกรรม",
   students: "รายชื่อนักศึกษา",
   quizzes: "แบบทดสอบ",
-  "graded-quizzes": "แบบทดสอบย่อย",
+  "graded-quizzes": "Quiz",
   labs: "ปฏิบัติการ",
   grading: "ตรวจข้อตอบสั้น",
   report: "รายงาน",
@@ -108,7 +108,7 @@ const COURSE_SEGMENT_LABELS: Record<string, string> = {
 const NEW_PAGE_LABELS: Record<string, string> = {
   problems: "สร้างโจทย์",
   quizzes: "นำเข้าแบบทดสอบ",
-  "graded-quizzes": "นำเข้าแบบทดสอบย่อย",
+  "graded-quizzes": "นำเข้า Quiz",
   labs: "อัปโหลด Lab Pack",
 }
 

@@ -125,7 +125,7 @@ export function parseGradedQuizImport(
   if (input.format !== 2) c.add("format", "ต้องเป็น format 2 (ใส่ \"format\": 2)")
 
   if (input.kind === "pretest" || input.kind === "posttest") {
-    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"แบบทดสอบ\" แบบทดสอบย่อยรับเฉพาะ kind \"quiz\"")
+    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"แบบทดสอบ\" — Quiz รับเฉพาะ kind \"quiz\"")
   } else if (input.kind !== "quiz") {
     c.add("kind", "kind ต้องเป็น \"quiz\"")
   }
@@ -136,7 +136,7 @@ export function parseGradedQuizImport(
   if (!title) c.add("title", "ต้องมี title")
 
   if (input.dontKnow !== undefined && input.dontKnow !== null) {
-    c.add("dontKnow", "แบบทดสอบย่อยมีคะแนน จึงไม่มีตัวเลือก \"ไม่ทราบ\" (ใส่ null หรือไม่ใส่)")
+    c.add("dontKnow", "Quiz มีคะแนน จึงไม่มีตัวเลือก \"ไม่ทราบ\" (ใส่ null หรือไม่ใส่)")
   }
 
   const timeLimitMin = input.timeLimitMin

@@ -88,7 +88,7 @@ export function GradedQuizStudent({
   return (
     <div className="flex flex-col gap-4">
       <Link href={backPath} className="inline-flex w-fit items-center gap-1.5 text-sm text-secondary hover:underline">
-        <FaArrowLeft className="h-3 w-3" /> กลับไปหน้าแบบทดสอบย่อย
+        <FaArrowLeft className="h-3 w-3" /> กลับไปหน้า Quiz
       </Link>
       <div className="rounded-xl border border-gray-200 bg-white p-5">
         <p className="text-lg font-medium text-slate-800">
@@ -107,7 +107,7 @@ export function GradedQuizStudent({
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-slate-600">การทำแบบทดสอบ</h2>
+        <h2 className="text-sm font-medium text-slate-600">การทำ Quiz</h2>
         {record.attempts.length === 0 && (
           <p className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-slate-400">ยังไม่ได้เริ่มทำ</p>
         )}

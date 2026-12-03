@@ -27,7 +27,7 @@ export default async function CourseGradedQuizzesPage({ params }: PageProps) {
   return (
     <div className="font-thai">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-primary">แบบทดสอบย่อย</h1>
+        <h1 className="text-2xl font-semibold text-primary">Quiz</h1>
         <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
       {access.staff ? (
@@ -49,7 +49,7 @@ function StudentList({
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
-        ยังไม่มีแบบทดสอบย่อยที่เปิดให้ทำ
+        ยังไม่มี Quiz ที่เปิดให้ทำ
       </div>
     )
   }

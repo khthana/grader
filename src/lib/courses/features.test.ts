@@ -119,17 +119,17 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Student",
       disabled: [],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["quizzes"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "งานที่ได้มอบหมาย", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "Student",
       disabled: ["syllabus", "materials"],
-      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["งานที่ได้มอบหมาย", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "Student",
@@ -140,9 +140,9 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Student",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
     },
-    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"] },
+    { role: "Student", disabled: ["syllabus", "materials", "quizzes", "programming"], expected: ["Quiz", "ปฏิบัติการ", "สมุดคะแนน"] },
     // The Scorebook stays with Labs (#163) …
     {
       role: "Student",
@@ -159,18 +159,18 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "TA",
       disabled: ["quizzes"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบย่อย", "โจทย์ปัญหา", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "โจทย์ปัญหา", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["quizzes"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบย่อย", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // Graded Quizzes sit right after Quizzes (#135), then Labs (#160).
     {
       role: "Instructor",
       disabled: [],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
@@ -181,12 +181,12 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: ["programming"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "ปฏิบัติการ", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "ปฏิบัติการ", "สมุดคะแนน"],
     },
     {
       role: "TA",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
@@ -202,7 +202,7 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "Instructor",
       disabled: ["lab"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "แบบทดสอบย่อย", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "แบบทดสอบ", "Quiz", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // The Roster and the menus not tied to a course stay whatever is off.
     {

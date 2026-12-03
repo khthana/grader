@@ -40,7 +40,7 @@ export function GradedQuizReport({ courseSlug, gradedQuizId, backPath }: { cours
   return (
     <div className="flex flex-col gap-4">
       <Link href={backPath} className="inline-flex w-fit items-center gap-1.5 text-sm text-secondary hover:underline">
-        <FaArrowLeft className="h-3 w-3" /> กลับไปหน้าแบบทดสอบย่อย
+        <FaArrowLeft className="h-3 w-3" /> กลับไปหน้า Quiz
       </Link>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {!error && !report && <p className="text-sm text-slate-400">กำลังโหลด...</p>}

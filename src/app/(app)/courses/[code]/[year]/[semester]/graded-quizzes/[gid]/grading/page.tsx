@@ -28,7 +28,7 @@ export default async function GradedQuizGradingPage({ params, searchParams }: Pa
       <CrumbLabels names={{ "[gid]": quiz.title }} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">ตรวจข้อตอบสั้น · {quiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Quiz</p>
       </div>
       <GradedQuizGrading
         courseSlug={courseSlugString(slug)}

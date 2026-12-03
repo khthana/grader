@@ -42,7 +42,7 @@ export function GradedQuizSitting({
     const res = await fetch(api)
     const body = await res.json().catch(() => ({}))
     if (res.ok) accept(body)
-    else setError(body.error ?? "เปิดแบบทดสอบย่อยไม่สำเร็จ")
+    else setError(body.error ?? "เปิด Quiz ไม่สำเร็จ")
   }, [api, accept])
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export function GradedQuizSitting({
       const body = await res.json().catch(() => ({}))
       if (cancelled) return
       if (res.ok) accept(body)
-      else setError(body.error ?? "เปิดแบบทดสอบย่อยไม่สำเร็จ")
+      else setError(body.error ?? "เปิด Quiz ไม่สำเร็จ")
     })
     return () => {
       cancelled = true
@@ -80,7 +80,7 @@ export function GradedQuizSitting({
   const { quiz, window, status, attempt } = data
   const back = (
     <Link href={listPath} className="text-sm text-secondary hover:underline">
-      ← กลับไปรายการแบบทดสอบย่อย
+      ← กลับไปรายการ Quiz
     </Link>
   )
 

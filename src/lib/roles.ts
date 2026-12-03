@@ -16,7 +16,7 @@ const MENU = {
   students: { label: "รายชื่อนักศึกษา", href: "/students", icon: "students", courseScoped: true },
   quizzes: { label: "แบบทดสอบ", href: "/quizzes", icon: "quizzes", courseScoped: true },
   gradedQuizzes: {
-    label: "แบบทดสอบย่อย",
+    label: "Quiz",
     href: "/graded-quizzes",
     icon: "graded-quizzes",
     courseScoped: true,

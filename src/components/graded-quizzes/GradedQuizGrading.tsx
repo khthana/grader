@@ -72,7 +72,7 @@ export function GradedQuizGrading({
 
   if (questions === null) return <p className="text-sm text-slate-400">กำลังโหลด…</p>
   if (questions.length === 0) {
-    return <p className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-slate-500">แบบทดสอบย่อยนี้ไม่มีข้อตอบสั้น</p>
+    return <p className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-slate-500">Quiz นี้ไม่มีข้อตอบสั้น</p>
   }
 
   const items = queue?.question.id === current ? queue.items : []
@@ -91,7 +91,7 @@ export function GradedQuizGrading({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href={backPath} className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-primary">
-          <FaArrowLeft className="h-3 w-3" /> กลับไปหน้าแบบทดสอบ
+          <FaArrowLeft className="h-3 w-3" /> กลับไปหน้า Quiz
         </Link>
         <button
           onClick={() => setShowNames((v) => !v)}

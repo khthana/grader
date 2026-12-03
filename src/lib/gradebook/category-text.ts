@@ -22,9 +22,9 @@ export interface CategoryText {
 
 export const CATEGORY_TEXT: Record<CategoryKind, CategoryText> = {
   "graded-quiz": {
-    heading: "แบบทดสอบย่อย",
-    item: "แบบทดสอบย่อย",
-    empty: "ยังไม่มีแบบทดสอบย่อยที่ประกาศผล",
+    heading: "Quiz",
+    item: "Quiz",
+    empty: "ยังไม่มี Quiz ที่ประกาศผล",
     absent: "ไม่ได้สอบ",
     missingRule: "ขาดสอบ = 0%",
     waiting: "ข้อตอบสั้นที่รอตรวจ",

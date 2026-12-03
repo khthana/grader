@@ -48,7 +48,7 @@ export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async 
   if (weekError) return weekError
   if (await isGradedQuizKeyTaken(db, auth.course, parsed.quiz.key)) {
     return NextResponse.json(
-      { error: `มีแบบทดสอบย่อย key "${parsed.quiz.key}" ในรายวิชานี้แล้ว — นำเข้าทับที่แบบทดสอบเดิมแทน` },
+      { error: `มี Quiz key "${parsed.quiz.key}" ในรายวิชานี้แล้ว — นำเข้าทับที่ Quiz เดิมแทน` },
       { status: 409 }
     )
   }

@@ -395,7 +395,7 @@ Problem, plus a course total and progress ring — and, in its own section, each
 Student sees only their own **Effective Scores**, never another student's. The
 single-student counterpart to the **Gradebook**.
 
-### Quiz (แบบทดสอบ)
+### Quiz (on screen: Pre/Post-test)
 A set of multiple-choice **Quiz Questions** in a Course, optionally tied to one **Week**,
 used to measure learning — not a **Problem** (no code is run). One Quiz is taken in two
 **Quiz Rounds**, **Pre** and **Post**, over the **same** questions, so results compare
@@ -406,6 +406,7 @@ changed, so Pre and Post stay comparable.
 Its **Week** is only a label for grouping — a Quiz ignores **Released Week**: a Student sees
 it once one of its rounds has opened for their Group (a Pre-test runs before its Week is
 released). Quiz scores never enter the **Gradebook** or **Scorebook**.
+Users see it named **Pre/Post-test**; "Quiz" on screen means a **Graded Quiz**.
 _Avoid_: "Pre-test" / "Post-test" as separate things — they are rounds of one Quiz.
 
 ### Quiz Round (รอบ Pre-test / Post-test)
@@ -451,7 +452,7 @@ Student's Group has closed (whether or not they took it), because both rounds as
 questions and an early key would leak into a still-open Post — and never while that Group's
 Pre is open (e.g. reopened for a make-up sitting).
 
-### Graded Quiz (แบบทดสอบย่อย)
+### Graded Quiz (on screen: Quiz)
 A timed, scored test a Student sits **once**, in class, about one topic — distinct from a
 **Quiz** (Pre/Post, ungraded, two rounds). Its questions may be multiple-choice, write the
 program's output, fill-in-the-blank, or short written answers. Its score counts toward the
@@ -460,7 +461,8 @@ Week**); a Student sees it once their **Sitting Window** or **Make-up Sitting** 
 opened, and keeps seeing it afterwards (for its status and, after **Result Release**, its
 results). Questions that show a program to run or check (**Trace Questions**, or a
 multiple-choice claim to verify) are available only in C++ Courses for now.
-_Avoid_: "Quiz" for this — **Quiz** means the Pre/Post-test; "Pre-test"/"Post-test" kinds
+Users see it named **Quiz**; in this glossary and the code it stays **Graded Quiz**.
+_Avoid_: "Quiz" for this in the code or here — **Quiz** means the Pre/Post-test; "Pre-test"/"Post-test" kinds
 of a Graded Quiz — those are rounds of a **Quiz**.
 
 ### Sitting Window (ช่วงสอบ)
@@ -481,7 +483,7 @@ A per-Student window granted by staff for a **Graded Quiz**, replacing that Stud
 Group window — for absence or a broken machine. Unlike a **Quiz**, a Graded Quiz counts
 toward the grade, so a Student is not moved to another Group to sit it late.
 
-### Graded Attempt (การทำแบบทดสอบย่อย)
+### Graded Attempt (การทำ Quiz)
 One Student's sitting of a **Graded Quiz**: started inside their **Sitting Window** (or
 **Make-up Sitting**) with the **Access Code**, answers saved as they go, submitted by the
 Student or automatically at their **deadline**. A Student has at most one **counted**
@@ -507,7 +509,7 @@ running the Student's text. Partial credit follows how much of the expected outp
 in order, with a per-question **floor** below which nothing is earned, so one
 misunderstanding (which usually spoils one or two lines) costs a real share of the points.
 
-### Graded Quiz Version (รุ่นของแบบทดสอบย่อย)
+### Graded Quiz Version (รุ่นของ Quiz)
 A Graded Quiz's questions as imported at one time. Before anyone has sat it, re-importing
 replaces it freely. Once an attempt exists, a re-import is accepted only if the **shape**
 is unchanged (same questions, types, choices, programs, blanks) — it may change only what
@@ -517,7 +519,7 @@ auto-graded answer; earlier scores stay in history and staff's per-Student overr
 A Version must pass **verification** (every program it shows runs as claimed, with a
 stable result) before Students can sit it.
 
-### Graded Quiz Category Score (คะแนนหมวดแบบทดสอบย่อย)
+### Graded Quiz Category Score (คะแนนหมวด Quiz)
 One number per Student summarising every **released** Graded Quiz of the Course, shown in
 its own section of the **Gradebook** and **Scorebook** beside each Quiz's raw score. Each
 Quiz is taken as a percentage (no counted attempt = 0%); the Course's lowest **N**
@@ -543,7 +545,7 @@ written answer, or the Student leaving the page (switching tab or window). Shown
 and exported; it never changes a score by itself. These deter rather than prevent; the
 room, the **Access Code** and **Variants** are the real safeguards.
 
-### Lab (ปฏิบัติการ)
+### Lab
 A graded lab exercise of a **Course**, separate from **Problem** (a sixth **Course Feature**). A Student uploads the files the Lab asks for and a background check scores part of its rubric; **Course staff** score the rest by hand. It follows a Problem's **Submission Window** (Due Date → late, Close Date → refused) and may carry a **Week** label.
 _Avoid_: Lab assignment, Problem (a Problem is graded at once through the code runner, by test cases only)
 

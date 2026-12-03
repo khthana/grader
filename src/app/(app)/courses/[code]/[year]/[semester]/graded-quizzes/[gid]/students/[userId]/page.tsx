@@ -36,7 +36,7 @@ export default async function GradedQuizStudentPage({ params }: PageProps) {
       <CrumbLabels names={names} />
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">รายบุคคล · {quiz.title}</h1>
-        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · แบบทดสอบย่อย</p>
+        <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)} · Quiz</p>
       </div>
       <GradedQuizStudent
         courseSlug={courseSlugString(slug)}
