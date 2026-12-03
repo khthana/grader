@@ -256,7 +256,7 @@ local/                              # gitignored — DB dumps, notes, machine-lo
 
 ## Architecture & conventions
 
-ดูรายละเอียดได้ที่ [CLAUDE.md](CLAUDE.md) — ครอบคลุม routing, auth, data layer, testing patterns, และ conventions ทั้งหมด
+ดูรายละเอียดได้ที่ [CLAUDE.md](CLAUDE.md) (กฎหลัก) และ [docs/features.md](docs/features.md), [docs/architecture.md](docs/architecture.md), [docs/operations.md](docs/operations.md)
 
 - `docs/adr/` — architecture decision records
 - `CONTEXT.md` — domain glossary
