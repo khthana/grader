@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useToast } from "@/components/shell/ToastProvider"
-import { toLocalInput } from "@/components/graded-quizzes/local-time"
+import { toTimeDraft } from "@/lib/time/input"
 import { formatTimes } from "@/lib/time/format"
 import { editedTimes } from "@/components/windows/edited-times"
 import { WindowEditor, WindowLine } from "@/components/windows/WindowLine"
@@ -24,9 +24,9 @@ const TIME_FIELDS = [
 const TIME_KEYS = TIME_FIELDS.map((f) => f.key)
 
 const draftOf = (g: LabWindowRow): Draft => ({
-  opensAt: toLocalInput(g.opensAt),
-  dueAt: toLocalInput(g.dueAt),
-  closesAt: toLocalInput(g.closesAt),
+  opensAt: toTimeDraft(g.opensAt),
+  dueAt: toTimeDraft(g.dueAt),
+  closesAt: toTimeDraft(g.closesAt),
 })
 
 /**

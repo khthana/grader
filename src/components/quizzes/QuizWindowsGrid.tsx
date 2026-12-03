@@ -7,7 +7,7 @@ import { RoundStateBadge } from "./RoundStateBadge"
 import type { WindowGridRow, WindowSlot } from "@/lib/quizzes/windows"
 import { windowSummary } from "@/lib/windows/summary"
 import { WindowEditor, WindowLine } from "@/components/windows/WindowLine"
-import { toLocalInput } from "@/components/graded-quizzes/local-time"
+import { toTimeDraft } from "@/lib/time/input"
 import { formatTimes } from "@/lib/time/format"
 import { editedTimes } from "@/components/windows/edited-times"
 
@@ -76,7 +76,7 @@ export function QuizWindowsGrid({
   }
 
   function startEditing(round: QuizRound, groupKey: string, slot: WindowSlot) {
-    setEditing({ round, groupKey, draft: { opensAt: toLocalInput(slot.opensAt), closesAt: toLocalInput(slot.closesAt) } })
+    setEditing({ round, groupKey, draft: { opensAt: toTimeDraft(slot.opensAt), closesAt: toTimeDraft(slot.closesAt) } })
   }
 
   if (!rows) return <p className="text-sm text-slate-400">กำลังโหลดช่วงเวลา...</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatInstant, formatTimes } from "./format"
+import { formatInstant, formatInstantWithYear, formatTimes } from "./format"
 
 // #201: the one date-time format every schedule reads — Bangkok time, weekday,
 // 24-hour, the year (พ.ศ.) only when it is not the current one.
@@ -43,5 +43,11 @@ describe("formatInstant / formatTimes (#201)", () => {
 
   it("takes a Date too", () => {
     expect(formatInstant(new Date("2026-12-03T11:39:32Z"), NOW)).toBe("พฤ. 3 ธ.ค. 18:39")
+  })
+})
+
+describe("formatInstantWithYear (#202)", () => {
+  it("always names the year — a form's readout", () => {
+    expect(formatInstantWithYear("2026-12-03T11:39:00Z")).toBe("พฤ. 3 ธ.ค. 2569 18:39")
   })
 })

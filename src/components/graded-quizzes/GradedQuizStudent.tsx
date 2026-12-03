@@ -12,7 +12,8 @@ import type { ResultQuestion } from "@/lib/graded-quizzes/student-view"
 import { fullName } from "@/lib/users/name"
 import { SUBMIT_REASON_LABELS } from "@/lib/graded-quizzes/labels"
 import { GradedQuizResult } from "./GradedQuizResult"
-import { fromLocalInput, toLocalInput } from "./local-time"
+import { DateTimeField } from "@/components/windows/DateTimeField"
+import { fromTimeDraft, timeDraftsValid, toTimeDraft } from "@/lib/time/input"
 import { formatInstant, formatTimes } from "@/lib/time/format"
 
 /** A score override, or `{ points: null }` to go back to the automatic score (#144). */
@@ -341,7 +342,7 @@ function MakeupCard({
   const [draft, setDraft] = useState({ opensAt: "", closesAt: "", reason: "" })
 
   function startEditing() {
-    setDraft({ opensAt: toLocalInput(m?.opensAt ?? null), closesAt: toLocalInput(m?.closesAt ?? null), reason: m?.reason ?? "" })
+    setDraft({ opensAt: toTimeDraft(m?.opensAt), closesAt: toTimeDraft(m?.closesAt), reason: m?.reason ?? "" })
     setEditing(true)
   }
 
@@ -374,14 +375,14 @@ function MakeupCard({
       )}
       {editing && (
         <div className="mt-3 flex flex-col gap-2 border-t border-gray-100 pt-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <label className="flex flex-col gap-1 text-xs text-slate-500">
+          <div className="flex flex-col gap-1 text-xs text-slate-500">
             เปิด
-            <input type="datetime-local" value={draft.opensAt} onChange={(e) => setDraft({ ...draft, opensAt: e.target.value })} className={input} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-slate-500">
+            <DateTimeField label="เปิด" value={draft.opensAt} onChange={(v) => setDraft({ ...draft, opensAt: v })} inputClass={input} />
+          </div>
+          <div className="flex flex-col gap-1 text-xs text-slate-500">
             ปิด
-            <input type="datetime-local" value={draft.closesAt} onChange={(e) => setDraft({ ...draft, closesAt: e.target.value })} className={input} />
-          </label>
+            <DateTimeField label="ปิด" value={draft.closesAt} onChange={(v) => setDraft({ ...draft, closesAt: v })} inputClass={input} />
+          </div>
           <label className="flex flex-1 flex-col gap-1 text-xs text-slate-500">
             เหตุผล
             <input
@@ -393,9 +394,9 @@ function MakeupCard({
           </label>
           <div className="flex gap-2">
             <button
-              disabled={busy}
+              disabled={busy || !timeDraftsValid([draft.opensAt, draft.closesAt])}
               onClick={() =>
-                void onSave({ opensAt: fromLocalInput(draft.opensAt), closesAt: fromLocalInput(draft.closesAt), reason: draft.reason }).then(
+                void onSave({ opensAt: fromTimeDraft(draft.opensAt), closesAt: fromTimeDraft(draft.closesAt), reason: draft.reason }).then(
                   (ok) => ok && setEditing(false)
                 )
               }

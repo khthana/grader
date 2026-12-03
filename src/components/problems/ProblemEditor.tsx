@@ -21,7 +21,8 @@ import { allItemsPassed, tooManyTestItems, unitReferenceHeadline } from "@/lib/g
 import { countTestItems } from "@/lib/grading/unit-check"
 import type { UnitCheckReport } from "@/types"
 import { commentLine, getLanguageConfig } from "@/lib/languages"
-import { fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
+import { DateTimeField } from "@/components/windows/DateTimeField"
+import { fromTimeDraft, timeDraftsValid, toTimeDraft } from "@/lib/time/input"
 import { setAllHidden, visibleCaseCount } from "@/lib/problems/hidden-cases"
 import {
   canGenerateTests,
@@ -101,8 +102,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
   const [outputSpec, setOutputSpec] = useState(problem?.outputSpec ?? "")
   const [weekId] = useState(defaultWeekId)
   const [score, setScore] = useState(problem?.score ?? 10)
-  const [dueAt, setDueAt] = useState(toLocalInput(problem?.dueAt))
-  const [closeAt, setCloseAt] = useState(toLocalInput(problem?.closeAt))
+  const [dueAt, setDueAt] = useState(toTimeDraft(problem?.dueAt))
+  const [closeAt, setCloseAt] = useState(toTimeDraft(problem?.closeAt))
   const [cases, setCases] = useState<TestCaseForm[]>(
     problem?.testCases.length
       ? problem.testCases.map((tc) => ({ ...tc, score: testCaseScore(tc.score) }))
@@ -254,6 +255,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    // A malformed time is already said under its field.
+    if (!timeDraftsValid([dueAt, closeAt])) return
     setErrors({})
     setSaving(true)
 
@@ -264,8 +267,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
       description: description.trim(),
       inputSpec: inputSpec.trim(),
       outputSpec: outputSpec.trim(),
-      dueAt: fromLocalInput(dueAt),
-      closeAt: fromLocalInput(closeAt),
+      dueAt: fromTimeDraft(dueAt),
+      closeAt: fromTimeDraft(closeAt),
       language,
       referenceSolution: refSolution,
       problemType,
@@ -749,20 +752,10 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                 <p className="mt-1 text-xs text-slate-400">กำหนดจากภาษาของรายวิชา</p>
               </Field>
               <Field label="กำหนดส่ง (due_at)" error={errors.dueAt}>
-                <input
-                  type="datetime-local"
-                  value={dueAt}
-                  onChange={(e) => setDueAt(e.target.value)}
-                  className="input-base w-full"
-                />
+                <DateTimeField label="กำหนดส่ง" value={dueAt} onChange={setDueAt} inputClass="input-base" />
               </Field>
               <Field label="วันปิดรับ (close_at)" error={errors.closeAt}>
-                <input
-                  type="datetime-local"
-                  value={closeAt}
-                  onChange={(e) => setCloseAt(e.target.value)}
-                  className="input-base w-full"
-                />
+                <DateTimeField label="วันปิดรับ" value={closeAt} onChange={setCloseAt} inputClass="input-base" />
                 <p className="mt-1 text-[11px] text-slate-400">
                   หลังวันนี้ระบบจะไม่รับงานส่งอีก
                 </p>

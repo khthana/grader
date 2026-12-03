@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
-import { fromLocalInput, toLocalInput } from "@/components/graded-quizzes/local-time"
+import { DateTimeField } from "@/components/windows/DateTimeField"
+import { fromTimeDraft, timeDraftsValid, toTimeDraft } from "@/lib/time/input"
 import { formatInstant } from "@/lib/time/format"
 import type { ExtensionRow, LabRosterStudent } from "@/lib/labs/extensions"
 import { fullName } from "@/lib/users/name"
@@ -69,9 +70,9 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          opensAt: fromLocalInput(draft.opensAt),
-          dueAt: fromLocalInput(draft.dueAt),
-          closesAt: fromLocalInput(draft.closesAt),
+          opensAt: fromTimeDraft(draft.opensAt),
+          dueAt: fromTimeDraft(draft.dueAt),
+          closesAt: fromTimeDraft(draft.closesAt),
           reason: draft.reason,
         }),
       },
@@ -140,9 +141,9 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
                       onClick={() =>
                         setDraft({
                           userId: String(r.userId),
-                          opensAt: toLocalInput(r.opensAt),
-                          dueAt: toLocalInput(r.dueAt),
-                          closesAt: toLocalInput(r.closesAt),
+                          opensAt: toTimeDraft(r.opensAt),
+                          dueAt: toTimeDraft(r.dueAt),
+                          closesAt: toTimeDraft(r.closesAt),
                           reason: r.reason,
                         })
                       }
@@ -182,10 +183,10 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
                 ["closesAt", "ปิด"],
               ] as const
             ).map(([field, text]) => (
-              <label key={field} className="block text-sm">
+              <div key={field} className="block text-sm">
                 <span className="mb-1 block text-xs text-slate-500">{text}</span>
-                <input type="datetime-local" value={draft[field]} onChange={set(field)} className={`${input} w-full bg-white`} />
-              </label>
+                <DateTimeField label={text} value={draft[field]} onChange={(v) => setDraft((d) => (d ? { ...d, [field]: v } : d))} inputClass={`${input} bg-white`} />
+              </div>
             ))}
           </div>
           <label className="block text-sm">
@@ -201,7 +202,7 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
           </label>
           <div className="flex gap-2">
             <button
-              disabled={busy}
+              disabled={busy || !timeDraftsValid([draft.opensAt, draft.dueAt, draft.closesAt])}
               onClick={() => void save()}
               className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white transition hover:bg-primary-hover disabled:opacity-50"
             >

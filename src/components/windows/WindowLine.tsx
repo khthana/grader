@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react"
 import { FaPen } from "react-icons/fa"
+import { timeDraftsValid } from "@/lib/time/input"
 import type { WindowSummary } from "@/lib/windows/summary"
+import { DateTimeField } from "./DateTimeField"
 
 // The summary line and the in-place editor every schedule card shares (#190–#192):
 // Pre/Post-test Round Windows, Quiz Sitting Windows, Lab Windows.
@@ -76,7 +78,7 @@ export function WindowLine({
   )
 }
 
-/** The times of one window, in order, as datetime-local inputs, with save / [apply to all] / cancel. */
+/** The times of one window, in order, as date + 24-hour time fields (#202), with save / [apply to all] / cancel. */
 export function WindowEditor<K extends string>({
   fields,
   draft,
@@ -94,26 +96,25 @@ export function WindowEditor<K extends string>({
   onApplyAll?: () => void
   onCancel: () => void
 }) {
+  const blocked = busy || !timeDraftsValid(fields.map(({ key }) => draft[key]))
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-start gap-1.5">
       {fields.map(({ key, label }, i) => (
-        <span key={key} className="flex items-center gap-1.5">
-          {i > 0 && <span className="text-xs text-slate-400">–</span>}
-          <input
-            type="datetime-local"
-            aria-label={label}
-            title={label}
+        <span key={key} className="flex items-start gap-1.5">
+          {i > 0 && <span className="py-0.5 text-xs text-slate-400">–</span>}
+          <DateTimeField
+            label={label}
             value={draft[key]}
-            onChange={(e) => onDraft({ [key]: e.target.value } as Partial<Record<K, string>>)}
-            className={timeInput}
+            onChange={(v) => onDraft({ [key]: v } as Partial<Record<K, string>>)}
+            inputClass={timeInput}
           />
         </span>
       ))}
-      <button onClick={onSave} disabled={busy} className={windowButton}>
+      <button onClick={onSave} disabled={blocked} className={windowButton}>
         บันทึก
       </button>
       {onApplyAll && (
-        <button onClick={onApplyAll} disabled={busy} className={windowButton}>
+        <button onClick={onApplyAll} disabled={blocked} className={windowButton}>
           ใช้กับทุกกลุ่ม
         </button>
       )}

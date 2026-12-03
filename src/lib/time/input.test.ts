@@ -1,0 +1,68 @@
+// A schedule form's date + 24-hour time, read and written in Bangkok time (#202).
+import { describe, expect, it } from "vitest"
+import { fromTimeDraft, joinTimeDraft, splitTimeDraft, timeDraftError, toTimeDraft } from "./input"
+
+describe("toTimeDraft — an instant as the form shows it, in Bangkok", () => {
+  it("is Bangkok's date and 24-hour time, whatever the machine's zone", () => {
+    expect(toTimeDraft("2026-12-03T11:39:32.195Z")).toBe("2026-12-03T18:39")
+    expect(toTimeDraft(new Date("2026-12-03T17:30:00Z"))).toBe("2026-12-04T00:30")
+  })
+
+  it("empty stays empty", () => {
+    expect(toTimeDraft(null)).toBe("")
+    expect(toTimeDraft(undefined)).toBe("")
+  })
+})
+
+describe("fromTimeDraft — the form's date + time back to an instant", () => {
+  it("reads the time as Bangkok time", () => {
+    expect(fromTimeDraft("2026-12-03T18:39")).toBe("2026-12-03T11:39:00.000Z")
+    expect(fromTimeDraft("2026-12-04T00:30")).toBe("2026-12-03T17:30:00.000Z")
+  })
+
+  it("round-trips a stored minute without moving it", () => {
+    const iso = "2026-12-02T09:30:00.000Z"
+    expect(fromTimeDraft(toTimeDraft(iso))).toBe(iso)
+  })
+
+  it("takes a one-digit hour and the Thai 18.30 form", () => {
+    expect(fromTimeDraft("2026-12-03T9:05")).toBe("2026-12-03T02:05:00.000Z")
+    expect(fromTimeDraft("2026-12-03T18.30")).toBe("2026-12-03T11:30:00.000Z")
+  })
+
+  it("empty is no time", () => {
+    expect(fromTimeDraft("")).toBeNull()
+    expect(fromTimeDraft("T")).toBeNull()
+  })
+
+  it("refuses a malformed time rather than guess", () => {
+    expect(() => fromTimeDraft("2026-12-03T25:00")).toThrow()
+  })
+})
+
+describe("timeDraftError — what the form says about a field", () => {
+  it("nothing for a good or empty field", () => {
+    expect(timeDraftError("2026-12-03T18:39")).toBeNull()
+    expect(timeDraftError("")).toBeNull()
+  })
+
+  it("a time that is not 24-hour HH:MM", () => {
+    for (const bad of ["2026-12-03T6pm", "2026-12-03T24:00", "2026-12-03T18:60", "2026-12-03T1839", "2026-12-03T18:3"]) {
+      expect(timeDraftError(bad)).toBe("เวลาต้องเป็นแบบ 24 ชั่วโมง เช่น 18:30")
+    }
+  })
+
+  it("a date without a time, or a time without a date", () => {
+    expect(timeDraftError("2026-12-03T")).toBe("ใส่เวลาด้วย")
+    expect(timeDraftError("T18:30")).toBe("ใส่วันที่ด้วย")
+  })
+})
+
+describe("splitTimeDraft / joinTimeDraft — the two inputs of one field", () => {
+  it("splits at T and joins back; both empty is an empty draft", () => {
+    expect(splitTimeDraft("2026-12-03T18:39")).toEqual({ date: "2026-12-03", time: "18:39" })
+    expect(splitTimeDraft("")).toEqual({ date: "", time: "" })
+    expect(joinTimeDraft("2026-12-03", "18:3")).toBe("2026-12-03T18:3")
+    expect(joinTimeDraft("", "")).toBe("")
+  })
+})

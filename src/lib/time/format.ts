@@ -36,6 +36,12 @@ export function formatInstant(instant: string | Date, now: Date = new Date()): s
   return `${dateLabel(p, bangkokParts(now).year)} ${p.time}`
 }
 
+/** "พฤ. 3 ธ.ค. 2569 18:39" — always with the year: a form's readout of what was picked (#202). */
+export function formatInstantWithYear(instant: string | Date): string {
+  const p = bangkokParts(instant)
+  return `${p.day} ${p.year} ${p.time}`
+}
+
 /**
  * A window's times in order (open, [due,] close): an open–close on one day is one
  * date with two times, "พฤ. 3 ธ.ค. 18:39–18:49"; otherwise each time with its date,

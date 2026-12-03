@@ -8,7 +8,7 @@ import type { SittingWindowRow } from "@/lib/graded-quizzes/windows"
 import { windowSummary } from "@/lib/windows/summary"
 import { WindowEditor, WindowLine, windowButton as button } from "@/components/windows/WindowLine"
 import { editedTimes } from "@/components/windows/edited-times"
-import { toLocalInput } from "./local-time"
+import { toTimeDraft } from "@/lib/time/input"
 import { formatTimes } from "@/lib/time/format"
 import { VERIFY_REPORT_ANCHOR } from "./GradedQuizVerifyReport"
 
@@ -194,7 +194,7 @@ export function GradedQuizWindows({
                       onEdit={() =>
                         setEditing({
                           groupKey: g.groupKey,
-                          draft: { opensAt: toLocalInput(g.opensAt), closesAt: toLocalInput(g.closesAt) },
+                          draft: { opensAt: toTimeDraft(g.opensAt), closesAt: toTimeDraft(g.closesAt) },
                         })
                       }
                       onOpenNow={() => {
