@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FaChartBar, FaClipboardCheck, FaFileImport, FaTrash } from "react-icons/fa"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
+import { ResetButton } from "@/components/reset/ResetButton"
 import { useToast } from "@/components/shell/ToastProvider"
 import { GradedQuizImportForm, type WeekOption } from "./GradedQuizImportForm"
 import { GradedQuizPreview } from "./GradedQuizPreview"
@@ -37,6 +38,8 @@ export function GradedQuizDetail({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [verifying, setVerifying] = useState(false)
+  // Bumped by a Reset: the windows, live and results panels fetch on mount, so they remount.
+  const [resets, setResets] = useState(0)
   const url = `/api/courses/${courseSlug}/graded-quizzes/${q.id}`
   const questions = questionCount(q.content)
   const hasShort = shortQuestions(q.content).length > 0
@@ -112,6 +115,11 @@ export function GradedQuizDetail({
                   <FaFileImport className="h-3.5 w-3.5" />
                   นำเข้าไฟล์ใหม่
                 </button>
+                <ResetButton
+                  resetUrl={`${url}/reset`}
+                  clears="เวลาเปิด–ปิดทุกกลุ่ม รหัสเข้า สอบย้อนหลัง และการล็อกรหัส"
+                  onReset={() => setResets((n) => n + 1)}
+                />
                 <button
                   onClick={() => setConfirmDelete(true)}
                   className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
@@ -154,11 +162,11 @@ export function GradedQuizDetail({
         busy={verifying}
       />
 
-      <GradedQuizWindows courseSlug={courseSlug} gradedQuizId={q.id} kind={q.kind} canManage={canManage} />
+      <GradedQuizWindows key={`w${resets}`} courseSlug={courseSlug} gradedQuizId={q.id} kind={q.kind} canManage={canManage} />
 
-      <GradedQuizLive courseSlug={courseSlug} coursePath={coursePath} gradedQuizId={q.id} canManage={canManage} />
+      <GradedQuizLive key={`l${resets}`} courseSlug={courseSlug} coursePath={coursePath} gradedQuizId={q.id} canManage={canManage} />
 
-      <GradedQuizResults courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
+      <GradedQuizResults key={`r${resets}`} courseSlug={courseSlug} gradedQuizId={q.id} canManage={canManage} />
 
       {reimporting && (
         <GradedQuizImportForm

@@ -30,6 +30,7 @@ export type LogAction =
   | "graded-quiz.window"
   | "graded-quiz.unlock"
   | "graded-quiz.release"
+  | "graded-quiz.reset"
   | "graded-quiz.score"
   | "graded-quiz.extend"
   | "graded-quiz.void"

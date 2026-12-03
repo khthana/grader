@@ -512,6 +512,15 @@ at the key while other Groups or Make-up Sittings have yet to sit). Releasing wh
 window is open or scheduled, or while written answers are ungraded, is warned about but
 allowed. It can be withdrawn, though what was seen cannot.
 
+### Reset (ล้างการทดสอบ)
+Staff putting one **Graded Quiz**, **Quiz** (Pre/Post-test) or **Lab** back to how it was
+right after import, so they can try it as a Student before class: every window (and its
+**Access Code**, **Make-up Sittings**, extensions, lockouts) back to unscheduled, and every
+attempt or submission Students made — including one made while staff **impersonated** a real
+Student, which would otherwise use up that Student's one attempt — deleted, not **voided**.
+The content and its Versions stay. Refused while results are **released**; once anyone has
+made an attempt, staff see who will lose what and type the title to confirm. It cannot be undone.
+
 ### Trace Question (เขียนผลลัพธ์ของโปรแกรม)
 A **Graded Quiz** question showing a complete program; the Student types, line by line,
 what it prints. Scored by comparing lines with the verified expected output — never by
