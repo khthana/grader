@@ -17,7 +17,7 @@ import { listSittingWindows } from "@/lib/graded-quizzes/windows"
 import { isGradedQuizLocked } from "@/lib/graded-quizzes/attempt-repository"
 import { canOpenSitting } from "@/lib/graded-quizzes/verify-status"
 import type { VerifyReport } from "@/lib/graded-quizzes/verify"
-import { PASSED, seedAttempt, seedGradedQuiz, setSittingWindow } from "@/lib/test-support/graded-quiz"
+import { PASSED, seedAttempt, seedExitTicket, seedGradedQuiz, setSittingWindow } from "@/lib/test-support/graded-quiz"
 import { seedStudent } from "@/lib/test-support/quiz"
 import { duplicateCourseOffering } from "./duplicate"
 
@@ -55,6 +55,15 @@ describe("duplicateCourseOffering — Graded Quizzes", () => {
     expect(detail.verifyReport).toEqual(v2Report)
     // A passed original opens a window on the copy at once.
     expect(canOpenSitting(detail.verifyStatus)).toBe(true)
+  })
+
+  it("an Exit Ticket stays an Exit Ticket (#194)", async () => {
+    await seedGradedQuiz(f.db, f.course, f.ins.id)
+    await seedExitTicket(f.db, f.course, f.ins.id)
+
+    await duplicate()
+
+    expect((await listGradedQuizzes(f.db, target())).map((q) => q.kind)).toEqual(["quiz", "exit"])
   })
 
   it("keeps a failed or pending Version's status — the copy can't open until verified again", async () => {

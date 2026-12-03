@@ -12,6 +12,7 @@ import { listWeeks } from "@/lib/weeks/repository"
 import { createCourse } from "@/lib/courses/repository"
 import { listLogs } from "@/lib/logs"
 import w03 from "@/lib/graded-quizzes/fixtures/w03-quiz.json"
+import exitTicket from "@/lib/graded-quizzes/fixtures/exit-ticket.json"
 import { setTestVerifier } from "@/lib/graded-quizzes/verifier"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
 import { fakeVerifierFor } from "@/lib/test-support/graded-quiz"
@@ -140,6 +141,40 @@ describe("/api/courses/[code]/[year]/[semester]/graded-quizzes (#135)", () => {
     const res = await call(PUT_ONE as Handler, "PUT", f.ins.email, { data }, { gid: String(id) })
     expect(res.status).toBe(400)
     expect(res.body.errors).toEqual([expect.objectContaining({ path: "key" })])
+  })
+
+  describe("Exit Ticket — kind exit (#194)", () => {
+    it("imports as an Exit Ticket, listed with its kind", async () => {
+      const res = await call(IMPORT as Handler, "POST", f.ins.email, { data: exitTicket })
+      expect(res.status).toBe(201)
+      expect(res.body.gradedQuiz).toMatchObject({ kind: "exit", verifyStatus: "not-needed" })
+      const { logs } = await listLogs(f.db, { page: 1, pageSize: 50 })
+      expect(logs.find((l) => l.action === "graded-quiz.create")?.detail).toBe("Exit Ticket TEST-exit")
+      await importW03()
+      const list = await call(LIST as Handler, "GET", f.ins.email)
+      expect(list.body.gradedQuizzes.map((q: { kind: string }) => q.kind)).toEqual(["exit", "quiz"])
+    })
+
+    it("re-import can't change the kind either way — a new kind needs a new key", async () => {
+      const exit = (await call(IMPORT as Handler, "POST", f.ins.email, { data: exitTicket })).body.gradedQuiz
+      const asQuiz = { ...clone(exitTicket), kind: "quiz" }
+      const r1 = await call(PUT_ONE as Handler, "PUT", f.ins.email, { data: asQuiz }, { gid: String(exit.id) })
+      expect(r1.status).toBe(400)
+      expect(r1.body.errors).toEqual([expect.objectContaining({ path: "kind", message: expect.stringContaining("key ใหม่") })])
+
+      const { id } = await importW03()
+      const asExit = { ...clone(w03), kind: "exit" }
+      const r2 = await call(PUT_ONE as Handler, "PUT", f.ins.email, { data: asExit }, { gid: String(id) })
+      expect(r2.status).toBe(400)
+      expect(r2.body.errors).toEqual([expect.objectContaining({ path: "kind" })])
+    })
+
+    it("re-import with the same kind writes the next Version", async () => {
+      const exit = (await call(IMPORT as Handler, "POST", f.ins.email, { data: exitTicket })).body.gradedQuiz
+      const res = await call(PUT_ONE as Handler, "PUT", f.ins.email, { data: exitTicket }, { gid: String(exit.id) })
+      expect(res.status).toBe(200)
+      expect(res.body.gradedQuiz).toMatchObject({ kind: "exit", versionNo: 2 })
+    })
   })
 
   it("preview parses without saving", async () => {

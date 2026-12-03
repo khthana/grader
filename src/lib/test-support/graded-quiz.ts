@@ -1,5 +1,6 @@
 // Test seeding for Graded Quizzes (#136): the Week 3 quiz, Sitting Windows and
 // attempts set relative to the real clock (no clock seam — ADR 0014 testing).
+import exitTicket from "@/lib/graded-quizzes/fixtures/exit-ticket.json"
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
@@ -21,6 +22,15 @@ export async function seedGradedQuiz(db: Queryable, key: CourseKey, createdBy: n
   if (!parsed.ok) throw new Error("W3 fixture does not parse")
   return createGradedQuiz(db, key, { weekId: null, content: parsed.quiz, createdBy, verification: PASSED })
 }
+
+/** An Exit Ticket (#194) from the hand-written fixture (an mcq + a short; nothing to verify). */
+export async function seedExitTicket(db: Queryable, key: CourseKey, createdBy: number): Promise<number> {
+  const parsed = parseGradedQuizImport(exitTicket, { language: "cpp" })
+  if (!parsed.ok) throw new Error("Exit Ticket fixture does not parse")
+  return createGradedQuiz(db, key, { weekId: null, content: parsed.quiz, createdBy, verification: NOT_NEEDED })
+}
+
+const NOT_NEEDED: VerifyReport = { status: "not-needed", message: null, toolchain: null, programs: [], verifiedAt: "2026-12-01T00:00:00.000Z" }
 
 /** A Version's report with every program passed (seeding skips the Verifier). */
 export const PASSED: VerifyReport = {

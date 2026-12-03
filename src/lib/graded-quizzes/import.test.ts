@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { parseGradedQuizImport, type GradedQuizImportResult } from "./import"
 import w03 from "./fixtures/w03-quiz.json"
+import exitTicket from "./fixtures/exit-ticket.json"
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -120,6 +121,11 @@ describe("parseGradedQuizImport — accepts", () => {
     expect(quiz.language).toBeNull()
   })
 
+  it("an Exit Ticket (kind exit) keeps its kind; a Quiz is kind quiz (#194)", () => {
+    expect(ok(parseGradedQuizImport(exitTicket, { language: "cpp" })).kind).toBe("exit")
+    expect(ok(parseGradedQuizImport(flat(), { language: "cpp" })).kind).toBe("quiz")
+  })
+
   it("shuffle.sections on is accepted with a notice — sections always keep file order (#138)", () => {
     const res = parseGradedQuizImport({ ...flat(), shuffle: { sections: true, questions: false, choices: true } }, {
       language: "cpp",
@@ -138,6 +144,7 @@ describe("parseGradedQuizImport — rejects, with a path per problem", () => {
       message: /"Pre\/Post-test"/,
     },
     { name: "a Post-test", change: (d) => (d.kind = "posttest"), path: "kind", message: /"Pre\/Post-test"/ },
+    { name: "an unknown kind", change: (d) => (d.kind = "survey"), path: "kind", message: /"quiz" หรือ "exit"/ },
     { name: "a Don't Know choice", change: (d) => (d.dontKnow = "ไม่ทราบ"), path: "dontKnow" },
     { name: "no time limit", change: (d) => delete d.timeLimitMin, path: "timeLimitMin" },
     { name: "no key", change: (d) => delete d.key, path: "key" },

@@ -3,46 +3,15 @@
 // `npm test`; run `npm run test:verifier`. Each program runs in a fresh
 // container with no network, through the service's own `--cli` mode.
 import { describe, it, expect } from "vitest"
-import { spawn } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
 import { judgeProgram, verifyContent } from "@/lib/graded-quizzes/verify"
-import {
-  VERIFIER_TOOLCHAIN,
-  type QuizVerifier,
-  type VerifierReply,
-  type VerifierRequest,
-} from "@/lib/graded-quizzes/verifier"
+import { VERIFIER_TOOLCHAIN, type VerifierRequest } from "@/lib/graded-quizzes/verifier"
 import w03 from "@/lib/graded-quizzes/fixtures/w03-quiz.json"
-import { SANDBOX_FLAGS } from "./sandbox-flags"
+import { cliVerifier } from "./cli-verifier"
 
-const IMAGE = process.env.VERIFIER_IMAGE ?? "grader-verifier"
 const FLAGS = "-std=c++17 -Wall -Wextra -Wpedantic -g"
-
-const cliVerifier: QuizVerifier = {
-  identity: () => Promise.reject(new Error("not asked")),
-  verify(request: VerifierRequest) {
-    return new Promise<VerifierReply>((resolve, reject) => {
-      const p = spawn("docker", [
-        "run", "--rm", "-i", "--network", "none",
-        // Compose's security options: root inside, only the caps to drop each process to its uid.
-        ...SANDBOX_FLAGS,
-        IMAGE, "python3", "/srv/server.py", "--cli",
-      ])
-      let out = ""
-      let err = ""
-      p.stdout.on("data", (d) => (out += d))
-      p.stderr.on("data", (d) => (err += d))
-      p.on("error", reject)
-      p.on("close", (code) => {
-        if (code !== 0) reject(new Error(`docker exited ${code}: ${err}`))
-        else resolve(JSON.parse(out) as VerifierReply)
-      })
-      p.stdin.end(JSON.stringify(request))
-    })
-  },
-}
 
 const source = (name: string) =>
   readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), "utf-8")

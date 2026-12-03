@@ -8,18 +8,23 @@ import { useToast } from "@/components/shell/ToastProvider"
 import { ToolchainBadge, VerifyStatusBadge } from "./VerifyStatusBadge"
 import type { GradedQuizRecord } from "@/lib/graded-quizzes/repository"
 import type { ToolchainState } from "@/lib/graded-quizzes/toolchain"
+import { kindRules, type GradedQuizKind } from "@/lib/graded-quizzes/kind"
 
 type ListedQuiz = GradedQuizRecord & { toolchainState?: ToolchainState }
 
+/** The staff list of one kind: the Quiz tab or the Exit Ticket tab (#194). */
 export function GradedQuizzesTable({
   courseSlug,
   coursePath,
   canManage,
+  kind,
 }: {
   courseSlug: string
   coursePath: string
   canManage: boolean
+  kind: GradedQuizKind
 }) {
+  const { label, listHeading, countsTowardGrade } = kindRules(kind)
   const { notify } = useToast()
   const [quizzes, setQuizzes] = useState<ListedQuiz[]>([])
   const [loading, setLoading] = useState(true)
@@ -29,10 +34,12 @@ export function GradedQuizzesTable({
   const load = useCallback(() => {
     return fetch(`/api/courses/${courseSlug}/graded-quizzes`)
       .then((r) => r.json())
-      .then(({ gradedQuizzes }: { gradedQuizzes?: ListedQuiz[] }) => setQuizzes(gradedQuizzes ?? []))
+      .then(({ gradedQuizzes }: { gradedQuizzes?: ListedQuiz[] }) =>
+        setQuizzes((gradedQuizzes ?? []).filter((q) => q.kind === kind))
+      )
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [courseSlug])
+  }, [courseSlug, kind])
 
   useEffect(() => {
     load()
@@ -45,24 +52,26 @@ export function GradedQuizzesTable({
     setDeleting(false)
     setDeleteTarget(null)
     if (res.ok) {
-      notify("success", `ลบ Quiz "${deleteTarget.title}" เรียบร้อยแล้ว`)
+      notify("success", `ลบ ${label} "${deleteTarget.title}" เรียบร้อยแล้ว`)
       load()
     } else {
-      notify("error", "ลบ Quiz ไม่สำเร็จ")
+      notify("error", `ลบ ${label} ไม่สำเร็จ`)
     }
   }
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white font-thai">
       <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
-        <span className="text-sm font-medium text-slate-600">Quiz (มีคะแนน · จับเวลา)</span>
+        <span className="text-sm font-medium text-slate-600">
+          {listHeading}
+        </span>
         {canManage && (
           <Link
             href={`${coursePath}/graded-quizzes/new`}
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-sm text-white transition hover:bg-primary-hover"
           >
             <FaPlus className="h-3 w-3" />
-            นำเข้า Quiz
+            นำเข้า {label}
           </Link>
         )}
       </div>
@@ -70,16 +79,16 @@ export function GradedQuizzesTable({
       {loading ? (
         <div className="px-5 py-10 text-center text-sm text-slate-400">กำลังโหลด...</div>
       ) : quizzes.length === 0 ? (
-        <div className="px-5 py-10 text-center text-sm text-slate-400">ยังไม่มี Quiz</div>
+        <div className="px-5 py-10 text-center text-sm text-slate-400">ยังไม่มี {label}</div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-400">
               <tr>
-                <th className="px-5 py-3 text-left">ชื่อ Quiz</th>
+                <th className="px-5 py-3 text-left">ชื่อ {label}</th>
                 <th className="px-5 py-3 text-left">สัปดาห์</th>
                 <th className="px-5 py-3 text-right">เวลา</th>
-                <th className="px-5 py-3 text-right">คะแนนเต็ม</th>
+                {countsTowardGrade && <th className="px-5 py-3 text-right">คะแนนเต็ม</th>}
                 <th className="px-5 py-3 text-left">Version</th>
                 {canManage && <th className="px-5 py-3" />}
               </tr>
@@ -97,7 +106,7 @@ export function GradedQuizzesTable({
                   </td>
                   <td className="px-5 py-4 text-slate-500">{q.weekNo ?? "–"}</td>
                   <td className="whitespace-nowrap px-5 py-4 text-right text-slate-500">{q.timeLimitMin} นาที</td>
-                  <td className="px-5 py-4 text-right font-medium text-slate-700">{q.maxScore}</td>
+                  {countsTowardGrade && <td className="px-5 py-4 text-right font-medium text-slate-700">{q.maxScore}</td>}
                   <td className="whitespace-nowrap px-5 py-4 text-slate-500">
                     {q.versionNo} <VerifyStatusBadge status={q.verifyStatus} /> <ToolchainBadge state={q.toolchainState} />
                   </td>
@@ -121,9 +130,9 @@ export function GradedQuizzesTable({
 
       {deleteTarget && (
         <ConfirmDialog
-          title="ลบ Quiz"
-          message={`ต้องการลบ Quiz "${deleteTarget.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
-          confirmLabel="ลบ Quiz"
+          title={`ลบ ${label}`}
+          message={`ต้องการลบ ${label} "${deleteTarget.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+          confirmLabel={`ลบ ${label}`}
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
           busy={deleting}

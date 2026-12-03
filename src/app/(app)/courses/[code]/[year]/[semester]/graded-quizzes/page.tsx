@@ -8,15 +8,20 @@ import type { StudentGradedQuizItem } from "@/lib/graded-quizzes/student-view"
 import { GradedQuizzesTable } from "@/components/graded-quizzes/GradedQuizzesTable"
 import { SittingStatusBadge } from "@/components/graded-quizzes/SittingStatusBadge"
 import { formatTerm } from "@/lib/courses/term"
+import { DEFAULT_GRADED_QUIZ_KIND, GRADED_QUIZ_KINDS, kindRules, parseKind, type GradedQuizKind } from "@/lib/graded-quizzes/kind"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
+  searchParams: Promise<{ tab?: string }>
 }
 
 // Staff: every Graded Quiz. A Student: those whose Sitting Window has opened
-// for their Group, with their status (#136).
-export default async function CourseGradedQuizzesPage({ params }: PageProps) {
+// for their Group, with their status (#136). Two tabs (#194), Quiz and Exit
+// Ticket: `?tab=exit`, Quiz by default.
+export default async function CourseGradedQuizzesPage({ params, searchParams }: PageProps) {
   const { code, year, semester } = await params
+  const { tab } = await searchParams
+  const kind = parseKind(tab)
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
@@ -30,26 +35,62 @@ export default async function CourseGradedQuizzesPage({ params }: PageProps) {
         <h1 className="text-2xl font-semibold text-primary">Quiz</h1>
         <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
+      <KindTabs current={kind} path={`${coursePath}/graded-quizzes`} />
       {access.staff ? (
-        <GradedQuizzesTable courseSlug={courseSlugString(slug)} coursePath={coursePath} canManage={access.manager} />
+        <GradedQuizzesTable
+          key={kind}
+          courseSlug={courseSlugString(slug)}
+          coursePath={coursePath}
+          canManage={access.manager}
+          kind={kind}
+        />
       ) : (
-        <StudentList items={await listGradedQuizzesForStudent(getDb(), slug, access.user.id, new Date())} coursePath={coursePath} />
+        <StudentList
+          items={(await listGradedQuizzesForStudent(getDb(), slug, access.user.id, new Date())).filter(
+            (q) => q.kind === kind
+          )}
+          coursePath={coursePath}
+          kind={kind}
+        />
       )}
     </div>
+  )
+}
+
+function KindTabs({ current, path }: { current: GradedQuizKind; path: string }) {
+  return (
+    <nav className="mb-4 flex gap-1 border-b border-gray-200" aria-label="ชนิด">
+      {GRADED_QUIZ_KINDS.map((k) => (
+        <Link
+          key={k}
+          href={k === DEFAULT_GRADED_QUIZ_KIND ? path : `${path}?tab=${k}`}
+          aria-current={k === current ? "page" : undefined}
+          className={`-mb-px border-b-2 px-4 py-2 text-sm transition ${
+            k === current
+              ? "border-primary font-medium text-primary"
+              : "border-transparent text-slate-500 hover:text-slate-700"
+          }`}
+        >
+          {kindRules(k).label}
+        </Link>
+      ))}
+    </nav>
   )
 }
 
 function StudentList({
   items,
   coursePath,
+  kind,
 }: {
   items: StudentGradedQuizItem[]
   coursePath: string
+  kind: GradedQuizKind
 }) {
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
-        ยังไม่มี Quiz ที่เปิดให้ทำ
+        ยังไม่มี {kindRules(kind).label} ที่เปิดให้ทำ
       </div>
     )
   }

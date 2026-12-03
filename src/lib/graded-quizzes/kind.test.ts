@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest"
+import { DEFAULT_GRADED_QUIZ_KIND, GRADED_QUIZ_KINDS, isGradedQuizKind, kindRules, parseKind } from "./kind"
+
+describe("kindRules — how a Graded Quiz kind differs (#193)", () => {
+  it("a Quiz is graded and runs as an exam", () => {
+    expect(kindRules("quiz")).toEqual({
+      label: "Quiz",
+      listHeading: "Quiz (มีคะแนน · จับเวลา)",
+      countsTowardGrade: true,
+      scoresShortAnswers: true,
+      makeUps: true,
+      antiCheat: true,
+      toolchainChangeRefuses: true,
+      defaultWindowMin: null,
+    })
+  })
+
+  it("an Exit Ticket is ungraded, has no Make-up or anti-cheat, warns on a changed toolchain and opens for 10 minutes", () => {
+    expect(kindRules("exit")).toEqual({
+      label: "Exit Ticket",
+      listHeading: "Exit Ticket (ไม่คิดคะแนน · ท้ายคาบ)",
+      countsTowardGrade: false,
+      scoresShortAnswers: false,
+      makeUps: false,
+      antiCheat: false,
+      toolchainChangeRefuses: false,
+      defaultWindowMin: 10,
+    })
+  })
+
+  it("knows exactly the two kinds", () => {
+    expect(GRADED_QUIZ_KINDS).toEqual(["quiz", "exit"])
+    expect(isGradedQuizKind("exit")).toBe(true)
+    expect(isGradedQuizKind("pretest")).toBe(false)
+    expect(isGradedQuizKind(undefined)).toBe(false)
+    expect(DEFAULT_GRADED_QUIZ_KIND).toBe("quiz")
+    expect([parseKind("exit"), parseKind("survey"), parseKind(undefined)]).toEqual(["exit", "quiz", "quiz"])
+  })
+})

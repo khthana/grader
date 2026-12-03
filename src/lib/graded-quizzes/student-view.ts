@@ -8,6 +8,7 @@
 // answers, a trace's line diff and the feedback. Pure.
 import type { GradedAnswer, GradedAnswers } from "./answers"
 import type { GradedQuestion, GradedQuizContent } from "./import"
+import type { GradedQuizKind } from "./kind"
 import type { CodeTries } from "./lockout"
 import { inDrawnOrder, type AttemptDraw } from "./randomize"
 import { questionCount, timePerPerson, type GradedQuizRecord } from "./repository"
@@ -296,6 +297,8 @@ type WindowTimes = { opensAt: Date | null; closesAt: Date | null } | null
 /** What a Student's list shows of one Graded Quiz — never its content. */
 export interface StudentGradedQuizItem {
   id: number
+  /** Quiz or Exit Ticket (#194): which tab it is listed under. */
+  kind: GradedQuizKind
   title: string
   description: string
   weekNo: number | null
@@ -316,6 +319,7 @@ export function gradedQuizItemForStudent(
 ): StudentGradedQuizItem {
   return {
     id: quiz.id,
+    kind: quiz.kind,
     title: quiz.title,
     description: quiz.description,
     weekNo: quiz.weekNo,

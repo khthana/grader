@@ -33,6 +33,7 @@ Core: `users`, `roles`, `user_roles`, `user_logs`.
 
 Course domain — **natural composite PKs, no surrogate `id`:**
 - `courses` — PK `(code, year, semester)`. `year` is Thai Buddhist year (e.g. 2567). `semester` ∈ {1,2} — new Courses only (#153; `term.ts#SEMESTERS`, stored rows untouched). **`language TEXT NOT NULL DEFAULT 'python'`** — the course's programming language (#63); problems inherit it. **`disabled_features TEXT[] NOT NULL DEFAULT '{}'`** — the switched-off **Course Features** (#123; empty = all on). **`graded_quiz_scale_to NUMERIC(6,2) DEFAULT 10`, `graded_quiz_drop_lowest INTEGER DEFAULT 0`** — the Graded Quiz Category Score setting (#146).
+- `graded_quizzes.kind` — `quiz` | `exit` (Exit Ticket, #194), default `quiz`, fixed at first import; what differs by kind is `graded-quizzes/kind.ts#kindRules`. Added by an `ALTER … ADD COLUMN IF NOT EXISTS` in schema.sql (`setup-db` re-applies it on every `up`).
 - `course_instructors` — PK `(course_code, course_year, course_semester, user_id)`.
 - `enrollments` — PK `(course_code, course_year, course_semester, user_id)`. Fields: `study_group`, `program` (the cohort year column was dropped — `migrate-028-drop-enrollment-year.sql`). No surrogate `id`.
 
@@ -131,6 +132,7 @@ POST       /api/courses/[code]/[year]/[semester]/materials/[week]/[kind]/move   
 PUT        /api/courses/[code]/[year]/[semester]/materials/[week]/[kind]/publish (manage; { published: boolean })
 POST       /api/courses/[code]/[year]/[semester]/materials/[week]/[kind]/attachments (manage; multipart file [+ replace=true] → 201 new / 200 replaced { attachment, replaced })
 GET/DELETE /api/courses/[code]/[year]/[semester]/materials/attachments/[aid]       (GET anyone linked — Student 404 unless canSeeMaterial; DELETE manage)
+POST/PUT   /api/courses/[code]/[year]/[semester]/graded-quizzes[/[gid]]       (manage — import / re-import; the file's `kind` makes a Quiz or an Exit Ticket, fixed at first import: a re-import with another `key` or `kind` is 400 — #194)
 GET/PUT    /api/courses/[code]/[year]/[semester]/graded-quizzes/[gid]/windows   (GET staff, PUT manage — Sitting Windows + time per person; opening one 409 unless verify passed / not-needed, 409 `toolchain-changed` on another compiler / Valgrind — #179)
 POST       /api/courses/[code]/[year]/[semester]/graded-quizzes/[gid]/verify    (manage — verify the current Version again; 409 `verifying` while another holds it — #180)
 GET        /api/courses/[code]/[year]/[semester]/graded-quizzes/reverify        (manage — the re-verify banner, DB only — #180)

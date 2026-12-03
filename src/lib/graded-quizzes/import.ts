@@ -6,6 +6,7 @@
 // with the JSON path it was found at. Pure: no DB, no I/O.
 
 import { supportsQuizVerifier } from "@/lib/languages"
+import { isGradedQuizKind, parseKind, type GradedQuizKind } from "./kind"
 
 export interface GradedChoice {
   /** The file's letter — stable whatever order a Student is shown. */
@@ -73,6 +74,12 @@ export interface GradedQuizSection {
 
 export interface GradedQuizContent {
   key: string
+  /**
+   * The file's kind (#194), set by the parser on every new import. A stored
+   * Version from before kinds has none, so code reading a saved Graded Quiz
+   * takes its kind from the record (`GradedQuizRecord.kind`), not from here.
+   */
+  kind?: GradedQuizKind
   title: string
   description: string
   timeLimitMin: number
@@ -125,10 +132,11 @@ export function parseGradedQuizImport(
   if (input.format !== 2) c.add("format", "ต้องเป็น format 2 (ใส่ \"format\": 2)")
 
   if (input.kind === "pretest" || input.kind === "posttest") {
-    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"Pre/Post-test\" — Quiz รับเฉพาะ kind \"quiz\"")
-  } else if (input.kind !== "quiz") {
-    c.add("kind", "kind ต้องเป็น \"quiz\"")
+    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"Pre/Post-test\" — หน้านี้รับ kind \"quiz\" หรือ \"exit\"")
+  } else if (!isGradedQuizKind(input.kind)) {
+    c.add("kind", "kind ต้องเป็น \"quiz\" หรือ \"exit\" (Exit Ticket)")
   }
+  const kind = parseKind(input.kind)
 
   const key = text(input.key)
   if (!key) c.add("key", "ต้องมี key")
@@ -166,6 +174,7 @@ export function parseGradedQuizImport(
     notices,
     quiz: {
       key,
+      kind,
       title,
       description: text(input.description),
       timeLimitMin: timeLimitMin as number,

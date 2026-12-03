@@ -36,6 +36,9 @@ yarn-error.log*
 # machine-local, non-committed artifacts (DB dumps, scratch, exports)
 /local/
 
+# course material with answer keys (Exit Tickets, quizzes) — the repo is public
+/requirement/material/
+
 # vercel
 .vercel
 

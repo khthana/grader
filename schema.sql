@@ -346,6 +346,11 @@ CREATE TABLE IF NOT EXISTS graded_quizzes (
     REFERENCES courses(code, year, semester) ON DELETE CASCADE
 );
 
+-- Quiz (graded exam) or Exit Ticket (ungraded end-of-class check, #194) — fixed
+-- at first import. An ALTER so `setup-db` adds it to an existing database too.
+ALTER TABLE graded_quizzes ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'quiz'
+  CHECK (kind IN ('quiz', 'exit'));
+
 -- Every import writes a new Version; a Version is never edited, except for its
 -- verify result. content = the parsed file (questions, variants, answers).
 CREATE TABLE IF NOT EXISTS graded_quiz_versions (

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getDb, withTransaction } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { safeLog } from "@/lib/logs"
+import { kindRules } from "@/lib/graded-quizzes/kind"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
 import {
   addGradedQuizVersion,
@@ -76,6 +77,15 @@ export const PUT = courseRoute<Params>({ manage: true, feature: "graded-quiz" },
     if (parsed.quiz.key !== existing.key) {
       return gradedImportErrorResponse([
         { path: "key", message: `key ต้องเป็น "${existing.key}" เหมือนเดิม (ไฟล์นี้คือ "${parsed.quiz.key}")` },
+      ])
+    }
+    // The kind is fixed at first import (#194): changing it would move scores in or out of the Gradebook.
+    if (parsed.quiz.kind !== existing.kind) {
+      return gradedImportErrorResponse([
+        {
+          path: "kind",
+          message: `รายการนี้เป็น ${kindRules(existing.kind).label} เปลี่ยน kind ไม่ได้ — ให้นำเข้าเป็นรายการใหม่ด้วย key ใหม่`,
+        },
       ])
     }
     const locked = await isGradedQuizLocked(db, existing.id)

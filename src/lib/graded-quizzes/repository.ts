@@ -8,6 +8,7 @@ import type { CourseKey } from "@/lib/courses/types"
 import type { GradedQuizContent } from "./import"
 import type { VerifyReport } from "./verify"
 import type { VerifierToolchain } from "./verifier"
+import { parseKind, type GradedQuizKind } from "./kind"
 
 export type VerifyStatus = "pending" | "passed" | "failed" | "not-needed"
 
@@ -17,6 +18,8 @@ export interface GradedQuizRecord {
   weekNo: number | null
   /** The file's `key` — one per course, kept by every re-import. */
   key: string
+  /** Quiz or Exit Ticket (#194) — fixed at first import; its rules are `kind.ts#kindRules`. */
+  kind: GradedQuizKind
   title: string
   description: string
   /** The file's time limit. */
@@ -53,6 +56,7 @@ interface QuizRow {
   week_id: number | null
   week_no: number | null
   quiz_key: string
+  kind: GradedQuizKind
   title: string
   description: string
   time_limit_min: number
@@ -78,7 +82,7 @@ const VERSION_COLS = `id, graded_quiz_id, version_no, max_score, verify_status, 
   verify_report->'toolchain'->>'valgrind' AS valgrind`
 
 const QUIZ_SELECT = `
-  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.title, g.description, g.time_limit_min, g.time_limit_override_min,
+  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.kind, g.title, g.description, g.time_limit_min, g.time_limit_override_min,
     g.released_at, g.created_at, g.updated_at
   FROM graded_quizzes g
   LEFT JOIN weeks w ON w.id = g.week_id`
@@ -95,6 +99,7 @@ function toRecord(row: QuizRow, version: VersionRow): GradedQuizRecord {
     weekId: row.week_id,
     weekNo: row.week_no,
     key: row.quiz_key,
+    kind: row.kind,
     title: row.title,
     description: row.description,
     timeLimitMin: row.time_limit_min,
@@ -241,16 +246,16 @@ export async function releaseVerify(db: Queryable, versionId: number, claimedAt:
 
 type QuizRowWrite = Pick<
   GradedQuizRecord,
-  "weekId" | "key" | "title" | "description" | "timeLimitMin" | "timeLimitOverrideMin"
+  "weekId" | "key" | "kind" | "title" | "description" | "timeLimitMin" | "timeLimitOverrideMin"
 >
 
 async function insertQuizRow(db: Queryable, course: CourseKey, q: QuizRowWrite): Promise<number> {
   const { rows } = await db.query<{ id: number }>(
     `INSERT INTO graded_quizzes
-       (course_code, course_year, course_semester, week_id, quiz_key, title, description, time_limit_min, time_limit_override_min)
-     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7, $8::int, $9::int)
+       (course_code, course_year, course_semester, week_id, quiz_key, kind, title, description, time_limit_min, time_limit_override_min)
+     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7, $8, $9::int, $10::int)
      RETURNING id`,
-    [course.code, course.year, course.semester, q.weekId, q.key, q.title, q.description, q.timeLimitMin, q.timeLimitOverrideMin]
+    [course.code, course.year, course.semester, q.weekId, q.key, q.kind, q.title, q.description, q.timeLimitMin, q.timeLimitOverrideMin]
   )
   return rows[0].id
 }
@@ -261,6 +266,7 @@ export async function createGradedQuiz(db: Queryable, key: CourseKey, data: Grad
   const id = await insertQuizRow(db, key, {
     weekId: data.weekId,
     key: content.key,
+    kind: parseKind(content.kind),
     title: content.title,
     description: content.description,
     timeLimitMin: content.timeLimitMin,

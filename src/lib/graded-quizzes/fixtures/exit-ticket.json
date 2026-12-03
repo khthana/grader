@@ -1,0 +1,35 @@
+{
+  "format": 2,
+  "kind": "exit",
+  "key": "TEST-exit",
+  "title": "Exit Ticket ทดสอบ",
+  "description": "ชุดทดสอบที่เขียนขึ้นสำหรับเทสต์ ไม่ใช่ข้อสอบของรายวิชา",
+  "dontKnow": null,
+  "timeLimitMin": 7,
+  "language": { "id": "cpp", "flags": "-std=c++17 -Wall" },
+  "shuffle": { "sections": false, "questions": false, "choices": true },
+  "questions": [
+    {
+      "id": "E1",
+      "type": "mcq",
+      "points": 1,
+      "topic": "ตัวแปรเริ่มต้น",
+      "prompt": "int x; ที่ประกาศในฟังก์ชันมีค่าเริ่มต้นเท่าไร",
+      "choices": [
+        { "letter": "A", "text": "0 เสมอ", "correct": false },
+        { "letter": "B", "text": "ไม่กำหนด อ่านก่อนกำหนดค่าเป็น undefined behavior", "correct": true },
+        { "letter": "C", "text": "-1", "correct": false }
+      ],
+      "feedback": "ตัวแปร local ชนิดพื้นฐานไม่ถูกกำหนดค่าให้"
+    },
+    {
+      "id": "E2",
+      "type": "short",
+      "points": 1,
+      "topic": "ค่าเริ่มต้นที่ปลอดภัย",
+      "prompt": "ทำไมควรกำหนดค่าเริ่มต้นให้ทุกตัวแปร",
+      "rubric": [{ "id": "r1", "text": "บอกว่าอ่านค่าที่ไม่ได้กำหนดเป็น undefined behavior", "points": 1 }],
+      "sample": "เพราะการอ่านค่าที่ยังไม่ได้กำหนดเป็น undefined behavior ผลลัพธ์จึงคาดเดาไม่ได้"
+    }
+  ]
+}

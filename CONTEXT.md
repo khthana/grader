@@ -465,6 +465,16 @@ Users see it named **Quiz**; in this glossary and the code it stays **Graded Qui
 _Avoid_: "Quiz" for this in the code or here — **Quiz** means the Pre/Post-test; "Pre-test"/"Post-test" kinds
 of a Graded Quiz — those are rounds of a **Quiz**.
 
+### Exit Ticket
+A **Graded Quiz** of the kind *exit*: one or two questions at the end of a class period to
+see whether the room understood that day's topic, answered later at the start of the next
+period. It is sat like any Graded Quiz (**Sitting Window**, **Access Code**) but is **not
+graded**: it never counts toward the **Gradebook** or the **Category Score**, its short
+written answers are read for trends and never reviewed, and it has no **Make-up Sitting**.
+Staff see Exit Tickets apart from the scored Graded Quizzes; while one is open, a Student's
+course home shows a shortcut to sit it.
+_Avoid_: "Quiz" for an Exit Ticket — on screen and here it is always **Exit Ticket**.
+
 ### Sitting Window (ช่วงสอบ)
 When a **Graded Quiz** can be started, set **per Group** like a **Round Window**: an open
 and a close instant; Students with no Group share one "ไม่ระบุกลุ่ม" window. Opening a

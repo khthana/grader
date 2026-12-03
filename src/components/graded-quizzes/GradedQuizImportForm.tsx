@@ -9,6 +9,7 @@ import { useToast } from "@/components/shell/ToastProvider"
 import type { RegradeReport } from "@/lib/graded-quizzes/grading-repository"
 import type { GradedQuizContent, GradedQuizImportError } from "@/lib/graded-quizzes/import"
 import type { VerifyReport } from "@/lib/graded-quizzes/verify"
+import { kindRules, parseKind } from "@/lib/graded-quizzes/kind"
 
 export interface WeekOption {
   id: number
@@ -95,7 +96,7 @@ export function GradedQuizImportForm({
       return
     }
     if (mode === "create") {
-      notify("success", `สร้าง Quiz "${body.gradedQuiz.title}" เรียบร้อยแล้ว`)
+      notify("success", `สร้าง ${kindRules(body.gradedQuiz.kind).label} "${body.gradedQuiz.title}" เรียบร้อยแล้ว`)
       router.push(`${coursePath}/graded-quizzes/${body.gradedQuiz.id}`)
       router.refresh()
     } else {
@@ -194,7 +195,7 @@ export function GradedQuizImportForm({
             title={preview ? undefined : "กดตรวจและดูตัวอย่างก่อนบันทึก"}
             className="rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover disabled:opacity-50"
           >
-            {mode === "create" ? "บันทึก Quiz" : "บันทึกเป็น Version ใหม่"}
+            {mode === "create" ? `บันทึก ${kindRules(parseKind(preview?.quiz.kind)).label}` : "บันทึกเป็น Version ใหม่"}
           </button>
         </div>
       </div>

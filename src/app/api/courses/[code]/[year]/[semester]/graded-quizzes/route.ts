@@ -3,6 +3,7 @@ import { getDb, withTransaction } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { safeLog } from "@/lib/logs"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
+import { kindRules, parseKind } from "@/lib/graded-quizzes/kind"
 import {
   createGradedQuiz,
   getGradedQuizForCourse,
@@ -62,7 +63,7 @@ export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async 
     actorEmail: auth.user.email,
     action: "graded-quiz.create",
     targetId: id,
-    detail: parsed.quiz.key,
+    detail: `${kindRules(parseKind(parsed.quiz.kind)).label} ${parsed.quiz.key}`,
   })
   const gradedQuiz = await getGradedQuizForCourse(db, auth.course, id)
   return NextResponse.json({ gradedQuiz, notices: parsed.notices }, { status: 201 })
