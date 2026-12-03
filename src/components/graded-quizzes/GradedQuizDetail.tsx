@@ -118,6 +118,7 @@ export function GradedQuizDetail({
                 <ResetButton
                   resetUrl={`${url}/reset`}
                   clears="เวลาเปิด–ปิดทุกกลุ่ม รหัสเข้า สอบย้อนหลัง และการล็อกรหัส"
+                  keeps="เนื้อหาและ Version"
                   onReset={() => setResets((n) => n + 1)}
                 />
                 <button

@@ -18,12 +18,15 @@ const NAMES_SHOWN = 15
 export function ResetButton({
   resetUrl,
   clears,
+  keeps,
   onReset,
 }: {
   /** The reset route: GET = summary, POST = reset. */
   resetUrl: string
   /** What else it clears, for the dialog ("เวลาเปิด–ปิดทุกกลุ่ม รหัสเข้า สอบย้อนหลัง"). */
   clears: string
+  /** What stays ("เนื้อหาและ Version"). */
+  keeps: string
   /** After a reset — panels that fetched their own data reload (a server refresh keeps client state). */
   onReset?: () => void
 }) {
@@ -86,7 +89,7 @@ export function ResetButton({
           key={names.join("|")}
           title="ล้างการทดสอบ"
           message={[
-            `กลับ "${summary.title}" ไปเป็นเหมือนเพิ่งนำเข้า: ล้าง${clears} เนื้อหาและ Version ยังอยู่`,
+            `กลับ "${summary.title}" ไปเป็นเหมือนเพิ่งนำเข้า: ล้าง${clears} — ${keeps} ยังอยู่`,
             names.length === 0
               ? "ยังไม่มีนักศึกษาทำ"
               : `งานของนักศึกษา ${names.length} คนต่อไปนี้จะถูกลบ (ไม่ใช่ยกเลิก) และย้อนกลับไม่ได้:\n${listed.join("\n")}`,

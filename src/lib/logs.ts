@@ -24,6 +24,7 @@ export type LogAction =
   | "quiz.update"
   | "quiz.delete"
   | "quiz.window"
+  | "quiz.reset"
   | "graded-quiz.create"
   | "graded-quiz.update"
   | "graded-quiz.delete"

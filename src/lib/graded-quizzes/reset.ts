@@ -5,7 +5,7 @@
 // and the time per person stay. The confirmation rule is `lib/reset/confirm.ts`.
 import type { Queryable } from "@/lib/db"
 import type { ResetSummary } from "@/lib/reset/confirm"
-import { fullName } from "@/lib/users/name"
+import { namesOfUsers } from "@/lib/reset/students"
 
 /**
  * What a reset would delete. Locks the Graded Quiz row (`FOR UPDATE`), so inside
@@ -16,18 +16,12 @@ export async function gradedResetSummary(db: Queryable, gradedQuizId: number): P
     `SELECT title, released_at IS NOT NULL AS released FROM graded_quizzes WHERE id = $1::int FOR UPDATE`,
     [gradedQuizId]
   )
-  return { title: rows[0].title, released: rows[0].released, students: await studentsWithAttempts(db, gradedQuizId) }
-}
-
-/** The Students with an attempt (voided ones too), by Full Name. */
-async function studentsWithAttempts(db: Queryable, gradedQuizId: number): Promise<string[]> {
-  const { rows } = await db.query<{ title: string | null; name: string }>(
-    `SELECT u.title_th AS title, u.name FROM users u
-     WHERE u.id IN (SELECT user_id FROM graded_attempts WHERE graded_quiz_id = $1::int)
-     ORDER BY u.name`,
+  const attempts = await db.query<{ user_id: number }>(
+    `SELECT user_id FROM graded_attempts WHERE graded_quiz_id = $1::int`,
     [gradedQuizId]
   )
-  return rows.map(fullName)
+  const students = await namesOfUsers(db, attempts.rows.map((r) => r.user_id))
+  return { title: rows[0].title, released: rows[0].released, students }
 }
 
 /** Delete everything a reset clears; returns how many Group windows were set. Run in the caller's transaction. */

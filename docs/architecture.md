@@ -120,6 +120,7 @@ GET/POST   /api/courses/[code]/[year]/[semester]/quizzes                        
 POST       /api/courses/[code]/[year]/[semester]/quizzes/preview                (manage — parse JSON, no write)
 GET/PUT/DELETE /api/courses/[code]/[year]/[semester]/quizzes/[qid]              (PUT re-import → 409 once locked)
 GET/PUT    /api/courses/[code]/[year]/[semester]/quizzes/[qid]/windows          (GET staff, PUT manage)
+GET/POST   /api/courses/[code]/[year]/[semester]/quizzes/[qid]/reset            (manage — Reset, #206: GET `{ title, released: false, students }`; POST `{ confirmTitle? }` deletes both rounds' attempts + windows; 409 with the summary when the typed title is missing / wrong once anyone has an attempt)
 GET/PUT    /api/courses/[code]/[year]/[semester]/quizzes/[qid]/[round]/attempt  (Student only)
 POST       /api/courses/[code]/[year]/[semester]/quizzes/[qid]/[round]/attempt/submit  (Student only)
 GET        /api/courses/[code]/[year]/[semester]/quizzes/[qid]/report           (staff; ?group=)

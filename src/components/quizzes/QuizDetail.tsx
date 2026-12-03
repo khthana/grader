@@ -9,6 +9,7 @@ import { QuizImportForm, type WeekOption } from "./QuizImportForm"
 import { QuizWindowsGrid } from "./QuizWindowsGrid"
 import { QuizReportPanel } from "./QuizReportPanel"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
+import { ResetButton } from "@/components/reset/ResetButton"
 import { useToast } from "@/components/shell/ToastProvider"
 import type { QuizDetail as QuizData } from "@/lib/quizzes/repository"
 
@@ -39,6 +40,8 @@ export function QuizDetail({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [view, setView] = useState<"quiz" | "report">("quiz")
+  // Bumped by a Reset: the windows grid fetches on mount, so it remounts.
+  const [resets, setResets] = useState(0)
 
   const api = `/api/courses/${courseSlug}/quizzes/${quiz.id}`
 
@@ -175,6 +178,15 @@ export function QuizDetail({
                 <FaTrash className="h-3.5 w-3.5" />
                 ลบ
               </button>
+              <ResetButton
+                resetUrl={`${api}/reset`}
+                clears="เวลาเปิด–ปิด Pre และ Post ทุกกลุ่ม"
+                keeps="ข้อสอบ"
+                onReset={() => {
+                  setResets((n) => n + 1)
+                  void reload()
+                }}
+              />
             </div>
             <button
               onClick={handleSave}
@@ -206,7 +218,7 @@ export function QuizDetail({
         />
       )}
 
-      <QuizWindowsGrid courseSlug={courseSlug} quizId={quiz.id} canManage={canManage} />
+      <QuizWindowsGrid key={resets} courseSlug={courseSlug} quizId={quiz.id} canManage={canManage} />
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-slate-600">ข้อสอบ {quiz.questions.length} ข้อ (พร้อมเฉลย)</h2>
