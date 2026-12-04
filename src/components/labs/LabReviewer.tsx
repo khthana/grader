@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/components/shell/ToastProvider"
 import { useConfirmLeave, useUnsavedChangesGuard } from "@/components/shell/NavigationGuard"
 import { canScore, MANUAL_STEPS, type ManualScores } from "@/lib/labs/manual"
-import type { ReviewFile, StudentReview } from "@/lib/labs/review"
+import type { ReviewFile, ReviewHint, StudentReview } from "@/lib/labs/review"
 import { LabResultView } from "./LabResultView"
 
 const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })
@@ -190,7 +190,11 @@ export function LabReviewer({
               ) : (
                 <ul className="list-inside list-disc text-amber-700">
                   {review.hints.map((h) => (
-                    <li key={h.id}>{h.label}</li>
+                    <li key={h.id}>
+                      {h.rubric && <span className="mr-1 rounded bg-amber-100 px-1 text-xs font-medium">{h.rubric}</span>}
+                      {h.label}
+                      <HintLines hint={h} files={review.files.length} />
+                    </li>
                   ))}
                 </ul>
               )}
@@ -216,7 +220,7 @@ export function LabReviewer({
             {review.items.length > 0 && (
               <section className="rounded-xl border border-gray-200 bg-white p-4 text-sm">
                 <div className="mb-3 flex items-center justify-between">
-                  <h3 className="font-medium text-slate-800">คะแนน manual</h3>
+                  <h3 className="font-medium text-slate-800">คะแนนผู้สอน</h3>
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs ${
                       review.reviewed ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
@@ -244,40 +248,62 @@ export function LabReviewer({
                   </div>
                 )}
                 <ul className="flex flex-col gap-2">
-                  {review.items.map((item, i) => (
-                    <li
-                      key={item.id}
-                      onClick={() => setFocus(i)}
-                      className={`rounded-lg border p-2 ${focus === i ? "border-secondary" : "border-gray-200"}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span>
-                          <span className="font-medium">{item.id}</span> {item.label}
-                          {item.manualLabel && <span className="text-slate-400"> — {item.manualLabel}</span>}
-                        </span>
-                        <span className="text-slate-500">
-                          {scores[item.id] ?? "—"}/{item.points}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex gap-1">
-                        {MANUAL_STEPS.map((s, k) => {
-                          const value = s.of(item.points)
-                          return (
-                            <button
-                              key={s.label}
-                              disabled={!checked}
-                              onClick={() => setItem(item.id, value)}
-                              className={`rounded px-2 py-0.5 text-xs transition disabled:opacity-50 ${
-                                scores[item.id] === value ? "bg-primary text-white" : "bg-slate-100 hover:bg-slate-200"
-                              }`}
-                            >
-                              {s.label} <span className="opacity-60">{k + 1}</span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </li>
-                  ))}
+                  {review.items.map((item, i) => {
+                    const auto = sub.result?.rubric.find((r) => r.id === item.id)?.auto ?? null
+                    const linked = review.hints.filter((h) => h.rubric === item.id)
+                    return (
+                      <li
+                        key={item.id}
+                        onClick={() => setFocus(i)}
+                        className={`rounded-lg border p-2 ${focus === i ? "border-secondary" : "border-gray-200"}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span>
+                            <span className="font-medium">{item.id}</span> {item.label}
+                            {item.manualLabel && <span className="text-slate-400"> — {item.manualLabel}</span>}
+                          </span>
+                          <span className="text-slate-500">
+                            {scores[item.id] ?? "—"}/{item.points}
+                          </span>
+                        </div>
+                        {auto && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            อัตโนมัติ {auto.earned}/{auto.points}
+                          </p>
+                        )}
+                        {linked.length > 0 ? (
+                          <ul className="mt-1 text-xs text-amber-700">
+                            {linked.map((h) => (
+                              <li key={h.id}>
+                                ⚠ {h.label}
+                                <HintLines hint={h} files={review.files.length} />
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          checked &&
+                          review.hintedItems.includes(item.id) && <p className="mt-1 text-xs text-green-700">✓ ไม่มี hint</p>
+                        )}
+                        <div className="mt-1 flex gap-1">
+                          {MANUAL_STEPS.map((s, k) => {
+                            const value = s.of(item.points)
+                            return (
+                              <button
+                                key={s.label}
+                                disabled={!checked}
+                                onClick={() => setItem(item.id, value)}
+                                className={`rounded px-2 py-0.5 text-xs transition disabled:opacity-50 ${
+                                  scores[item.id] === value ? "bg-primary text-white" : "bg-slate-100 hover:bg-slate-200"
+                                }`}
+                              >
+                                {s.label} <span className="opacity-60">{k + 1}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
                 {review.history.length > 0 && (
                   <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
@@ -286,7 +312,7 @@ export function LabReviewer({
                       {review.history.map((h, k) => (
                         <li key={k}>
                           {h.rubricId} {h.points} คะแนน · {h.byName ?? "—"}
-                          {h.bulk ? " (ให้ manual เต็ม)" : ""} · {time(h.givenAt)} — Version {h.versionNo}: {h.reason}
+                          {h.bulk ? " (ให้เต็มทีละหลายคน)" : ""} · {time(h.givenAt)} — Version {h.versionNo}: {h.reason}
                         </li>
                       ))}
                     </ul>
@@ -317,6 +343,13 @@ export function LabReviewer({
       )}
     </div>
   )
+}
+
+/** " · บรรทัด 12, 30" — where a `match` hint was found (file-qualified when the Lab takes several files). */
+function HintLines({ hint, files }: { hint: ReviewHint; files: number }) {
+  if (hint.lines.length === 0) return null
+  const at = hint.lines.map((l) => (files > 1 ? `${l.file}:${l.line}` : String(l.line))).join(", ")
+  return <span className="text-slate-400"> · บรรทัด {at}</span>
 }
 
 /** One file with line numbers; a line that raised a hint is marked with its labels. */

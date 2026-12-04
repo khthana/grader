@@ -53,9 +53,9 @@ export function samplePackJson(): Record<string, unknown> {
       { id: "exit", kind: "run", needs: "build", argv: [".grader/lab", "--self-test"], parse: "exit-code" },
     ],
     hints: [
-      { id: "printf", label: "ยังใช้ printf/scanf", match: "\\b(printf|scanf)\\s*\\(" },
+      { id: "printf", label: "ยังใช้ printf/scanf", match: "\\b(printf|scanf)\\s*\\(", rubric: "R2" },
       { id: "no-string", label: "ไม่พบ std::string", absent: "\\bstring\\b(?!\\s*[>.])" },
-      { id: "no-tail-comment", label: "ไม่พบคอมเมนต์ท้ายไฟล์", special: "no-tail-comment" },
+      { id: "no-tail-comment", label: "ไม่พบคอมเมนต์ท้ายไฟล์", special: "no-tail-comment", rubric: "R5" },
     ],
     hints_visible_to: "both",
     show_tail_comment: true,

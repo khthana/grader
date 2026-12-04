@@ -16,7 +16,7 @@ type Params = { code: string; year: string; semester: string; lid: string }
 const MAX_BULK = 500
 
 /**
- * "ให้ manual เต็มกับรายการที่เลือก" (#162): `{ submissionIds: number[] }` —
+ * "ให้คะแนนผู้สอนเต็ม กับที่เลือก" (#162): `{ submissionIds: number[] }` —
  * every manual item of each at its full points, marked bulk, in one
  * transaction. All or nothing: an id not of this Lab → 404, one not checked or
  * not the Student's Counted Lab Submission → 409; a Lab with no manual part → 400. Manager only; logs one `lab.score` saying it was given as a group.
@@ -65,7 +65,7 @@ export const POST = courseRoute<Params>({ feature: "lab" }, async (req, auth, { 
     actorEmail: auth.user.email,
     action: "lab.score",
     targetId: lab.id,
-    detail: `ให้ manual เต็มแบบกลุ่ม ${records.length} งาน (submission ${records.map((r) => r.id).join(", ")})`,
+    detail: `ให้คะแนนผู้สอนเต็มแบบกลุ่ม ${records.length} งาน (submission ${records.map((r) => r.id).join(", ")})`,
   })
   return NextResponse.json({ scored: records.length })
 })

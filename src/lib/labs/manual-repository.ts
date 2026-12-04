@@ -8,7 +8,7 @@ import type { ManualScores } from "./manual"
 export interface ManualReview {
   scores: ManualScores
   comment: string
-  /** Who gave each item's points, when, and whether as "ให้ manual เต็ม". */
+  /** Who gave each item's points, when, and whether as "ให้คะแนนผู้สอนเต็ม". */
   given: Record<string, { by: number | null; at: string; bulk: boolean }>
 }
 

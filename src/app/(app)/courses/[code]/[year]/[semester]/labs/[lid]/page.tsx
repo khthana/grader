@@ -1,4 +1,7 @@
 import Link from "next/link"
+import { FaClipboardCheck } from "react-icons/fa"
+import { loadLabReview } from "@/lib/labs/review-loader"
+import { matchesReviewFilter } from "@/lib/labs/review"
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
@@ -58,6 +61,8 @@ export default async function LabPage({ params }: PageProps) {
   const lab = await findLabForCourse(db, slug, lid)
   if (!lab) notFound()
   const weeks = await listWeeks(db, slug)
+  // The review table's "ยังไม่ตรวจ" count, on the button that opens it.
+  const pendingReviews = (await loadLabReview(db, slug, lab)).rows.filter((r) => matchesReviewFilter(r, "pending")).length
 
   return (
     <ResetScope>
@@ -68,21 +73,27 @@ export default async function LabPage({ params }: PageProps) {
           <div>
             <h1 className="text-2xl font-semibold text-primary">{lab.title}</h1>
             <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               href={`${buildCoursePath(slug)}/labs/${lab.id}/review`}
-              className="mt-2 inline-block text-sm text-secondary hover:underline"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover"
             >
-              ตรวจงาน →
+              <FaClipboardCheck className="h-3.5 w-3.5" />
+              ตรวจงาน
+              {pendingReviews > 0 && (
+                <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs">รอตรวจ {pendingReviews}</span>
+              )}
             </Link>
+            <LabActions
+              courseSlug={courseSlugString(slug)}
+              coursePath={buildCoursePath(slug)}
+              labId={lab.id}
+              title={lab.title}
+              weekId={lab.weekId}
+              weeks={weekOptions(weeks)}
+            />
           </div>
-          <LabActions
-            courseSlug={courseSlugString(slug)}
-            coursePath={buildCoursePath(slug)}
-            labId={lab.id}
-            title={lab.title}
-            weekId={lab.weekId}
-            weeks={weekOptions(weeks)}
-          />
         </div>
         <div className="flex flex-col gap-4">
           <Remount>
@@ -93,7 +104,7 @@ export default async function LabPage({ params }: PageProps) {
           <section className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="font-medium text-slate-800">อัปโหลด Version ใหม่</h2>
             <p className="mb-3 text-xs text-slate-400">
-              ใช้แทน Version {lab.versionNo} เมื่อ fixtures ผ่าน แล้วงานที่นับคะแนนของทุกคนจะถูกตรวจใหม่ — คะแนน manual
+              ใช้แทน Version {lab.versionNo} เมื่อ fixtures ผ่าน แล้วงานที่นับคะแนนของทุกคนจะถูกตรวจใหม่ — คะแนนผู้สอน
               คงไว้ถ้าข้อ rubric มี id และคะแนนเต็มเดิม ไม่อย่างนั้นย้ายไปประวัติและรอตรวจใหม่
             </p>
             <LabUploadForm courseSlug={courseSlugString(slug)} coursePath={buildCoursePath(slug)} labId={lab.id} />

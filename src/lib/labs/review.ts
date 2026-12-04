@@ -101,6 +101,15 @@ export interface ReviewFile {
   hintLines: Record<number, string[]>
 }
 
+export interface ReviewHint {
+  id: string
+  label: string
+  /** The rubric item it informs (the pack's hint `rubric`); null = a general hint. */
+  rubric: string | null
+  /** Where a `match` hint was found; empty for `absent` / `special` hints. */
+  lines: { file: string; line: number }[]
+}
+
 export interface ReviewEarlier {
   id: number
   submittedAt: string
@@ -117,8 +126,10 @@ export interface StudentReview {
   /** The one on screen, null when they haven't submitted. */
   submission: LabSubmissionView | null
   files: ReviewFile[]
-  /** Every hint raised, by label — whatever the pack shows Students. */
-  hints: { id: string; label: string }[]
+  /** Every hint raised, whatever the pack shows Students. */
+  hints: ReviewHint[]
+  /** The rubric items some pack hint links to — "ไม่มี hint" under one of them means checked and clean. */
+  hintedItems: string[]
   /** Null when the pack doesn't show it (`show_tail_comment`). */
   tailComment: string | null
   /** The Runner steps' logs to download. */
@@ -162,6 +173,7 @@ export function studentReview(input: {
       submission: null,
       files: [],
       hints: [],
+      hintedItems: [],
       tailComment: null,
       logs: [],
       items: [],
@@ -173,11 +185,13 @@ export function studentReview(input: {
     }
   }
 
-  const label = new Map(pack.hints.map((h) => [h.id, h.label]))
+  const byId = new Map(pack.hints.map((h) => [h.id, h]))
+  const found = new Map<string, { file: string; line: number }[]>()
   const files = Object.entries(record.files).map(([name, f]): ReviewFile => {
     const lines: Record<number, string[]> = {}
     for (const [id, nums] of Object.entries(hintLines(pack.hints, f.text))) {
-      for (const n of nums) (lines[n] ??= []).push(label.get(id) ?? id)
+      for (const n of nums) (lines[n] ??= []).push(byId.get(id)?.label ?? id)
+      found.set(id, [...(found.get(id) ?? []), ...nums.map((line) => ({ file: name, line }))])
     }
     return { name, text: f.text, hintLines: lines }
   })
@@ -193,7 +207,13 @@ export function studentReview(input: {
     submissions,
     submission: labSubmissionFor({ staff: true }, pack, record),
     files,
-    hints: (record.result?.hints ?? []).map((id) => ({ id, label: label.get(id) ?? id })),
+    hints: (record.result?.hints ?? []).map((id) => ({
+      id,
+      label: byId.get(id)?.label ?? id,
+      rubric: byId.get(id)?.rubric ?? null,
+      lines: found.get(id) ?? [],
+    })),
+    hintedItems: [...new Set(pack.hints.flatMap((h) => (h.rubric ? [h.rubric] : [])))],
     tailComment: pack.showTailComment ? (record.result?.tail_comment ?? "") : null,
     logs: (record.logs ?? []).map((l: LabStepLog) => ({ id: l.id, step: l.step })),
     items: manualItems(pack),

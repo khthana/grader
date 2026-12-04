@@ -20,7 +20,7 @@ const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle:
 /**
  * The class table of a Lab's review (#162): every Student with their Counted
  * Lab Submission, filterable; ticking checked rows gives them full manual
- * points at once ("ให้ manual เต็ม", after a confirm).
+ * points at once ("ให้คะแนนผู้สอนเต็ม", after a confirm).
  */
 export function LabReviewTable({
   courseSlug,
@@ -77,7 +77,7 @@ export function LabReviewTable({
       const fresh = await fetch(`/api/courses/${courseSlug}/labs/${labId}/review`)
       if (fresh.ok) setReview(await fresh.json())
       setSelected(new Set())
-      notify("success", `ให้ manual เต็ม ${body.scored} งานแล้ว`)
+      notify("success", `ให้คะแนนผู้สอนเต็ม ${body.scored} งานแล้ว`)
     } else {
       notify("error", body.error ?? "บันทึกไม่สำเร็จ")
     }
@@ -107,7 +107,7 @@ export function LabReviewTable({
             disabled={selected.size === 0}
             className="rounded-lg bg-secondary px-4 py-2 text-sm text-white transition hover:bg-secondary-hover disabled:opacity-50"
           >
-            ให้ manual เต็มกับที่เลือก ({selected.size})
+            ให้คะแนนผู้สอนเต็ม กับที่เลือก ({selected.size})
           </button>
         )}
       </div>
@@ -126,7 +126,7 @@ export function LabReviewTable({
               <th className="px-3 py-2">เวลาส่ง</th>
               <th className="px-3 py-2 text-right">อัตโนมัติ</th>
               <th className="px-3 py-2 text-right">hint</th>
-              {hasManual && <th className="px-3 py-2 text-right">manual (เต็ม {fullManual})</th>}
+              {hasManual && <th className="px-3 py-2 text-right">คะแนนผู้สอน (เต็ม {fullManual})</th>}
               <th className="px-3 py-2">สถานะ</th>
             </tr>
           </thead>
@@ -189,8 +189,8 @@ export function LabReviewTable({
       </div>
       {confirming && (
         <ConfirmDialog
-          title="ให้ manual เต็ม"
-          message={`ให้คะแนน manual เต็ม (${review.items.map((i) => `${i.id} ${i.points}`).join(", ")}) กับ ${selected.size} งานที่เลือก — คะแนน manual เดิมของงานเหล่านั้นจะถูกแทนที่`}
+          title="ให้คะแนนผู้สอนเต็ม"
+          message={`ให้คะแนนผู้สอนเต็ม (${review.items.map((i) => `${i.id} ${i.points}`).join(", ")}) กับ ${selected.size} งานที่เลือก — คะแนนผู้สอน เดิมของงานเหล่านั้นจะถูกแทนที่`}
           confirmLabel="ให้คะแนน"
           busy={busy}
           onConfirm={giveFull}

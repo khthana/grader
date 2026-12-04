@@ -569,7 +569,7 @@ A graded lab exercise of a **Course**, separate from **Problem** (a sixth **Cour
 _Avoid_: Lab assignment, Problem (a Problem is graded at once through the code runner, by test cases only)
 
 ### Lab Pack (ชุดตรวจ Lab)
-The instructor's file that says how a **Lab** is checked: the files a Student sends, the checking steps, the hints and the rubric, with sample submissions (**Fixtures**) and their expected results. Uploading one creates a new **Lab Version**.
+The instructor's file that says how a **Lab** is checked: the files a Student sends, the checking steps, the hints (code observations that never score; each may name the rubric item it informs, and is shown under it while scoring) and the rubric, with sample submissions (**Fixtures**) and their expected results. Uploading one creates a new **Lab Version**.
 _Avoid_: grader pack, pack id
 
 ### Lab Version (รุ่นของ Lab)

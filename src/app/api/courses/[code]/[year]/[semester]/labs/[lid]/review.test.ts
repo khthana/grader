@@ -190,7 +190,13 @@ describe("Lab review — class table, manual scores, reuse, bulk (#162)", () => 
     expect(res.status).toBe(200)
     expect(res.body.submission.id).toBe(sid)
     expect(res.body.files[0]).toMatchObject({ name: "lab.cpp", hintLines: { 2: ["ยังใช้ printf/scanf"] } })
-    expect(res.body.hints.map((h: { id: string }) => h.id)).toEqual(["printf", "no-string", "no-tail-comment"])
+    // Each raised hint with the rubric item it informs and the lines that raised it.
+    expect(res.body.hints).toEqual([
+      { id: "printf", label: "ยังใช้ printf/scanf", rubric: "R2", lines: [{ file: "lab.cpp", line: 2 }] },
+      { id: "no-string", label: "ไม่พบ std::string", rubric: null, lines: [] },
+      { id: "no-tail-comment", label: "ไม่พบคอมเมนต์ท้ายไฟล์", rubric: "R5", lines: [] },
+    ])
+    expect(res.body.hintedItems).toEqual(["R2", "R5"])
     expect(res.body.tailComment).toBe("")
     expect(res.body.logs.map((l: { id: string }) => l.id)).toContain("build")
     expect(res.body.items.map((i: { id: string }) => i.id)).toEqual(["R2", "R5"])
@@ -266,7 +272,7 @@ describe("Lab review — class table, manual scores, reuse, bulk (#162)", () => 
     expect((await studentPage(ids[ann])).body.manual.given.R5).toMatchObject({ bulk: true, by: f.ins.id })
     expect(await lastLog()).toMatchObject({
       action: "lab.score",
-      detail: `ให้ manual เต็มแบบกลุ่ม 2 งาน (submission ${a}, ${b})`,
+      detail: `ให้คะแนนผู้สอนเต็มแบบกลุ่ม 2 งาน (submission ${a}, ${b})`,
     })
   })
 

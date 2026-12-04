@@ -57,6 +57,8 @@ export interface LabHint {
   id: string
   label: string
   rule: HintRule
+  /** The rubric item this hint informs — shown under that item while scoring. Absent: a general hint. */
+  rubric?: string
 }
 
 export interface RubricItem {
@@ -179,6 +181,14 @@ export function parseLabPackJson(input: unknown): LabPackJsonResult {
   if (typeof showTailComment !== "boolean") c.add("show_tail_comment", "show_tail_comment ต้องเป็น true หรือ false")
 
   const rubric = parseRubric(input.rubric, steps, c)
+  const rubricIds = new Set(rubric.map((r) => r.id))
+  if (Array.isArray(input.hints)) {
+    input.hints.forEach((h, i) => {
+      if (isObject(h) && h.rubric !== undefined && !rubricIds.has(h.rubric as string)) {
+        c.add(`hints[${i}].rubric`, `rubric ต้องเป็น id ของข้อใน rubric ไม่พบ "${String(h.rubric)}"`)
+      }
+    })
+  }
   const rubricMax = rubric.reduce((s, r) => s + r.max, 0)
   if (isPositive(maxPoints) && rubric.length && Math.abs(rubricMax - maxPoints) > 1e-9) {
     c.add("max_points", `max_points (${maxPoints}) ไม่เท่ากับผลรวม max ของ rubric (${rubricMax})`)
@@ -358,6 +368,8 @@ function parseCases(raw: unknown, path: string, c: Collector): IoCase[] {
   })
 }
 
+const HINT_KEYS = ["id", "label", "match", "absent", "special", "rubric"]
+
 function parseHints(raw: unknown, c: Collector): LabHint[] {
   if (raw === undefined) return []
   if (!Array.isArray(raw)) {
@@ -375,6 +387,11 @@ function parseHints(raw: unknown, c: Collector): LabHint[] {
     const id = c.id(h.id, ids, `${path}.id`)
     const label = text(h.label)
     if (!label) c.add(`${path}.label`, "ต้องมี label")
+    for (const key of Object.keys(h)) {
+      if (!HINT_KEYS.includes(key)) c.add(`${path}.${key}`, `hint ไม่รู้จัก key "${key}"`)
+    }
+    // Checked against the rubric's ids in parseLabPackJson, once the rubric is read.
+    const link = typeof h.rubric === "string" ? { rubric: h.rubric } : {}
     const kinds = (["match", "absent", "special"] as const).filter((k) => k in h)
     if (kinds.length !== 1) {
       c.add(path, "hint ต้องมี match, absent หรือ special อย่างใดอย่างหนึ่ง")
@@ -384,7 +401,7 @@ function parseHints(raw: unknown, c: Collector): LabHint[] {
     const value = h[kind]
     if (kind === "special") {
       if (value !== "no-tail-comment") c.add(`${path}.special`, 'special มีแค่ "no-tail-comment"')
-      else hints.push({ id, label, rule: { special: value } })
+      else hints.push({ id, label, rule: { special: value }, ...link })
       return
     }
     if (typeof value !== "string" || !value) {
@@ -397,7 +414,7 @@ function parseHints(raw: unknown, c: Collector): LabHint[] {
       c.add(`${path}.${kind}`, `regex ใช้ไม่ได้: ${(e as Error).message}`)
       return
     }
-    hints.push({ id, label, rule: kind === "match" ? { match: value } : { absent: value } })
+    hints.push({ id, label, rule: kind === "match" ? { match: value } : { absent: value }, ...link })
   })
   return hints
 }

@@ -112,6 +112,34 @@ describe("parseLabPackJson", () => {
     ])
   })
 
+  it("a hint may name the rubric item it informs; unknown hint keys are errors", () => {
+    const linked = parseLabPackJson(
+      withPack((p) => {
+        delete p.hints[0].rubric
+        p.hints[2].rubric = "R3"
+      }),
+    )
+    if (!linked.ok) throw new Error(JSON.stringify(linked.errors))
+    expect(linked.pack.hints.map((h) => [h.id, h.rubric])).toEqual([
+      ["printf", undefined],
+      ["no-string", undefined],
+      ["no-tail-comment", "R3"],
+    ])
+
+    const raw = withPack((p) => {
+      p.hints[0].rubric = "R9"
+      p.hints[1].rubric = 2
+      delete p.hints[2].rubric
+      p.hints[2].rubric_id = "R5"
+    })
+    // Key errors come while reading hints; rubric links are checked once the rubric is read.
+    expect(errorsOf(raw)).toEqual([
+      { path: "hints[2].rubric_id", message: 'hint ไม่รู้จัก key "rubric_id"' },
+      { path: "hints[0].rubric", message: 'rubric ต้องเป็น id ของข้อใน rubric ไม่พบ "R9"' },
+      { path: "hints[1].rubric", message: 'rubric ต้องเป็น id ของข้อใน rubric ไม่พบ "2"' },
+    ])
+  })
+
   it("is not an object → one error", () => {
     expect(errorsOf([])).toEqual([{ path: "", message: "pack.json ต้องเป็น JSON object" }])
   })

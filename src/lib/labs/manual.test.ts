@@ -118,7 +118,10 @@ describe("carryManualScores — a new Lab Version keeps or clears each manual sc
   const withRubric = (edit: (rubric: Record<string, unknown>[]) => Record<string, unknown>[]): LabPack => {
     const json = samplePackJson()
     const rubric = edit(json.rubric as Record<string, unknown>[])
-    const p = parseLabPackJson({ ...json, rubric, max_points: rubric.reduce((t, i) => t + Number(i.max), 0) })
+    // A hint may not link to an item the edit removed.
+    const ids = new Set(rubric.map((r) => r.id))
+    const hints = (json.hints as Record<string, unknown>[]).map(({ rubric: link, ...h }) => (ids.has(link) ? { ...h, rubric: link } : h))
+    const p = parseLabPackJson({ ...json, hints, rubric, max_points: rubric.reduce((t, i) => t + Number(i.max), 0) })
     if (!p.ok) throw new Error(JSON.stringify(p.errors))
     return p.pack
   }

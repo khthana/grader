@@ -94,7 +94,7 @@ export function canReuseScores(earlier: Checked, newer: Checked): boolean {
   return same(earlier.hints, newer.hints) && (earlier.tail_comment ?? "") === (newer.tail_comment ?? "")
 }
 
-/** "ให้ manual เต็ม": every manual item at its full points. */
+/** "ให้คะแนนผู้สอนเต็ม": every manual item at its full points. */
 export const bulkFullScores = (pack: LabPack): ManualScores =>
   Object.fromEntries(manualItems(pack).map((i) => [i.id, i.points]))
 

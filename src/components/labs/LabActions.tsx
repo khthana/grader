@@ -58,7 +58,7 @@ export function LabActions({
       <WeekSelect weeks={weeks} value={weekId} onChange={setWeek} />
       <ResetButton
         resetUrl={`${url}/reset`}
-        clears="เวลาเปิด–ปิดทุกกลุ่ม การขยายเวลารายคน และคะแนน manual ที่ให้ไว้"
+        clears="เวลาเปิด–ปิดทุกกลุ่ม การขยายเวลารายคน และคะแนนผู้สอนที่ให้ไว้"
         keeps="Lab, Version และผลตรวจ fixtures"
         onReset={reloadPanels}
       />
