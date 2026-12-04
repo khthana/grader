@@ -33,6 +33,7 @@ import {
 import { DEFAULT_TEST_CASE_SCORE, problemMaxScore, testCaseScore } from "@/lib/problems/score"
 import { parsePolicyTerms } from "@/lib/code-policy"
 import { aiKeyBadgeLabel, type AiKeyBadge } from "@/lib/llm/ai-key-badge"
+import { problemsListPath } from "@/lib/problems/list-path"
 
 interface TestCaseForm {
   id?: number
@@ -312,7 +313,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
     }
 
     notify("success", mode === "create" ? "สร้างโจทย์เรียบร้อยแล้ว" : "บันทึกโจทย์เรียบร้อยแล้ว")
-    router.push(`${coursePath}/problems`)
+    router.push(problemsListPath(coursePath, activeWeek?.weekNo))
     router.refresh()
   }
 
@@ -321,7 +322,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
       {/* Header */}
       <div className="flex items-center gap-3">
         <Link
-          href={`${coursePath}/problems`}
+          href={problemsListPath(coursePath, activeWeek?.weekNo)}
           className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-600"
         >
           <FaArrowLeft className="h-3 w-3" />

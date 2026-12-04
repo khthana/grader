@@ -3,13 +3,16 @@ import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/course
 import { getFeatureAccess } from "@/lib/courses/server"
 import { ProblemsTable } from "@/components/problems/ProblemsTable"
 import { formatTerm } from "@/lib/courses/term"
+import { parseWeekParam } from "@/lib/problems/list-path"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
+  searchParams: Promise<{ week?: string }>
 }
 
-export default async function CourseProblemsPage({ params }: PageProps) {
+export default async function CourseProblemsPage({ params, searchParams }: PageProps) {
   const { code, year, semester } = await params
+  const { week } = await searchParams
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
@@ -31,6 +34,7 @@ export default async function CourseProblemsPage({ params }: PageProps) {
         coursePath={coursePath}
         canManage={canManage}
         showStats={access.staff}
+        initialWeekNo={parseWeekParam(week)}
       />
     </div>
   )

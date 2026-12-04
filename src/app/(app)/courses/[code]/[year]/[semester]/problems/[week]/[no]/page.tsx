@@ -14,6 +14,7 @@ import { getWeekByNo } from "@/lib/weeks/repository"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { getLastSubmission } from "@/lib/submissions/repository"
 import { formatInstant } from "@/lib/time/format"
+import { problemsListPath } from "@/lib/problems/list-path"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; week: string; no: string }>
@@ -49,7 +50,7 @@ export default async function CourseProblemPage({ params }: PageProps) {
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold text-primary">สัปดาห์ที่ {weekRecord.weekNo}</h1>
           <Link
-            href={`${coursePath}/problems`}
+            href={problemsListPath(coursePath, weekNo)}
             className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-secondary"
           >
             <FaArrowLeft className="h-3 w-3" /> โจทย์ทั้งหมด
@@ -84,7 +85,7 @@ export default async function CourseProblemPage({ params }: PageProps) {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-primary">{problem.title}</h1>
         <Link
-          href={`${coursePath}/problems`}
+          href={problemsListPath(coursePath, weekNo)}
           className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-secondary"
         >
           <FaArrowLeft className="h-3 w-3" /> โจทย์ทั้งหมด

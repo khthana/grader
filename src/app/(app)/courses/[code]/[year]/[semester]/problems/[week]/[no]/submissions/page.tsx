@@ -7,6 +7,7 @@ import { getProblemByWeekAndNo } from "@/lib/problems/repository"
 import { problemMaxScore } from "@/lib/problems/score"
 import { getWeekByNo } from "@/lib/weeks/repository"
 import { getFeatureAccess } from "@/lib/courses/server"
+import { problemsListPath } from "@/lib/problems/list-path"
 import { SubmissionsTable } from "@/components/submissions/SubmissionsTable"
 
 interface PageProps {
@@ -44,7 +45,7 @@ export default async function ProblemSubmissionsPage({ params }: PageProps) {
           <p className="mt-0.5 text-sm text-slate-500">{problem.title}</p>
         </div>
         <Link
-          href={`${coursePath}/problems`}
+          href={problemsListPath(coursePath, weekNo)}
           className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-secondary"
         >
           <FaArrowLeft className="h-3 w-3" /> โจทย์ทั้งหมด

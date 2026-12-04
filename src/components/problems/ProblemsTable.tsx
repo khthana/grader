@@ -8,6 +8,7 @@ import { WeekBar, type Week } from "./WeekBar"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
 import { formatInstant } from "@/lib/time/format"
+import { problemsListPath } from "@/lib/problems/list-path"
 
 interface ProblemItem {
   id: number
@@ -30,18 +31,21 @@ export function ProblemsTable({
   coursePath,
   canManage,
   showStats,
+  initialWeekNo,
 }: {
   courseSlug: string
   coursePath: string
   canManage: boolean
   /** Teaching staff of this course: show the ส่งแล้ว / รอตรวจ columns. */
   showStats: boolean
+  /** The Week to open on (`?week=`); else Week 1. */
+  initialWeekNo?: number
 }) {
   const router = useRouter()
   const { notify } = useToast()
 
   const [weeks, setWeeks] = useState<Week[]>([])
-  const [activeWeekNo, setActiveWeekNo] = useState(1)
+  const [activeWeekNo, setActiveWeekNo] = useState(initialWeekNo ?? 1)
   const [problems, setProblems] = useState<ProblemItem[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<ProblemItem | null>(null)
@@ -112,7 +116,11 @@ export function ProblemsTable({
           activeWeekNo={activeWeekNo}
           courseSlug={courseSlug}
           canManage={canManage}
-          onWeekChange={setActiveWeekNo}
+          onWeekChange={(weekNo) => {
+            setActiveWeekNo(weekNo)
+            // The URL keeps the Week, so coming back (after a save, or Back) lands on it.
+            router.replace(problemsListPath(coursePath, weekNo), { scroll: false })
+          }}
           onWeeksChanged={loadWeeks}
         />
       )}
