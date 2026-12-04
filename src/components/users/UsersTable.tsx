@@ -8,6 +8,7 @@ import { RolesDialog } from "./RolesDialog"
 import { ImportDialog } from "./ImportDialog"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { fullName } from "@/lib/users/name"
+import { ALL_ROLES } from "@/lib/roles"
 
 type DialogState = { mode: "create" } | { mode: "edit"; id: number } | null
 
@@ -46,6 +47,8 @@ export function UsersTable({
 }) {
   const { notify } = useToast()
   const [search, setSearch] = useState("")
+  // "" = every Role; "none" = Users with no Role (see users/repository.ts#parseUserRoleFilter).
+  const [role, setRole] = useState("")
   const [page, setPage] = useState(1)
   const [data, setData] = useState<ListResponse>({ users: [], total: 0, page: 1, pageSize: PAGE_SIZE })
   const [loading, setLoading] = useState(true)
@@ -78,6 +81,7 @@ export function UsersTable({
         page: String(page),
         pageSize: String(PAGE_SIZE),
       })
+      if (role) params.set("role", role)
       try {
         const res = await fetch(`/api/users?${params}`)
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -94,7 +98,7 @@ export function UsersTable({
     return () => {
       cancelled = true
     }
-  }, [debounced, page, notify, refreshKey])
+  }, [debounced, role, page, notify, refreshKey])
 
   async function toggleActive(user: UserRow) {
     try {
@@ -143,14 +147,33 @@ export function UsersTable({
   return (
     <div className="font-thai">
       <div className="mb-4 flex items-center justify-between gap-4">
-        <div className="relative w-full max-w-sm">
-          <FaSearch className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="ค้นหาชื่อ อีเมล หรือรหัส"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        <div className="flex w-full max-w-lg items-center gap-3">
+          <div className="relative w-full">
+            <FaSearch className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาชื่อ อีเมล หรือรหัส"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <select
+            aria-label="กรองตามบทบาท"
+            value={role}
+            onChange={(e) => {
+              setRole(e.target.value)
+              setPage(1)
+            }}
+            className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">ทุกบทบาท</option>
+            {ALL_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+            <option value="none">ไม่มีบทบาท</option>
+          </select>
         </div>
         <div className="flex shrink-0 items-center gap-4">
           <span className="text-sm text-slate-400">ทั้งหมด {data.total} คน</span>

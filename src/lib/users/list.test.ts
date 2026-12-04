@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest"
-import { createUser, assignRole, listUsers } from "./repository"
+import { createUser, assignRole, listUsers, parseUserRoleFilter } from "./repository"
 import { freshDb, type Queryable } from "@/lib/test-support/db"
 
 describe("listUsers", () => {
@@ -87,5 +87,43 @@ describe("listUsers", () => {
     const result = await listUsers(db, { search: "match", page: 1, pageSize: 2 })
     expect(result.total).toBe(5)
     expect(result.users).toHaveLength(2)
+  })
+
+  it("filters by role, alone or combined with search, or to users with no role", async () => {
+    const ta1 = await createUser(db, { email: "ta1@kmitl.ac.th", name: "Alice TA" })
+    await assignRole(db, ta1.id, "TA")
+    const ta2 = await createUser(db, { email: "ta2@kmitl.ac.th", name: "Bob TA" })
+    await assignRole(db, ta2.id, "TA")
+    await assignRole(db, ta2.id, "Student")
+    const stu = await createUser(db, { email: "stu@kmitl.ac.th", name: "Alice Student" })
+    await assignRole(db, stu.id, "Student")
+    await createUser(db, { email: "none@kmitl.ac.th", name: "Alice NoRole" })
+
+    const tas = await listUsers(db, { search: "", role: "TA", page: 1, pageSize: 10 })
+    expect(tas.total).toBe(2)
+    expect(tas.users.map((u) => u.email)).toEqual(["ta1@kmitl.ac.th", "ta2@kmitl.ac.th"])
+    expect([...tas.users[1].roles].sort()).toEqual(["Student", "TA"])
+
+    const students = await listUsers(db, { search: "", role: "Student", page: 1, pageSize: 10 })
+    expect(students.users.map((u) => u.email)).toEqual(["ta2@kmitl.ac.th", "stu@kmitl.ac.th"])
+
+    const alices = await listUsers(db, { search: "alice", role: "Student", page: 1, pageSize: 10 })
+    expect(alices.total).toBe(1)
+    expect(alices.users.map((u) => u.email)).toEqual(["stu@kmitl.ac.th"])
+
+    const noRole = await listUsers(db, { search: "", role: "none", page: 1, pageSize: 10 })
+    expect(noRole.total).toBe(1)
+    expect(noRole.users.map((u) => u.email)).toEqual(["none@kmitl.ac.th"])
+
+    const admins = await listUsers(db, { search: "", role: "Admin", page: 1, pageSize: 10 })
+    expect(admins.total).toBe(0)
+  })
+
+  it("parses the role query param, ignoring anything unrecognised", () => {
+    expect(parseUserRoleFilter("TA")).toBe("TA")
+    expect(parseUserRoleFilter("none")).toBe("none")
+    expect(parseUserRoleFilter("ta")).toBeUndefined()
+    expect(parseUserRoleFilter("")).toBeUndefined()
+    expect(parseUserRoleFilter(null)).toBeUndefined()
   })
 })

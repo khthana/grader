@@ -4,7 +4,7 @@ What each shipped feature does, the modules that own its rules, its routes, sche
 
 All pages are live — no ComingSoon stubs remain. Delivered features:
 - **Auth + shell:** Postgres-backed login (email/password + Google OAuth), role-based shell, navbar course switcher.
-- **Admin:** User Management (`/users` — CRUD + bulk xlsx import + role assignment), Activity Logs (`/logs`), **impersonation** (enter another user's session to test their view; persistent banner + one-click exit — on in dev, in production only with `ALLOW_IMPERSONATION=true`).
+- **Admin:** User Management (`/users` — CRUD + bulk xlsx import + role assignment; the list searches name / email / ID code and filters by global Role or "no Role" — `GET /api/users?search=&role=`, `users/repository.ts#listUsers` + `parseUserRoleFilter`), Activity Logs (`/logs`), **impersonation** (enter another user's session to test their view; persistent banner + one-click exit — on in dev, in production only with `ALLOW_IMPERSONATION=true`).
 - **Course management:** รายวิชา (`/courses` — CRUD + staff assignment, Admin/Instructor).
 - **Roster:** รายชื่อนักศึกษา — accessible via `/courses/[code]/[year]/[semester]/students`.
 - **Problems:** `/courses/[code]/[year]/[semester]/problems` — Instructor CRUD; `/courses/.../problems/[week]/[no]` — student view with `mode:run` / `mode:submit`; `…/edit`, `…/submissions`.

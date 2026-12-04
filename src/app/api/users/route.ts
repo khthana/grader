@@ -8,6 +8,7 @@ import {
   findUserByIdCode,
   getUserById,
   assignRole,
+  parseUserRoleFilter,
 } from "@/lib/users/repository"
 import { validateUserInput, ID_CODE_TAKEN, type UserInput } from "@/lib/users/validation"
 import { hashPassword } from "@/lib/password"
@@ -28,10 +29,11 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const search = searchParams.get("search") ?? ""
+  const role = parseUserRoleFilter(searchParams.get("role"))
   const page = parsePositiveInt(searchParams.get("page"), 1)
   const pageSize = parsePositiveInt(searchParams.get("pageSize"), DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)
 
-  const { users, total } = await listUsers(getDb(), { search, page, pageSize })
+  const { users, total } = await listUsers(getDb(), { search, role, page, pageSize })
   return NextResponse.json({ users, total, page, pageSize })
 }
 

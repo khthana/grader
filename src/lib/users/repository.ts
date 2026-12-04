@@ -3,6 +3,7 @@
 // and tests pass a pg-mem adapter.
 
 import type { Queryable } from "@/lib/db"
+import { isRole, type Role } from "@/lib/roles"
 import type { StoredAiKey } from "@/lib/llm/ai-key"
 export type { Queryable }
 
@@ -69,8 +70,19 @@ export interface UserListItem {
   roles: string[]
 }
 
+/** The Users page's Role filter: a global Role, or "none" for Users holding no Role. */
+export type UserRoleFilter = Role | "none"
+
+/** Reads the `role` query param; anything unrecognised means "every Role". */
+export function parseUserRoleFilter(value: string | null): UserRoleFilter | undefined {
+  if (value === "none") return "none"
+  return value && isRole(value) ? value : undefined
+}
+
 export interface ListUsersParams {
   search: string
+  /** Only Users holding this global Role ("none": Users with no Role); omit for everyone. */
+  role?: UserRoleFilter
   page: number
   pageSize: number
 }
@@ -399,13 +411,24 @@ async function rolesByUserId(
 
 export async function listUsers(
   db: Queryable,
-  { search, page, pageSize }: ListUsersParams
+  { search, role, page, pageSize }: ListUsersParams
 ): Promise<UserListPage> {
-  const hasSearch = search.trim() !== ""
-  const where = hasSearch
-    ? `WHERE u.name ILIKE $1 OR u.email ILIKE $1 OR u.id_code ILIKE $1`
-    : ``
-  const searchParams = hasSearch ? [`%${search.trim()}%`] : []
+  const conditions: string[] = []
+  const searchParams: string[] = []
+  if (search.trim() !== "") {
+    searchParams.push(`%${search.trim()}%`)
+    const i = searchParams.length
+    conditions.push(`(u.name ILIKE $${i} OR u.email ILIKE $${i} OR u.id_code ILIKE $${i})`)
+  }
+  if (role === "none") {
+    conditions.push(`u.id NOT IN (SELECT ur.user_id FROM user_roles ur)`)
+  } else if (role) {
+    searchParams.push(role)
+    conditions.push(
+      `u.id IN (SELECT ur.user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.name = $${searchParams.length})`
+    )
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : ``
 
   const { rows: countRows } = await db.query<{ count: number }>(
     `SELECT COUNT(*)::int AS count FROM users u ${where}`,

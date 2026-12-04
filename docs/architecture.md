@@ -252,7 +252,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 - **Scorebook** (`…/scorebook`, Student-only): reuses `/assignments` + `/weeks` endpoints — no new API route. `ScoreList` client component: WeekBar (`canManage={false}`) + SVG donut banner (percent, X/Y คะแนน, a/b โจทย์) + score table (ลำดับ/ชื่อโจทย์/สถานะ/คะแนนที่ได้/เต็ม) + total row. Banner and total row both read `deriveScorebookSummary`. Three-state badge: reviewed/pending/ยังไม่ส่ง (collapses `closed` and `not-submitted` into yellow). Page subtitle shows `{idCode} · {firstNameTh} {lastNameTh}` via `getUserById`.
 
 ## User Management (Admin only — every `/api/users*` route is Admin-gated via `requireAdmin`)
-- `GET /api/users` — search + pagination. `POST /api/users` — create. `GET/PUT/PATCH/DELETE /api/users/[id]`. `PUT /api/users/[id]/roles` — **409 if removes last Admin**. `POST /api/users/import` — bulk xlsx import.
+- `GET /api/users` — search + `role` filter (a global Role or `none`; anything else = every Role) + pagination. `POST /api/users` — create. `GET/PUT/PATCH/DELETE /api/users/[id]`. `PUT /api/users/[id]/roles` — **409 if removes last Admin**. `POST /api/users/import` — bulk xlsx import.
 - `src/lib/users/validation.ts` — includes `validateProfileInput({ nickname?, pictureBase64? })` and `validatePasswordChange({ currentPassword, newPassword, confirmPassword })` (pure, testable).
 - `src/lib/users/import.ts`, `src/lib/users/name.ts` — pure helpers.
 - UI: `src/components/users/`.
