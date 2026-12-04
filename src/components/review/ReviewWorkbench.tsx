@@ -49,6 +49,10 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
   const [loadingDetail, setLoadingDetail] = useState(false)
 
   const activeProblem = problems.find((p) => p.id === pid) ?? null
+  // The Week filter follows the selected Problem, so the URL (`?pid=`) stays the one state.
+  const weekNos = [...new Set(problems.map((p) => p.weekNo))].sort((a, b) => a - b)
+  const activeWeekNo = activeProblem?.weekNo ?? weekNos[0] ?? null
+  const weekProblems = problems.filter((p) => p.weekNo === activeWeekNo)
   const selectedItem = queueItems.find((s) => s.id === sid) ?? null
 
   const fetchQueue = useCallback(
@@ -105,6 +109,12 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
     router.push(`?pid=${newPid}`)
   }
 
+  // Picking a Week opens its first Problem.
+  function selectWeek(weekNo: number) {
+    const first = problems.find((p) => p.weekNo === weekNo)
+    if (first) selectProblem(first.id)
+  }
+
   function selectSubmission(newSid: number) {
     router.push(`?pid=${pid}&sid=${newSid}`)
   }
@@ -152,15 +162,29 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-sm text-slate-500">เลือกโจทย์</span>
+          <span className="text-sm text-slate-500">สัปดาห์</span>
           <select
+            aria-label="เลือกสัปดาห์"
+            value={activeWeekNo ?? ""}
+            onChange={(e) => selectWeek(Number(e.target.value))}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {weekNos.map((weekNo) => (
+              <option key={weekNo} value={weekNo}>
+                สัปดาห์ {weekNo}
+              </option>
+            ))}
+          </select>
+          <span className="ml-2 text-sm text-slate-500">เลือกโจทย์</span>
+          <select
+            aria-label="เลือกโจทย์"
             value={pid ?? ""}
             onChange={(e) => selectProblem(Number(e.target.value))}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            {problems.map((p) => (
+            {weekProblems.map((p) => (
               <option key={p.id} value={p.id}>
-                สัปดาห์ {p.weekNo} ข้อ {p.problemNo}. {p.title}
+                ข้อ {p.problemNo}. {p.title}
               </option>
             ))}
           </select>
