@@ -105,8 +105,8 @@ describe("staff-only course reads (#70)", () => {
     expect((await calls.roster("ta@kmitl.ac.th")).status).toBe(200)
   })
 
-  it("submissions: TA is refused like the review pages (ADR 0005 — Admin/Instructor only)", async () => {
-    expect((await calls["submissions list"]("ta@kmitl.ac.th")).status).toBe(403)
-    expect((await calls["submission detail"]("ta@kmitl.ac.th")).status).toBe(403)
+  it("submissions: the course's TA reviews them like the Instructor (ADR 0005)", async () => {
+    expect((await calls["submissions list"]("ta@kmitl.ac.th")).status).toBe(200)
+    expect((await calls["submission detail"]("ta@kmitl.ac.th")).status).toBe(200)
   })
 })

@@ -5,7 +5,7 @@ import { resolveLegacyRedirect } from "@/lib/courses/legacy-redirect"
 export default async function ReviewPage() {
   const { activeCourse } = await getCourseContext()
   const access = activeCourse ? await getCourseAccess(activeCourse) : null
-  const next = resolveLegacyRedirect(activeCourse, access, { section: "review", requires: "manager" })
+  const next = resolveLegacyRedirect(activeCourse, access, { section: "review", requires: "staff" })
   if (next.kind === "not-found") notFound()
   if (next.kind === "redirect") redirect(next.path)
 

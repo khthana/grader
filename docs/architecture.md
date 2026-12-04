@@ -241,7 +241,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 - **Unit test harness** (`piston.ts#runUnitTestBlock`)**:** runs the Unit Check harness once via Piston and returns a `UnitCheckReport` (see Unit Test Mode, #169). Grading and Reference verification both reach it through `CodeRunner`; Reference verification's unit path is `grading/index.ts#verifyUnitReference(draft, language, runner?)` → the whole `UnitCheckReport` (#170).
 
 ## Submission review (ADR 0005)
-- **Per-problem submissions:** `GET /api/courses/.../problems/[pid]/submissions` → `{ submissions: SubmissionListItem[] }`; `GET/PUT …/submissions/[sid]`. All three are `manage:true` — Admin/Instructor only (#70; they expose other students' code). PUT validates `manualScore ∈ [0, problem.score]`.
+- **Per-problem submissions:** `GET /api/courses/.../problems/[pid]/submissions` → `{ submissions: SubmissionListItem[] }`; `GET/PUT …/submissions/[sid]`. All three are `staff:true` — the course's Instructor or TA, never a Student (#70; they expose other students' code; TAs were let in 2026-12-04). PUT validates `manualScore ∈ [0, problem.score]` and logs `problem.score` with the old → new score.
 - **Effective score** everywhere = `COALESCE(manual_score, points_earned)`.
 - **Bonus stepper:** review UI shows an additive bonus (0 → `pointsMax − auto`); saves `manualScore = auto + bonus`. No schema change needed — `manual_score` absorbs the combined value.
 - **UI:** `SubmissionsTable` (per-problem submissions page), `ReviewWorkbench` (grading workbench). The legacy `/review` queue API + `PendingQueue` were removed in #70.

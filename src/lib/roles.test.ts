@@ -52,7 +52,7 @@ describe("getSidebarMenu", () => {
     ])
   })
 
-  it("gives TA the teaching menu without course management or review (#70/#78)", () => {
+  it("gives TA the teaching menu with review but without course management or Labs (#78)", () => {
     expect(hrefs("TA")).toEqual([
       "/syllabus",
       "/materials",
@@ -60,6 +60,7 @@ describe("getSidebarMenu", () => {
       "/pre-post-tests",
       "/graded-quizzes",
       "/problems",
+      "/review",
       "/gradebook",
     ])
   })

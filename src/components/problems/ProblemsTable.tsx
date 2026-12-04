@@ -172,7 +172,7 @@ export function ProblemsTable({
                     <th className="px-5 py-3 text-center">รอตรวจ</th>
                   </>
                 )}
-                {canManage && <th className="px-5 py-3" />}
+                {(canManage || showStats) && <th className="px-5 py-3" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -205,9 +205,10 @@ export function ProblemsTable({
                       </td>
                     </>
                   )}
-                  {canManage && (
+                  {(canManage || showStats) && (
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-end gap-2">
+                        {/* Any of the course's staff reviews submissions; only a manager edits. */}
                         <Link
                           href={`${coursePath}/problems/${p.weekNo}/${p.problemNo}/submissions`}
                           className="rounded p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
@@ -215,20 +216,24 @@ export function ProblemsTable({
                         >
                           <FaEye className="h-3.5 w-3.5" />
                         </Link>
-                        <Link
-                          href={`${coursePath}/problems/${p.weekNo}/${p.problemNo}/edit`}
-                          className="rounded p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-secondary"
-                          title="แก้ไข"
-                        >
-                          <FaPen className="h-3.5 w-3.5" />
-                        </Link>
-                        <button
-                          onClick={() => setDeleteTarget(p)}
-                          className="rounded p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                          title="ลบ"
-                        >
-                          <FaTrash className="h-3.5 w-3.5" />
-                        </button>
+                        {canManage && (
+                          <>
+                            <Link
+                              href={`${coursePath}/problems/${p.weekNo}/${p.problemNo}/edit`}
+                              className="rounded p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-secondary"
+                              title="แก้ไข"
+                            >
+                              <FaPen className="h-3.5 w-3.5" />
+                            </Link>
+                            <button
+                              onClick={() => setDeleteTarget(p)}
+                              className="rounded p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                              title="ลบ"
+                            >
+                              <FaTrash className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   )}

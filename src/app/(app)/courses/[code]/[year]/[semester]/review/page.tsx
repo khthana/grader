@@ -19,7 +19,7 @@ export default async function CourseReviewPage({ params, searchParams }: PagePro
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  if (!(await getFeatureAccess(slug, "programming"))?.manager) notFound()
+  if (!(await getFeatureAccess(slug, "programming"))?.staff) notFound()
 
   const db = getDb()
   const [problems, problemIdsWithSubs] = await Promise.all([

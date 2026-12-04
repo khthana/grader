@@ -19,7 +19,7 @@ export default async function ProblemSubmissionsPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  if (!(await getFeatureAccess(slug, "programming"))?.manager) notFound()
+  if (!(await getFeatureAccess(slug, "programming"))?.staff) notFound()
 
   const weekNo = Number.parseInt(week, 10)
   const problemNo = Number.parseInt(no, 10)

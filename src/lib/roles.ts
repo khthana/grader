@@ -42,15 +42,15 @@ const TEACHING_MENU: MenuItem[] = [
   MENU.review,
   MENU.gradebook,
 ]
-// Review is Admin/Instructor only (#70 — it exposes students' code), so a TA
-// menu link would land on a 404 (#78); so are Labs for now (#160).
-const TA_MENU = TEACHING_MENU.filter((item) => item !== MENU.review && item !== MENU.labs)
+// A TA reviews and scores Problems like the Instructor; Labs stay
+// Admin/Instructor only for now (#160), so a TA menu link would land on a 404 (#78).
+const TA_MENU = TEACHING_MENU.filter((item) => item !== MENU.labs)
 
 const SIDEBAR_MENU: Record<Role, MenuItem[]> = {
   // Admin is the superset: User Management + activity log + course mgmt + teaching.
   Admin: [MENU.userManagement, MENU.logs, MENU.courses, ...TEACHING_MENU],
   // Instructor manages courses; TA gets the teaching menu without course mgmt
-  // or review.
+  // or Labs.
   Instructor: [MENU.courses, ...TEACHING_MENU],
   TA: TA_MENU,
   // Every Role reads the course's Syllabus (#99) and Teaching Materials (#109).

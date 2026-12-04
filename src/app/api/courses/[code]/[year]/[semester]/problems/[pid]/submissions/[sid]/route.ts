@@ -3,6 +3,8 @@ import { getDb } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { getProblemForCourse } from "@/lib/problems/repository"
 import { getSubmission, reviewSubmission } from "@/lib/submissions/repository"
+import { safeLog } from "@/lib/logs"
+import { studentLogName } from "@/lib/labs/review-route"
 
 export const GET = courseRoute<{
   code: string
@@ -11,8 +13,8 @@ export const GET = courseRoute<{
   pid: string
   sid: string
 }>(
-  // Returns another student's code — Admin/Instructor only (ADR 0005).
-  { manage: true, feature: "programming" },
+  // Returns another student's code — the course's staff only (ADR 0005).
+  { staff: true, feature: "programming" },
   async (_request, auth, { pid, sid }) => {
     const problemId = Number.parseInt(pid, 10)
     const submissionId = Number.parseInt(sid, 10)
@@ -42,7 +44,8 @@ export const PUT = courseRoute<{
   pid: string
   sid: string
 }>(
-  { manage: true, feature: "programming" },
+  // The course's staff score — a TA like the Instructor; every change is logged.
+  { staff: true, feature: "programming" },
   async (request, auth, { pid, sid }) => {
     const problemId = Number.parseInt(pid, 10)
     const submissionId = Number.parseInt(sid, 10)
@@ -66,15 +69,26 @@ export const PUT = courseRoute<{
       )
     }
 
+    const before = await getSubmission(db, submissionId)
     // Scoped write: 404 unless this submission belongs to the problem (#72).
     const submission = await reviewSubmission(db, { id: submissionId, problemId }, {
       manualScore: typeof manualScore === "number" ? manualScore : null,
       reviewedBy: auth.user.id,
     })
-    if (!submission) {
+    if (!submission || !before) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
 
+    await safeLog(db, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "problem.score",
+      targetId: problem.id,
+      detail: `ตรวจ ${await studentLogName(db, submission.userId)} (submission ${submission.id}) "${problem.title}": ${scoreLabel(before.manualScore)} → ${scoreLabel(submission.manualScore)}`,
+    })
     return NextResponse.json({ submission })
   }
 )
+
+/** A manual score in the log; none = the auto-grade counts. */
+const scoreLabel = (score: number | null) => (score === null ? "คะแนนอัตโนมัติ" : String(score))

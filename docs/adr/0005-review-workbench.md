@@ -90,3 +90,13 @@ formula is unchanged.
 - Browser UI was not verified against a running dev server at implementation
   time — CodeMirror's dynamic import and the `?pid` redirect are the two paths
   most likely to surface runtime issues first.
+
+## Amendment (2026-12-04): TAs review too
+
+The workbench, the per-problem submissions page and their APIs were Admin/Instructor
+only (#70 — they show other students' code). A course's TA now reviews and sets the
+manual score like the Instructor (`courseRoute({ staff: true })`, the `ตรวจงาน` menu
+item in the TA menu): TAs did this grading before the platform, and already score
+Graded Quizzes. Editing or deleting a Problem stays the manager's. Because more people
+can change a score, every change is logged (`problem.score`, old → new). Lab review
+stays Admin/Instructor only.

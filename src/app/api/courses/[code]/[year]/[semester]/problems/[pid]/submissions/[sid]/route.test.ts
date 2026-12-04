@@ -8,6 +8,7 @@ import { createCourse } from "@/lib/courses/repository"
 import { listWeeks, seedWeeks } from "@/lib/weeks/repository"
 import { courseFixture, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
+import { listLogs } from "@/lib/logs"
 
 describe("PUT …/problems/[pid]/submissions/[sid] — manual score cap (#66)", () => {
   let f: CourseFixture
@@ -20,12 +21,12 @@ describe("PUT …/problems/[pid]/submissions/[sid] — manual score cap (#66)", 
     semester: String(f.course.semester),
   })
 
-  function put(manualScore: number): Promise<Response> {
+  function put(manualScore: number | null, email = f.ins.email): Promise<Response> {
     const r = new NextRequest(
       `http://localhost/api/courses/${f.course.code}/${f.course.year}/${f.course.semester}/problems/${problemId}/submissions/${submissionId}`,
       { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ manualScore }) }
     )
-    r.cookies.set("session", sessionFor(f.ins.email))
+    r.cookies.set("session", sessionFor(email))
     return PUT(r, {
       params: Promise.resolve({ ...courseParams(), pid: String(problemId), sid: String(submissionId) }),
     })
@@ -83,6 +84,19 @@ describe("PUT …/problems/[pid]/submissions/[sid] — manual score cap (#66)", 
 
   it("rejects a manual score above the grading max (400)", async () => {
     expect((await put(31)).status).toBe(400)
+  })
+
+  it("lets the course's TA score like the Instructor, and logs who changed what", async () => {
+    const res = await put(20, f.ta.email)
+    expect(res.status).toBe(200)
+    expect((await getSubmission(f.db, submissionId))?.manualScore).toBe(20)
+    expect((await put(null, f.ta.email)).status).toBe(200)
+
+    const { logs } = await listLogs(f.db, { action: "problem.score", page: 1, pageSize: 50 })
+    expect(logs.map((l) => [l.actorEmail, l.detail]).sort()).toEqual([
+      [f.ta.email, `ตรวจ ${f.ta.name} (submission ${submissionId}) "Sum": 20 → คะแนนอัตโนมัติ`],
+      [f.ta.email, `ตรวจ ${f.ta.name} (submission ${submissionId}) "Sum": คะแนนอัตโนมัติ → 20`],
+    ])
   })
 })
 

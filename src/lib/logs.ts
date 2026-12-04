@@ -20,6 +20,7 @@ export type LogAction =
   | "problem.create"
   | "problem.update"
   | "problem.delete"
+  | "problem.score"
   | "quiz.create"
   | "quiz.update"
   | "quiz.delete"

@@ -259,7 +259,7 @@ description, input/output specification, and one or more **Test Cases**. Total p
 equals the sum of all Test Case scores. Its language is inherited from the **Course
 Language** (server-authoritative — set from the course on create/update, never from
 the client). Problems are course-scoped and managed (created/edited/deleted) by
-Instructor; TA has view-only access.
+Instructor; a TA views them, and reviews and scores their **Submissions** like the Instructor.
 
 ### Test Case
 An input/expected-output pair belonging to an **I/O Problem**. Carries a `score` (points),
@@ -309,7 +309,7 @@ definition; the stored **Submission** keeps full results for staff.
 ### Submission (การส่งงาน)
 A Student's attempt at a **Problem**. Records the code, `submitted_at`, `points_earned`
 (from Piston auto-grading), `points_max` (total at submission time), `is_late`, and
-`results` (per-test-case outcome as JSONB). An Instructor may override the auto-grade
+`results` (per-test-case outcome as JSONB). The course's Instructor or TA may override the auto-grade
 via `manual_score`; effective score = `COALESCE(manual_score, points_earned)`.
 Unreviewed submissions count toward the "รอตรวจ" badge on the problem list.
 
@@ -336,7 +336,7 @@ A **Submission** made after the **Due Date** but before the **Close Date**. Stor
 
 ### Effective Score
 The score that counts for a **Submission**: `COALESCE(manual_score, points_earned)` —
-the Instructor's `manual_score` override when present, otherwise the Piston auto-grade.
+the staff's `manual_score` override when present, otherwise the Piston auto-grade.
 The single number shown wherever a student's score appears (Gradebook, Scorebook,
 Assignments). A submission that has been auto-graded but not yet reviewed still has an
 effective score (its auto-grade).
