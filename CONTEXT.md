@@ -597,7 +597,30 @@ _Avoid_: make-up (that is a Graded Quiz's **Make-up Sitting**)
 The moment a manager makes a **Lab**'s **Lab Manual Scores** and totals visible to Students. Before it a Student sees the automatic check of their own submissions only, and "waiting for staff" for the rest; the **Gradebook** and **Scorebook** include only released Labs. Only Admin and the course's Instructors score, release and extend a Lab — a TA does not.
 
 ### Lab Category Score (คะแนนหมวด Lab)
-One number per Student combining their released **Labs**, by the same rule and the same kind of Course setting (scale to X, drop the N lowest) as the **Graded Quiz Category Score**, set apart from it.
+One number per Student combining their released **Labs** that are not **Project Milestones**, by the same rule and the same kind of Course setting (scale to X, drop the N lowest) as the **Graded Quiz Category Score**, set apart from it.
+
+### Project Category Score (คะแนนหมวด Project)
+One number per Student combining their released **Project Milestones**, by the same rule and the same kind of Course setting as the **Lab Category Score**, set apart from it (e.g. Labs 45 raw → 10, Project 100 raw → 15).
+
+### Project Milestone (Milestone ของโปรเจกต์)
+A **Lab** marked as part of the Course's team project (SecureGate M1–M7), so it counts toward the **Project Category Score** instead of the **Lab Category Score**. Work is sent by a **Team** from its GitHub repository, but every score is kept per Student: the team's points, plus any rubric item judged on the Student's own commits (only commits GitHub ties to their **GitHub Link** count — an unknown author counts for no one), then the **Pack Penalties**, then their **Milestone Deduction**.
+_Avoid_: Project (alone, for one milestone), Assignment
+
+### Pack Penalty (หักทั้งงาน)
+A rule in a **Lab Pack** that takes a fixed share off a submission's whole score (automatic and staff points together) when its condition holds — e.g. "the build of the Student's code has a warning → 20% off". Unlike a rubric item it never adds points, and staff cannot waive it; a wrong one is fixed by a new **Lab Version**. For a **Project Milestone** the team's score is the score after its Pack Penalties, and each Student's **Milestone Deduction** is taken from that.
+
+### Team (ทีม)
+The Students of a **Course** who do its **Project Milestones** together — usually 2, from 1 to 3. Staff create Teams (from the pairs Students hand in during week 1); a Student is in at most one Team per Course, and every member is in the same **Group**. A Team lasts the whole term; staff may move a Student, which affects only later work — a **Lab Submission** already sent stays with the members it had when sent.
+_Avoid_: Group (that is a section of a Course), กลุ่ม (for a Team)
+
+### GitHub Link (การผูกบัญชี GitHub)
+A Student's proven GitHub account: they sign in with GitHub from the platform, which records the account's fixed number and its username — never a username typed by hand, and never a token. One account belongs to at most one Student; staff may remove a link. Staff download the linked usernames to invite Students into the Course's GitHub organization themselves.
+
+### Milestone Check
+A **Graded Quiz** of the kind *check*, tied to exactly one **Project Milestone**: a short individual check (2–3 questions, about 10 minutes in class) on the structure that Milestone requires of every team. It is sat like any Graded Quiz (**Sitting Window**, **Access Code**, **Make-up Sitting**); its multiple-choice and trace questions are scored automatically and a short question, if any, is not scored (as in an **Exit Ticket**). It never counts toward the **Graded Quiz Category Score** — its score only decides the Student's **Milestone Deduction**, once their Sitting (and any Make-up) has closed; until then the Milestone shows "waiting for the Milestone Check".
+
+### Milestone Deduction (ส่วนลดรายบุคคล)
+The share taken off one Student's score for one **Project Milestone**: 0%, 10%, 20% or 30%. Half or more on the **Milestone Check** fixes it at 0%; less than half, or not taking it, sets 30%, which staff may lower to 20%, 10% or 0% with a reason (e.g. sick leave). The Student's score is the team's score × (1 − the deduction). A Student sees their check score, deduction and reason once the Milestone's result is released.
 
 ### Runner Identity (รุ่นเครื่องตรวจ)
 The compiler and tool versions the checking machine runs, recorded on every checked **Lab Submission** and **Fixture** result. When it changes, each **Lab**'s current **Lab Version** has its Fixtures checked again; one that no longer passes keeps its open **Lab Windows** but cannot open new ones until a manager acts.
