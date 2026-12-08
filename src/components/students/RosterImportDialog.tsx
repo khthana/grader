@@ -8,7 +8,7 @@ import { parseKmitlSheet } from "@/lib/import/kmitl"
 
 interface RowResult {
   row: number
-  status: "created" | "enrolled" | "skipped" | "error"
+  status: "created" | "enrolled" | "grouped" | "skipped" | "error"
   idCode: string
   errors?: Record<string, string>
   nameMismatch?: { stored: string; given: string }
@@ -18,6 +18,7 @@ interface ImportResponse {
   results: RowResult[]
   created: number
   enrolled: number
+  grouped: number
   skipped: number
   failed: number
   nameMismatches: number
@@ -94,10 +95,9 @@ export function RosterImportDialog({ courseSlug, onClose, onImported }: Props) {
       const body = (await res.json()) as ImportResponse
       setResults(body)
       const added = body.created + body.enrolled
-      if (added > 0) {
-        notify("success", `นำเข้าสำเร็จ ${added} รายชื่อ`)
-        onImported()
-      }
+      if (added > 0) notify("success", `นำเข้าสำเร็จ ${added} รายชื่อ`)
+      if (body.grouped > 0) notify("success", `เติมกลุ่มเรียนให้ ${body.grouped} รายชื่อที่มีอยู่แล้ว`)
+      if (added > 0 || body.grouped > 0) onImported()
       if (body.failed > 0) notify("error", `มี ${body.failed} แถวที่ไม่สำเร็จ`)
       if (body.nameMismatches > 0) {
         notify("info", `มี ${body.nameMismatches} รายชื่อที่ชื่อไม่ตรงกับในระบบ`)
@@ -183,6 +183,12 @@ export function RosterImportDialog({ courseSlug, onClose, onImported }: Props) {
                 สำเร็จ {results.created + results.enrolled}
               </span>
               {" · "}
+              {results.grouped > 0 && (
+                <>
+                  <span className="font-medium text-blue-700">เติมกลุ่ม {results.grouped}</span>
+                  {" · "}
+                </>
+              )}
               <span className="font-medium text-amber-600">ข้าม {results.skipped}</span>
               {" · "}
               <span className="font-medium text-red-600">ไม่สำเร็จ {results.failed}</span>

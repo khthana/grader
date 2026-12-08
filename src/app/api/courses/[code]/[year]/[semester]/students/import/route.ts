@@ -6,7 +6,8 @@ import { enrollStudent } from "@/lib/enrollments/enroll"
 import { safeLog } from "@/lib/logs"
 import type { NameMismatch } from "@/lib/enrollments/name-mismatch"
 
-type RowStatus = "created" | "enrolled" | "skipped" | "error"
+// grouped: already enrolled without a study group; took the row's group.
+type RowStatus = "created" | "enrolled" | "grouped" | "skipped" | "error"
 
 interface RowResult {
   row: number
@@ -40,7 +41,11 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
 
     const outcome = await enrollStudent(db, course, r.input)
     if (!outcome.ok) {
-      results.push({ row: r.row, status: "skipped", idCode: r.input.idCode })
+      results.push({
+        row: r.row,
+        status: outcome.groupFilled ? "grouped" : "skipped",
+        idCode: r.input.idCode,
+      })
     } else {
       results.push({
         row: r.row,
@@ -56,12 +61,14 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
     actorId: user.id,
     actorEmail: user.email,
     action: "enrollment.import",
+    detail: `created ${count("created")}, enrolled ${count("enrolled")}, group filled ${count("grouped")}, skipped ${count("skipped")}, failed ${count("error")}`,
   })
 
   return NextResponse.json({
     results,
     created: count("created"),
     enrolled: count("enrolled"),
+    grouped: count("grouped"),
     skipped: count("skipped"),
     failed: count("error"),
     nameMismatches: results.filter((r) => r.nameMismatch).length,

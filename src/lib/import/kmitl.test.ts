@@ -72,6 +72,23 @@ describe("parseKmitlSheet", () => {
     ])
   })
 
+  it("also reads a 'กลุ่ม N' marker, ignoring the '…กลุ่มเรียน' title", () => {
+    const grouped: unknown[][] = [
+      ["ใบคะแนนสอบปลายภาค แยกตามรายวิชาและกลุ่มเรียน"],
+      ["หน่วยกิต 3", null, "กลุ่ม 33", "วันสอบ อ. 30 มี.ค. 27 เวลาสอบ 09:30-12:30"],
+      ["ลำดับที่", "รหัส น.ศ.", "ชื่อ-นามสกุล"],
+      [1, "69010027", " นายกฤติน  มาลยาภรณ์"],
+      ["ใบคะแนนสอบปลายภาค แยกตามรายวิชาและกลุ่มเรียน"],
+      ["หน่วยกิต 3", null, "กลุ่ม 341"],
+      ["ลำดับที่", "รหัส น.ศ.", "ชื่อ-นามสกุล"],
+      [1, "69010039", " นายกวินท์  พงษ์ปลื้ม"],
+    ]
+    expect(parseKmitlSheet(grouped).map((s) => [s.idCode, s.studyGroup])).toEqual([
+      ["69010027", "33"],
+      ["69010039", "341"],
+    ])
+  })
+
   it("parses the real KMITL exam sheet end-to-end", () => {
     // Asserts structural invariants rather than an exact roster, so swapping in a
     // different real export (different course/sections) doesn't break the test.

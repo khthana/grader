@@ -17,8 +17,9 @@ export interface ParsedKmitlStudent {
 
 // Parse a KMITL exam-sheet (as an array-of-arrays from
 // XLSX.utils.sheet_to_json(sheet, { header: 1 })) into student rows. Page
-// headers and totals are ignored; a "ตอน N" cell sets the section/group that
-// applies to the data rows beneath it, until the next marker.
+// headers and totals are ignored; a "ตอน N" or "กลุ่ม N" cell (the registrar
+// has used both labels) sets the section/group that applies to the data rows
+// beneath it, until the next marker.
 export function parseKmitlSheet(rows: unknown[][]): ParsedKmitlStudent[] {
   const students: ParsedKmitlStudent[] = []
   let currentGroup = ""
@@ -26,10 +27,11 @@ export function parseKmitlSheet(rows: unknown[][]): ParsedKmitlStudent[] {
   for (const row of rows) {
     if (!Array.isArray(row)) continue
 
-    // Section marker: a cell like "ตอน 18".
+    // Section marker: a cell like "ตอน 18" or "กลุ่ม 33" — not the title
+    // "…แยกตามรายวิชาและกลุ่มเรียน", which does not start with the label.
     for (const cell of row) {
       if (typeof cell === "string") {
-        const m = cell.match(/^\s*ตอน\s*(\S+)/)
+        const m = cell.match(/^\s*(?:ตอน|กลุ่ม)\s*(\d+)/)
         if (m) {
           currentGroup = m[1]
           break

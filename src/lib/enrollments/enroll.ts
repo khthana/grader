@@ -1,6 +1,6 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
-import { createEnrollment, findEnrollment } from "./repository"
+import { createEnrollment, findEnrollment, updateEnrollment } from "./repository"
 import { getCourseByKey } from "@/lib/courses/repository"
 import {
   createUser,
@@ -22,7 +22,9 @@ export interface EnrollInput {
 
 export type EnrollResult =
   | { ok: true; created: boolean; userId: number; nameMismatch: NameMismatch | null }
-  | { ok: false; reason: "duplicate" }
+  // Already enrolled: nothing is created. `groupFilled` — the enrollment had no
+  // study group and took the row's (a re-import fills groups an older file lacked).
+  | { ok: false; reason: "duplicate"; groupFilled: boolean }
 
 function blank(value: string | null | undefined): boolean {
   return !value || value.trim() === ""
@@ -41,8 +43,17 @@ export async function enrollStudent(
   let mismatch: NameMismatch | null = null
 
   if (existing) {
-    if (await findEnrollment(db, courseKey, existing.id)) {
-      return { ok: false, reason: "duplicate" }
+    const enrolled = await findEnrollment(db, courseKey, existing.id)
+    if (enrolled) {
+      const group = input.studyGroup?.trim()
+      if (blank(enrolled.studyGroup) && group) {
+        await updateEnrollment(db, courseKey, existing.id, {
+          studyGroup: group,
+          program: enrolled.program,
+        })
+        return { ok: false, reason: "duplicate", groupFilled: true }
+      }
+      return { ok: false, reason: "duplicate", groupFilled: false }
     }
     userId = existing.id
     created = false

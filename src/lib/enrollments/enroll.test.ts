@@ -122,6 +122,30 @@ describe("enrollStudent", () => {
     expect(total).toBe(1)
   })
 
+  it("fills a missing study group on an already-enrolled student", async () => {
+    await seedCourse(db)
+    await enrollStudent(db, KEY, student)
+
+    const again = await enrollStudent(db, KEY, { ...student, studyGroup: "33" })
+    expect(again).toMatchObject({ ok: false, reason: "duplicate", groupFilled: true })
+    const { enrollments } = await listEnrollments(db, {
+      courseKey: KEY, search: "", group: "", page: 1, pageSize: 10,
+    })
+    expect(enrollments[0].studyGroup).toBe("33")
+  })
+
+  it("keeps an existing study group when re-imported with another", async () => {
+    await seedCourse(db)
+    await enrollStudent(db, KEY, { ...student, studyGroup: "1" })
+
+    const again = await enrollStudent(db, KEY, { ...student, studyGroup: "2" })
+    expect(again).toMatchObject({ ok: false, reason: "duplicate", groupFilled: false })
+    const { enrollments } = await listEnrollments(db, {
+      courseKey: KEY, search: "", group: "", page: 1, pageSize: 10,
+    })
+    expect(enrollments[0].studyGroup).toBe("1")
+  })
+
   it("derives {sid}@kmitl.ac.th when no email is given", async () => {
     await seedCourse(db)
     const result = await enrollStudent(db, KEY, student)
