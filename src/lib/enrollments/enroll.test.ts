@@ -134,12 +134,25 @@ describe("enrollStudent", () => {
     expect(enrollments[0].studyGroup).toBe("33")
   })
 
-  it("keeps an existing study group when re-imported with another", async () => {
+  it("moves an already-enrolled student to the group in the row", async () => {
     await seedCourse(db)
     await enrollStudent(db, KEY, { ...student, studyGroup: "1" })
 
     const again = await enrollStudent(db, KEY, { ...student, studyGroup: "2" })
-    expect(again).toMatchObject({ ok: false, reason: "duplicate", groupFilled: false })
+    expect(again).toMatchObject({ ok: false, reason: "duplicate", groupFilled: true })
+    const { enrollments } = await listEnrollments(db, {
+      courseKey: KEY, search: "", group: "", page: 1, pageSize: 10,
+    })
+    expect(enrollments[0].studyGroup).toBe("2")
+  })
+
+  it("leaves the group alone when the row has the same group or none", async () => {
+    await seedCourse(db)
+    await enrollStudent(db, KEY, { ...student, studyGroup: "1" })
+
+    expect(await enrollStudent(db, KEY, { ...student, studyGroup: "1" }))
+      .toMatchObject({ groupFilled: false })
+    expect(await enrollStudent(db, KEY, student)).toMatchObject({ groupFilled: false })
     const { enrollments } = await listEnrollments(db, {
       courseKey: KEY, search: "", group: "", page: 1, pageSize: 10,
     })

@@ -96,7 +96,7 @@ export function RosterImportDialog({ courseSlug, onClose, onImported }: Props) {
       setResults(body)
       const added = body.created + body.enrolled
       if (added > 0) notify("success", `นำเข้าสำเร็จ ${added} รายชื่อ`)
-      if (body.grouped > 0) notify("success", `เติมกลุ่มเรียนให้ ${body.grouped} รายชื่อที่มีอยู่แล้ว`)
+      if (body.grouped > 0) notify("success", `ปรับกลุ่มเรียนให้ ${body.grouped} รายชื่อที่มีอยู่แล้ว`)
       if (added > 0 || body.grouped > 0) onImported()
       if (body.failed > 0) notify("error", `มี ${body.failed} แถวที่ไม่สำเร็จ`)
       if (body.nameMismatches > 0) {
@@ -185,7 +185,7 @@ export function RosterImportDialog({ courseSlug, onClose, onImported }: Props) {
               {" · "}
               {results.grouped > 0 && (
                 <>
-                  <span className="font-medium text-blue-700">เติมกลุ่ม {results.grouped}</span>
+                  <span className="font-medium text-blue-700">ปรับกลุ่ม {results.grouped}</span>
                   {" · "}
                 </>
               )}

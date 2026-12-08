@@ -6,7 +6,7 @@ import { enrollStudent } from "@/lib/enrollments/enroll"
 import { safeLog } from "@/lib/logs"
 import type { NameMismatch } from "@/lib/enrollments/name-mismatch"
 
-// grouped: already enrolled without a study group; took the row's group.
+// grouped: already enrolled; moved to the (different) study group in the row.
 type RowStatus = "created" | "enrolled" | "grouped" | "skipped" | "error"
 
 interface RowResult {
@@ -61,7 +61,7 @@ export const POST = courseRoute({ mutate: true }, async (request, auth) => {
     actorId: user.id,
     actorEmail: user.email,
     action: "enrollment.import",
-    detail: `created ${count("created")}, enrolled ${count("enrolled")}, group filled ${count("grouped")}, skipped ${count("skipped")}, failed ${count("error")}`,
+    detail: `created ${count("created")}, enrolled ${count("enrolled")}, group set/changed ${count("grouped")}, skipped ${count("skipped")}, failed ${count("error")}`,
   })
 
   return NextResponse.json({
