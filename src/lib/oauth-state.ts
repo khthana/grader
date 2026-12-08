@@ -15,6 +15,16 @@ export const OAUTH_STATE_COOKIE_OPTIONS = {
   maxAge: 10 * 60, // one sign-in attempt
 }
 
+// The same protection for linking a GitHub account (#209): without it an
+// attacker could make a victim's account link to the attacker's GitHub.
+export const GITHUB_OAUTH_STATE_COOKIE = "github_oauth_state"
+
+export const GITHUB_OAUTH_STATE_COOKIE_OPTIONS = {
+  ...SECURE_COOKIE_BASE,
+  path: "/api/github/callback",
+  maxAge: 10 * 60,
+}
+
 export function createOAuthState(): string {
   return randomBytes(32).toString("base64url")
 }

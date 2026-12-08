@@ -48,6 +48,8 @@ export type LogAction =
   | "syllabus.update"
   | "material.update"
   | "material.publish"
+  | "github.link"
+  | "github.unlink"
 
 export interface LogInput {
   actorId?: number | null

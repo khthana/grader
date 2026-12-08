@@ -31,6 +31,8 @@ Routing, auth, roles, data layer (schema, repositories), the API route list, cli
 
 Core: `users`, `roles`, `user_roles`, `user_logs`.
 
+GitHub (ADR 0018, #209): `github_links` — PK `user_id` → users `ON DELETE CASCADE`, `github_id BIGINT UNIQUE` (one GitHub account per user), `github_login`, `linked_at`. Global per user, not per course; no token column — the OAuth token is never stored (`migrate-042-github-links.sql`).
+
 Course domain — **natural composite PKs, no surrogate `id`:**
 - `courses` — PK `(code, year, semester)`. `year` is Thai Buddhist year (e.g. 2567). `semester` ∈ {1,2} — new Courses only (#153; `term.ts#SEMESTERS`, stored rows untouched). **`language TEXT NOT NULL DEFAULT 'python'`** — the course's programming language (#63); problems inherit it. **`disabled_features TEXT[] NOT NULL DEFAULT '{}'`** — the switched-off **Course Features** (#123; empty = all on). **`graded_quiz_scale_to NUMERIC(6,2) DEFAULT 10`, `graded_quiz_drop_lowest INTEGER DEFAULT 0`** — the Graded Quiz Category Score setting (#146).
 - `graded_quizzes.kind` — `quiz` | `exit` (Exit Ticket, #194), default `quiz`, fixed at first import; what differs by kind is `graded-quizzes/kind.ts#kindRules`. An Exit Ticket is never graded (#195): its short questions are stored `notScored` with 0 points (set by the parser), so scoring, the review queue + review route, release warnings and the Student View read that flag; the Gradebook / Scorebook / Category Score (`scores-loader.ts`) keep only kinds that count toward the grade. Added by an `ALTER … ADD COLUMN IF NOT EXISTS` in schema.sql (`setup-db` re-applies it on every `up`).
@@ -112,6 +114,7 @@ GET        /api/courses/[code]/[year]/[semester]/problems/[pid]/submissions
 GET/PUT    /api/courses/[code]/[year]/[semester]/problems/[pid]/submissions/[sid]
 GET/POST   /api/courses/[code]/[year]/[semester]/students
 PUT/DELETE /api/courses/[code]/[year]/[semester]/students/[userId]
+DELETE     /api/courses/[code]/[year]/[semester]/students/[userId]/github      (mutate, feature lab — unlink an enrolled Student's GitHub Link, #209; logs `github.unlink`)
 POST       /api/courses/[code]/[year]/[semester]/students/import
 GET        /api/courses/[code]/[year]/[semester]/students/export
 GET        /api/courses/[code]/[year]/[semester]/gradebook
@@ -265,6 +268,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 - **`nickname` display:** `layout.tsx` passes `nickname ?? name` to AppShell → Navbar. Official `name` is read-only (Admin-managed only).
 - UI: `src/components/profile/ProfileForm.tsx` (avatar canvas resize 256×256), `src/components/profile/PasswordForm.tsx`.
 - Add `/profile` to `src/proxy.ts` matcher.
+- **GitHub Link (#209, ADR 0018):** `GET /api/github/link` (any signed-in user; App not configured → `/profile?github=unavailable`) sets the single-use `github_oauth_state` cookie (path `/api/github/callback`, 10 min) and redirects to GitHub's authorize page. `GET /api/github/callback` checks state → session → not impersonating → exchanges the code through `getGitHub().exchangeOAuthCode` (`src/lib/github/client.ts`; reads `/user` for `{ id, login }` and drops the token) → `links.ts#linkGitHubAccount` (`taken` = another user owns that GitHub account; `already-linked` = this user has a different one) → logs `github.link` → `/profile?github=<outcome>`; the Thai text per outcome is `github/link-outcome.ts`. **Test seam:** `setTestGitHub(client)` / `setTestGitHub(null)`. The profile card is `components/profile/GitHubLinkCard.tsx` (shown to Students when the App is configured, or when already linked); the Roster shows a GitHub column (Lab feature on) with an unlink button for managers.
 
 ## Admin impersonation (dev; production only when opted in)
 - **Switch** `src/lib/users/impersonation.ts#isImpersonationEnabled(env)` — on unless `NODE_ENV=production`; in production only with `ALLOW_IMPERSONATION=true` (Compose `.env`, default `false` — lets instructors see what a Student sees). Read by the `/users` page (shows the button) and the enter route.

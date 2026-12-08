@@ -153,6 +153,13 @@ services:
       NEXTAUTH_URL:         ${NEXTAUTH_URL:-http://localhost:3000}
       GOOGLE_CLIENT_ID:     ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # GitHub Link (#209): the GitHub App's OAuth client. Unset = linking is off.
+      GITHUB_CLIENT_ID:     ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      # The same App's installation, for reading Team repos (#212, #215) — not used yet.
+      GITHUB_APP_ID:          ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      GITHUB_ORG:             ${GITHUB_ORG:-}
       PISTON_URL:           http://piston:2000/api/v2
       ANTHROPIC_API_KEY:    ${ANTHROPIC_API_KEY:-}
       # Personal AI Keys (#173): base64 of 32 random bytes (openssl rand -base64 32). Unset = the feature is off.

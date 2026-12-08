@@ -10,6 +10,8 @@ import {
   FaDownload,
   FaPen,
   FaTrash,
+  FaGithub,
+  FaUnlink,
 } from "react-icons/fa"
 import { fullName } from "@/lib/users/name"
 import * as XLSX from "xlsx"
@@ -27,6 +29,8 @@ interface RosterRow {
   program: string | null
   studyGroup: string | null
   otherCourses: number
+  /** GitHub Link (#209): the linked username, or null. */
+  github: { login: string } | null
 }
 
 interface ListResponse {
@@ -43,10 +47,13 @@ export function RosterTable({
   courseSlug,
   coursePath,
   canMutate,
+  showGitHub = false,
 }: {
   courseSlug: string
   coursePath: string
   canMutate: boolean
+  /** The GitHub Link column (#209) — Courses with Labs, whose Project Milestones come from GitHub. */
+  showGitHub?: boolean
 }) {
   const { notify } = useToast()
   const [search, setSearch] = useState("")
@@ -67,6 +74,8 @@ export function RosterTable({
   const [editTarget, setEditTarget] = useState<RosterRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<RosterRow | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [unlinkTarget, setUnlinkTarget] = useState<RosterRow | null>(null)
+  const [unlinking, setUnlinking] = useState(false)
   const [exporting, setExporting] = useState(false)
   const reload = () => setRefreshKey((k) => k + 1)
 
@@ -103,6 +112,22 @@ export function RosterTable({
       notify("error", "ไม่สามารถนำออกได้")
     } finally {
       setDeleting(false)
+    }
+  }
+
+  async function confirmUnlink() {
+    if (!unlinkTarget) return
+    setUnlinking(true)
+    try {
+      const res = await fetch(`/api/courses/${courseSlug}/students/${unlinkTarget.userId}/github`, { method: "DELETE" })
+      if (!res.ok) throw new Error()
+      notify("success", "ปลดการผูกบัญชี GitHub แล้ว")
+      setUnlinkTarget(null)
+      reload()
+    } catch {
+      notify("error", "ปลดการผูกบัญชีไม่สำเร็จ")
+    } finally {
+      setUnlinking(false)
     }
   }
 
@@ -149,7 +174,7 @@ export function RosterTable({
 
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
   const filtering = debounced.trim() !== "" || group !== ""
-  const colCount = canMutate ? 6 : 5
+  const colCount = 5 + (canMutate ? 1 : 0) + (showGitHub ? 1 : 0)
 
   return (
     <div className="font-thai">
@@ -212,6 +237,7 @@ export function RosterTable({
               <th className="px-4 py-3 text-left font-medium">ชื่อ - นามสกุล</th>
               <th className="px-4 py-3 text-left font-medium">หลักสูตร</th>
               <th className="px-4 py-3 text-left font-medium">กลุ่ม</th>
+              {showGitHub && <th className="px-4 py-3 text-left font-medium">GitHub</th>}
               {canMutate && <th className="px-4 py-3 text-center font-medium">จัดการ</th>}
             </tr>
           </thead>
@@ -244,6 +270,35 @@ export function RosterTable({
                       <span className="text-slate-300">—</span>
                     )}
                   </td>
+                  {showGitHub && (
+                    <td className="px-4 py-3">
+                      {e.github ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <a
+                            href={`https://github.com/${encodeURIComponent(e.github.login)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-slate-700 hover:text-secondary hover:underline"
+                          >
+                            <FaGithub className="h-3.5 w-3.5" />
+                            {e.github.login}
+                          </a>
+                          {canMutate && (
+                            <button
+                              onClick={() => setUnlinkTarget(e)}
+                              className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600"
+                              aria-label="ปลดการผูกบัญชี GitHub"
+                              title="ปลดการผูกบัญชี GitHub"
+                            >
+                              <FaUnlink className="h-3 w-3" />
+                            </button>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">ยังไม่ผูก</span>
+                      )}
+                    </td>
+                  )}
                   {canMutate && (
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-center gap-2">
@@ -325,6 +380,16 @@ export function RosterTable({
           onConfirm={confirmDelete}
           onCancel={() => setDeleteTarget(null)}
           busy={deleting}
+        />
+      )}
+      {unlinkTarget?.github && (
+        <ConfirmDialog
+          title="ปลดการผูกบัญชี GitHub"
+          message={`ปลดการผูกบัญชี GitHub @${unlinkTarget.github.login} ของ ${fullName({ title: unlinkTarget.prefix, name: unlinkTarget.name })} (${unlinkTarget.sid ?? "—"}) ใช่หรือไม่? นักศึกษาต้องผูกบัญชีใหม่ที่หน้าโปรไฟล์`}
+          confirmLabel="ปลด"
+          onConfirm={confirmUnlink}
+          onCancel={() => setUnlinkTarget(null)}
+          busy={unlinking}
         />
       )}
     </div>

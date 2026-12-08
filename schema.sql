@@ -682,3 +682,14 @@ CREATE TABLE IF NOT EXISTS runner_identity_seen (
   image_digest TEXT,
   seen_at      TIMESTAMPTZ NOT NULL
 );
+
+-- GitHub Link (#209, ADR 0018): a Student's proven GitHub account, from signing
+-- in with GitHub through the course's GitHub App. The account's fixed number
+-- and its username only — the OAuth token is never stored. One account per
+-- user and one user per account; staff may remove a link.
+CREATE TABLE IF NOT EXISTS github_links (
+  user_id      INTEGER     PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  github_id    BIGINT      NOT NULL UNIQUE,
+  github_login TEXT        NOT NULL,
+  linked_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);

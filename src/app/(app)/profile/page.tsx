@@ -7,8 +7,12 @@ import { fullName } from "@/lib/users/name"
 import { ProfileForm } from "@/components/profile/ProfileForm"
 import { AiKeyForm } from "@/components/profile/AiKeyForm"
 import { aiKeyConfig, aiKeyStatus, canHavePersonalAiKey } from "@/lib/llm/ai-key"
+import { GitHubLinkCard } from "@/components/profile/GitHubLinkCard"
+import { canLinkGitHub, getGitHubLink } from "@/lib/github/links"
+import { githubOAuthConfig } from "@/lib/github/client"
+import { githubLinkMessage } from "@/lib/github/link-outcome"
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ github?: string }> }) {
   const user = await getCurrentUser()
   if (!user) redirect(SESSION_ENDED_PATH)
 
@@ -19,6 +23,12 @@ export default async function ProfilePage() {
   const aiKey = canHavePersonalAiKey(user.roles)
     ? aiKeyStatus(await getStoredAiKey(db, user.id), aiKeyConfig().secret)
     : null
+  // GitHub Link (#209): for Students (Project Milestones come from GitHub), or
+  // anyone already linked. Hidden while the GitHub App isn't configured.
+  const github = await getGitHubLink(db, user.id)
+  const githubMessage = githubLinkMessage((await searchParams).github)
+  const showGitHub = github !== null || githubMessage !== null || (canLinkGitHub(user.roles) && githubOAuthConfig() !== null)
+  const impersonating = await isImpersonating()
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -33,7 +43,16 @@ export default async function ProfilePage() {
       />
       {aiKey && (
         <div className="mt-6">
-          <AiKeyForm initial={aiKey} locked={await isImpersonating()} />
+          <AiKeyForm initial={aiKey} locked={impersonating} />
+        </div>
+      )}
+      {showGitHub && (
+        <div className="mt-6">
+          <GitHubLinkCard
+            link={github && { login: github.login, linkedAt: github.linkedAt.toISOString() }}
+            message={githubMessage}
+            locked={impersonating}
+          />
         </div>
       )}
     </div>

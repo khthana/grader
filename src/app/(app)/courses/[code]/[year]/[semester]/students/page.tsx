@@ -3,6 +3,7 @@ import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/course
 import { getCourseAccess } from "@/lib/courses/server"
 import { RosterTable } from "@/components/students/RosterTable"
 import { formatTerm } from "@/lib/courses/term"
+import { isFeatureOn } from "@/lib/courses/features"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
@@ -22,6 +23,8 @@ export default async function CourseStudentsPage({ params }: PageProps) {
   const courseSlug = courseSlugString(slug)
   // Roster mutators (Admin/Instructor) are exactly this course's managers.
   const canMutate = access.manager
+  // GitHub Link (#209): Project Milestones (Labs) are sent from GitHub.
+  const showGitHub = isFeatureOn(access.course, "lab")
 
   return (
     <div className="font-thai">
@@ -29,7 +32,7 @@ export default async function CourseStudentsPage({ params }: PageProps) {
         <h1 className="text-2xl font-semibold text-primary">รายชื่อนักศึกษา</h1>
         <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
-      <RosterTable courseSlug={courseSlug} coursePath={coursePath} canMutate={canMutate} />
+      <RosterTable courseSlug={courseSlug} coursePath={coursePath} canMutate={canMutate} showGitHub={showGitHub} />
     </div>
   )
 }

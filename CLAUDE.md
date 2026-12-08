@@ -27,7 +27,7 @@ When a change alters what one of these says, update it in the same commit.
 - **Route protection** is `src/proxy.ts` (Next 16 *proxy*, Node runtime — not `middleware.ts`); add every new authed page path to its `config.matcher`. Every server-side "not signed in" redirect goes to `SESSION_ENDED_PATH`.
 - **Session cookie** carries `{ email, name, exp }` only — everything else is read from the DB by `resolveSessionUser` (a browser drops a cookie over ~4 KB).
 - **Schema changes:** edit `schema.sql` **and** add `scripts/migrate-0NN-*.sql` (next number); the dev DB is migrated by hand — pg-mem tests won't notice a missing migration.
-- **Test seams** instead of module mocks: `setTestDb`, `setTestRunner`, `setTestVerifier`, `setTestLabRunner`, `setTestAttachmentStore`.
+- **Test seams** instead of module mocks: `setTestDb`, `setTestRunner`, `setTestVerifier`, `setTestLabRunner`, `setTestAttachmentStore`, `setTestGitHub`.
 - **Log** every staff write with `writeLog` / `safeLog` (`src/lib/logs.ts`), a `detail` saying what changed.
 
 ## Testing

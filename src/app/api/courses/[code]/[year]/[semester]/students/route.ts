@@ -5,6 +5,7 @@ import { listEnrollments, listGroups } from "@/lib/enrollments/repository"
 import { enrollStudent } from "@/lib/enrollments/enroll"
 import { validateEnrollInput } from "@/lib/enrollments/validation"
 import { safeLog } from "@/lib/logs"
+import { listGitHubLinks } from "@/lib/github/links"
 
 const DEFAULT_PAGE_SIZE = 10
 const MAX_PAGE_SIZE = 100
@@ -33,7 +34,13 @@ export const GET = courseRoute({ staff: true }, async (request, auth) => {
     pageSize,
   })
   const groups = await listGroups(db, course)
-  return NextResponse.json({ enrollments, total, page, pageSize, groups })
+  // GitHub Link (#209): the username only — staff chase who hasn't linked.
+  const links = await listGitHubLinks(db, enrollments.map((e) => e.userId))
+  const rows = enrollments.map((e) => {
+    const link = links.get(e.userId)
+    return { ...e, github: link ? { login: link.login } : null }
+  })
+  return NextResponse.json({ enrollments: rows, total, page, pageSize, groups })
 })
 
 export const POST = courseRoute({ mutate: true }, async (request, auth) => {
