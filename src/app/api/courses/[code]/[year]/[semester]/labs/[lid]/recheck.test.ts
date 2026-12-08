@@ -89,6 +89,15 @@ describe("Runner Identity changes → Fixtures re-checked (#166)", () => {
       studyGroup: "1",
     })
     annId = u.id
+    // A second Student with no Group, so the ไม่ระบุกลุ่ม window exists to open.
+    const bob = await createUser(f.db, { email: "bob@kmitl.ac.th", name: "Bob", idCode: "65010002" })
+    await assignRole(f.db, bob.id, "Student")
+    await createEnrollment(f.db, {
+      courseCode: f.course.code,
+      courseYear: f.course.year,
+      courseSemester: f.course.semester,
+      userId: bob.id,
+    })
     const parsed = parseLabPack(samplePackZip())
     if (!parsed.ok) throw new Error("pack")
     labId = (await createLab(f.db, f.course, { weekId: null, bundle: parsed, createdBy: f.ins.id })).labId

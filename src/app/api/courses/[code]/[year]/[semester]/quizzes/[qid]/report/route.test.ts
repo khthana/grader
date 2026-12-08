@@ -74,7 +74,7 @@ describe("/api/courses/[code]/[year]/[semester]/quizzes/[qid]/report", () => {
     expect(report.overview.pre.submitted).toBe(3)
     expect(report.overview.pre.average).toBeCloseTo(4 / 3)
     expect(report.overview.post).toEqual({ submitted: 1, average: 3 })
-    expect(report.groups.map((g: { key: string }) => g.key)).toEqual(["1", "2", ""])
+    expect(report.groups.map((g: { key: string }) => g.key)).toEqual(["1", "2"]) // every Student has a Group → no ไม่ระบุกลุ่ม row
   })
 
   it("per question: correct / wrong / ไม่ทราบ / ไม่ตอบ apart, and each choice's count", async () => {

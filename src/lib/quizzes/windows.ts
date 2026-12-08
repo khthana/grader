@@ -2,7 +2,7 @@
 // the staff edit that changes them, and the grid staff see.
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
-import { listGroups } from "@/lib/enrollments/repository"
+import { listRosterGroupValues } from "@/lib/enrollments/repository"
 import {
   QUIZ_ROUNDS,
   QUIZ_ROUND_LABEL,
@@ -108,15 +108,20 @@ export async function saveWindows(db: Queryable, quizId: number, windows: RoundW
 }
 
 /**
- * The Groups a Quiz's windows are set for: every roster Group, then
- * ไม่ระบุกลุ่ม — plus any Group that still has a stored window (a Group whose
- * students all left keeps its row rather than vanishing).
+ * The Groups a Quiz's windows are set for: every roster Group — plus any Group
+ * that still has a stored window (a Group whose students all left keeps its
+ * row rather than vanishing) — then ไม่ระบุกลุ่ม, only while some enrolled
+ * Student has no Group (or the roster is still empty). Once every Student has
+ * a Group the row is dropped; a stored ไม่ระบุกลุ่ม window is kept and comes
+ * back with the row if an ungrouped Student is enrolled later.
  */
 export async function quizGroups(db: Queryable, key: CourseKey, stored: { groupKey: string }[]): Promise<string[]> {
-  const named = new Set((await listGroups(db, key)).map(groupKeyOf).filter((g) => g !== NO_GROUP))
+  const roster = (await listRosterGroupValues(db, key)).map(groupKeyOf)
+  const named = new Set(roster.filter((g) => g !== NO_GROUP))
   for (const w of stored) if (w.groupKey !== NO_GROUP) named.add(w.groupKey)
   const sorted = [...named].sort((a, b) => a.localeCompare(b, "th", { numeric: true }))
-  return [...sorted, NO_GROUP]
+  const ungrouped = roster.length === 0 || roster.includes(NO_GROUP)
+  return ungrouped ? [...sorted, NO_GROUP] : sorted
 }
 
 export function windowGrid(groups: string[], stored: RoundWindow[], now: Date): WindowGridRow[] {

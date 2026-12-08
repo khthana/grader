@@ -88,7 +88,7 @@ describe("Graded Quiz report and .xlsx export (#145)", () => {
     expect(g2.body.group).toBe("2")
     expect(g2.body.overview).toMatchObject({ enrolled: 1, submitted: 0, average: null })
     expect(g2.body.students.map((s: { userId: number }) => s.userId)).toEqual([s3.id])
-    expect(g2.body.groups.map((g: { key: string }) => g.key)).toEqual(expect.arrayContaining(["1", "2", ""]))
+    expect(g2.body.groups.map((g: { key: string }) => g.key)).toEqual(["1", "2"])
   })
 
   it("export: sheets รายคน (with Version, reason and event counts) and รายข้อ", async () => {

@@ -276,6 +276,20 @@ export async function listAllEnrollments(
   return rows.map(toListItem)
 }
 
+/** Every distinct study_group on the roster, NULL included (= a Student with no group). */
+export async function listRosterGroupValues(
+  db: Queryable,
+  key: CourseKey
+): Promise<(string | null)[]> {
+  const { rows } = await db.query<{ study_group: string | null }>(
+    `SELECT DISTINCT study_group
+     FROM enrollments
+     WHERE course_code = $1 AND course_year = $2::int AND course_semester = $3::int`,
+    [key.code, key.year, key.semester]
+  )
+  return rows.map((r) => r.study_group)
+}
+
 export async function listGroups(db: Queryable, key: CourseKey): Promise<string[]> {
   const { rows } = await db.query<{ study_group: string }>(
     `SELECT DISTINCT study_group

@@ -97,6 +97,13 @@ describe("/api/courses/[code]/[year]/[semester]/quizzes/[qid]/windows", () => {
   afterEach(() => setTestDb(null))
 
   describe("GET", () => {
+    it("drops ไม่ระบุกลุ่ม once every Student has a Group", async () => {
+      await f.db.query(
+        `UPDATE enrollments SET study_group = '3' WHERE study_group IS NULL`
+      )
+      expect((await grid()).map((r) => r.groupKey)).toEqual(["1", "2", "3"])
+    })
+
     it("lists every roster Group plus ไม่ระบุกลุ่ม, all rounds not yet open", async () => {
       const rows = await grid()
       expect(rows.map((r) => [r.groupKey, r.label])).toEqual([
