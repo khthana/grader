@@ -17,7 +17,7 @@ import { canScore, manualItems } from "./manual"
 import { penaltiesApplied, resultPenalties } from "./penalty"
 import { labSubmissionScore } from "./scores"
 import type { ManualReview } from "./manual-repository"
-import type { LabPack, LabStep } from "./pack"
+import { isGitHubPack, type LabPack, type LabStep } from "./pack"
 import type { KilledReason, StepOutcome } from "./rubric"
 import type { LabSubmissionRecord, LabSubmissionStatus, LabSubmissionSummary } from "./submissions"
 import type { LabWindow, LabWindowState } from "./windows"
@@ -96,7 +96,12 @@ export interface StudentLabResult {
   penalties: { id: string; label: string; percent: number }[]
   /** The score after them when the pack has no manual part (it is then final); null otherwise. */
   scoreAfterPenalties: number | null
+  /** A GitHub send's required files its commit lacks (#215); empty otherwise. */
+  missingFiles: string[]
 }
+
+/** A GitHub send's tag and the commit it pointed at when sent (#215); null for an upload. */
+export type SubmissionCommitView = { tag: string; sha: string } | null
 
 export interface LabSubmissionView {
   id: number
@@ -105,6 +110,7 @@ export interface LabSubmissionView {
   status: LabSubmissionStatus
   queuePosition: number | null
   counted: boolean
+  commit: SubmissionCommitView
   /** The pack's file names this submission holds (for its source links). */
   files: string[]
   /** Null until checked. */
@@ -231,6 +237,7 @@ export function studentLabResult(pack: LabPack, result: LabResult, logs: LabStep
       manualItems(pack).length === 0
         ? labSubmissionScore({ status: "checked", autoTotal: result.auto_total, penalties: resultPenalties(result), pack, scores: {} }).earned
         : null,
+    missingFiles: [...(result.missing_files ?? [])],
   }
 }
 
@@ -279,6 +286,7 @@ export function labSubmissionFor(
     status: sub.status,
     queuePosition: sub.queuePosition,
     counted: sub.counted,
+    commit: sub.commit,
     files: Object.keys(sub.files),
     result: sub.result ? studentLabResult(pack, sub.result, sub.logs) : null,
     manual: release ? manualView(pack, sub, release) : null,
@@ -295,6 +303,17 @@ export interface StudentSubmissionItem {
   queuePosition: number | null
   autoTotal: number | null
   counted: boolean
+  commit: SubmissionCommitView
+}
+
+/**
+ * A GitHub Lab as a Student sees it (#215): the tag to push, the files it must
+ * have, and their Team's repository — `team` null = no Team yet (they can't send).
+ */
+export interface StudentGitHubLab {
+  tagName: string
+  requiredFiles: string[]
+  team: { teamNo: number; repository: { owner: string; name: string } | null } | null
 }
 
 /** A Lab as a Student sees it: what to upload, their window, their submissions (newest first). */
@@ -302,7 +321,10 @@ export interface StudentLabPage {
   id: number
   title: string
   weekNo: number | null
+  /** What to upload; empty for a GitHub Lab. */
   files: { name: string; maxKb: number }[]
+  /** Sent from GitHub instead (#215); null for an upload Lab. */
+  github: StudentGitHubLab | null
   window: { opensAt: string | null; dueAt: string | null; closesAt: string | null; state: LabWindowState }
   maxPoints: number
   submissions: StudentSubmissionItem[]
@@ -318,6 +340,7 @@ export const studentSubmissionItem = (s: LabSubmissionSummary): StudentSubmissio
   queuePosition: s.queuePosition,
   autoTotal: s.autoTotal,
   counted: s.counted,
+  commit: s.commit,
 })
 
 export function labPageForStudent(
@@ -325,13 +348,17 @@ export function labPageForStudent(
   pack: LabPack,
   window: LabWindow | null,
   state: LabWindowState,
-  submissions: LabSubmissionSummary[]
+  submissions: LabSubmissionSummary[],
+  team: StudentGitHubLab["team"] = null
 ): StudentLabPage {
   return {
     id: lab.id,
     title: lab.title,
     weekNo: lab.weekNo,
     files: pack.files.map((f) => ({ name: f.name, maxKb: f.maxKb })),
+    github: isGitHubPack(pack)
+      ? { tagName: pack.github.tagName, requiredFiles: [...pack.github.requiredFiles], team }
+      : null,
     window: { opensAt: toIso(window?.opensAt ?? null), dueAt: toIso(window?.dueAt ?? null), closesAt: toIso(window?.closesAt ?? null), state },
     maxPoints: pack.maxPoints,
     submissions: submissions.map(studentSubmissionItem),

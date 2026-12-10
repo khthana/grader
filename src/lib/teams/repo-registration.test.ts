@@ -27,6 +27,8 @@ describe("checkRepository (#212)", () => {
   const fake = (opts: { exists?: boolean; access?: string[] } = {}) => ({
     getRepository: async () => (opts.exists === false ? null : repo),
     hasRepositoryAccess: async (_o: string, _n: string, login: string) => (opts.access ?? []).includes(login),
+    resolveTag: async () => null,
+    downloadTarball: async () => null,
   })
   const alice = { title: "นางสาว", name: "อลิซ", githubLogin: "alice" }
   const bob = { title: null, name: "Bob", githubLogin: "bob" }

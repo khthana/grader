@@ -20,6 +20,8 @@ function fakeGitHub(account = { id: 42, login: "alice" }) {
     exchangeOAuthCode: exchange,
     getRepository: async () => null,
     hasRepositoryAccess: async () => false,
+    resolveTag: async () => null,
+    downloadTarball: async () => null,
   } satisfies GitHubClient)
   return exchange
 }

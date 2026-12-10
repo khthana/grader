@@ -23,12 +23,28 @@ export interface GitHubClient {
   getRepository(owner: string, name: string): Promise<GitHubRepository | null>
   /** Whether this GitHub user can reach the repository (collaborator, org owner or team access). */
   hasRepositoryAccess(owner: string, name: string, login: string): Promise<boolean>
+  /** The commit a tag points at now (an annotated tag is followed to its commit); null when there is no such tag (#215). */
+  resolveTag(owner: string, name: string, tag: string): Promise<string | null>
+  /**
+   * The repository's `.tar.gz` at a commit (#215); null when the repository or
+   * commit is gone. Throws a `RepositoryTooLargeError` over `maxBytes` (that won't
+   * change on a retry) and a `GitHubError` when GitHub can't be reached.
+   */
+  downloadTarball(owner: string, name: string, sha: string, maxBytes: number): Promise<Uint8Array | null>
 }
 
 export class GitHubError extends Error {
   constructor(cause: string) {
     super(`ติดต่อ GitHub ไม่สำเร็จ (${cause})`)
     this.name = "GitHubError"
+  }
+}
+
+/** A download over its byte cap (#215): retrying won't help, unlike a GitHubError. */
+export class RepositoryTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`repository ใหญ่เกิน ${Math.round(maxBytes / 1024 / 1024)} MB`)
+    this.name = "RepositoryTooLargeError"
   }
 }
 
@@ -101,12 +117,12 @@ async function installationToken(): Promise<string> {
 }
 
 /** A GET with the installation token; any failure to reach GitHub is a GitHubError. */
-async function appGet(path: string): Promise<Response> {
+async function appGet(path: string, timeoutMs = TIMEOUT_MS): Promise<Response> {
   try {
     const token = await installationToken()
     return await fetch(`https://api.github.com${path}`, {
       headers: { ...API_HEADERS, Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (err) {
     throw err instanceof GitHubError ? err : new GitHubError(err instanceof Error ? err.message : String(err))
@@ -114,6 +130,35 @@ async function appGet(path: string): Promise<Response> {
 }
 
 const repoPath = (owner: string, name: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`
+/** A tag name in a URL: each `/`-part encoded, the slashes kept. */
+const tagPath = (tag: string) => tag.split("/").map(encodeURIComponent).join("/")
+/** A tarball download may take longer than an API read. */
+const DOWNLOAD_TIMEOUT_MS = 120_000
+
+/** The body, or a plain Error once it passes `max` bytes (read as a stream — never buffered whole). */
+async function cappedBody(res: Response, max: number): Promise<Uint8Array> {
+  if (!res.body) return new Uint8Array()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const reader = res.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel()
+      throw new RepositoryTooLargeError(max)
+    }
+    chunks.push(value)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const c of chunks) {
+    out.set(c, at)
+    at += c.byteLength
+  }
+  return out
+}
 
 export const httpGitHub: GitHubClient = {
   async getRepository(owner, name) {
@@ -131,6 +176,34 @@ export const httpGitHub: GitHubClient = {
     if (res.status === 204) return true
     if (res.status === 404) return false
     throw new GitHubError(`collaborator HTTP ${res.status}`)
+  },
+
+  async resolveTag(owner, name, tag) {
+    const res = await appGet(`${repoPath(owner, name)}/git/ref/tags/${tagPath(tag)}`)
+    if (res.status === 404) return null
+    let object = ((await res.json().catch(() => null)) as { object?: { type?: unknown; sha?: unknown } } | null)?.object
+    if (!res.ok || typeof object?.sha !== "string") throw new GitHubError(`tag HTTP ${res.status}`)
+    // An annotated tag is an object of its own: follow it (a tag of a tag, at most a few times) to the commit.
+    for (let hops = 0; object?.type === "tag" && hops < 5; hops++) {
+      const next = await appGet(`${repoPath(owner, name)}/git/tags/${encodeURIComponent(String(object.sha))}`)
+      const body = (await next.json().catch(() => null)) as { object?: { type?: unknown; sha?: unknown } } | null
+      if (!next.ok || typeof body?.object?.sha !== "string") throw new GitHubError(`annotated tag HTTP ${next.status}`)
+      object = body.object
+    }
+    return object?.type === "commit" && typeof object.sha === "string" ? object.sha : null
+  },
+
+  async downloadTarball(owner, name, sha, maxBytes) {
+    // GitHub answers with a redirect to a short-lived download link; fetch follows it.
+    const res = await appGet(`${repoPath(owner, name)}/tarball/${encodeURIComponent(sha)}`, DOWNLOAD_TIMEOUT_MS)
+    if (res.status === 404) return null
+    if (!res.ok) throw new GitHubError(`tarball HTTP ${res.status}`)
+    try {
+      return await cappedBody(res, maxBytes)
+    } catch (err) {
+      if (err instanceof RepositoryTooLargeError) throw err
+      throw new GitHubError(err instanceof Error ? err.message : String(err))
+    }
   },
 
   async exchangeOAuthCode(code, redirectUri) {

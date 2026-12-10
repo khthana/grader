@@ -256,7 +256,6 @@ describe("Lab review — class table, manual scores, reuse, bulk (#162)", () => 
     const c = await submit(cat, CLEAN) // still queued
 
     expect((await call(BULK as Handler, f.ins.email, { method: "POST", body: { submissionIds: [] } })).status).toBe(400)
-    expect((await call(BULK as Handler, f.ins.email, { method: "POST", body: { submissionIds: [a, a] } })).status).toBe(400)
     expect((await call(BULK as Handler, f.ins.email, { method: "POST", body: { submissionIds: [a, 99999] } })).status).toBe(404)
     expect((await call(BULK as Handler, f.ins.email, { method: "POST", body: { submissionIds: [a, c] } })).status).toBe(409)
     // nothing was written by the refused ones

@@ -585,7 +585,7 @@ _Avoid_: pack version
 A sample submission in a **Lab Pack** together with the result it must get, used to prove a **Lab Version** checks correctly before Students are checked with it.
 
 ### Lab Submission (การส่ง Lab)
-One upload of a **Lab**'s files by a Student. A Student may send again until the **Close Date**; their latest Lab Submission is the **Counted Lab Submission** — late or not. Late is a flag only; it never lowers a score by itself.
+One upload of a **Lab**'s files by a Student — or, for a **Project Milestone** sent from GitHub, one press of ส่งงาน by a **Team** member, which records the commit the tag points at then and belongs to every member the Team had. A Student may send again until the **Close Date**; their latest Lab Submission (their Team's latest, for a Milestone) is the **Counted Lab Submission** — late or not. Late is a flag only; it never lowers a score by itself.
 _Avoid_: Submission (that is a Problem's)
 
 ### Lab Manual Score (คะแนนผู้สอนของ Lab)

@@ -1,11 +1,13 @@
 // Shared front half of the Lab routes Students use (#161): who may read which
-// Lab and which Lab Submission, judged at the request's one `now`. Another
-// Student's submission is "not found", exactly like one that doesn't exist.
+// Lab and which Lab Submission, judged at the request's one `now`. A submission
+// a Student is not a member of (#215: their Team's sends are theirs too) is
+// "not found", exactly like one that doesn't exist.
 import { NextResponse } from "next/server"
 import type { Queryable } from "@/lib/db"
 import { parseId } from "@/lib/quizzes/route-helpers"
 import type { LabPack } from "./pack"
-import type { LabDetail } from "./repository"
+import { currentVersionOf, type LabDetail, type LabVersionDetail } from "./repository"
+import { takesSubmissions } from "./windows"
 import { findLabForCourse, forbidden, labNotFound, type LabAuth } from "./route-helpers"
 import { labViewer, resolveStudentLab, studentLabWindow, type StudentLab } from "./student-access"
 import { getLabSubmission, type LabSubmissionRecord } from "./submissions"
@@ -30,6 +32,31 @@ export async function resolveLabForStudent(
 }
 
 /**
+ * For the routes a Student sends work with (upload or GitHub, #215): the Lab
+ * and its current Version while it takes work — or 403 when the window is
+ * closed / not open, or the current Version's Fixtures haven't passed
+ * (submissions go to the current Version; a newer one takes over only once its
+ * Fixtures pass, #165).
+ */
+export async function resolveLabForSending(
+  db: Queryable,
+  auth: LabAuth,
+  lid: string,
+  now: Date
+): Promise<{ student: StudentLab; current: LabVersionDetail } | NextResponse> {
+  const student = await resolveLabForStudent(db, auth, lid, now, { notOpen: "forbidden" })
+  if (student instanceof NextResponse) return student
+  if (!takesSubmissions(student.state)) {
+    return NextResponse.json({ error: "Lab นี้ปิดรับงานแล้ว", state: student.state }, { status: 403 })
+  }
+  const current = currentVersionOf(student.lab)
+  if (current.fixturesStatus !== "passed") {
+    return NextResponse.json({ error: "Lab นี้ยังไม่พร้อมรับงาน — รอผู้สอนตรวจ Lab", reason: "not-verified" }, { status: 403 })
+  }
+  return { student, current }
+}
+
+/**
  * One Lab Submission for its owner (while they can see the Lab) or a manager,
  * with the pack of the Version it was submitted to. A TA gets 403 (Labs are
  * managers' until review, #162); anyone else's submission or an unknown id → 404.
@@ -48,7 +75,7 @@ export async function resolveSubmissionFor(
   const id = parseId(params.sid)
   if (!lab || id === null) return labNotFound()
   const submission = await getLabSubmission(db, lab.id, id)
-  if (!submission || (viewer === "student" && submission.userId !== auth.user.id)) return labNotFound()
+  if (!submission || (viewer === "student" && !submission.members.includes(auth.user.id))) return labNotFound()
   const version = lab.versions.find((v) => v.id === submission.versionId)
   return version ? { lab, pack: version.pack, submission } : labNotFound()
 }

@@ -6,7 +6,8 @@
 // automatic rubric score. Every step runs; `needs` is applied when reading
 // (a run whose build failed just fails fast in the Runner).
 import { normalizeOutput } from "@/lib/graded-quizzes/scoring"
-import type { Detect, IoCase, LabPack, LabStep, MatchMode } from "./pack"
+import { createHash } from "node:crypto"
+import { isGitHubPack, type Detect, type IoCase, type LabPack, type LabStep, type MatchMode } from "./pack"
 import { appliedPenalties, packPenalties } from "./penalty"
 import { scoreRubric, type CheckCaseDetail, type IoCaseDetail, type StepOutcome } from "./rubric"
 import {
@@ -18,6 +19,7 @@ import {
   type RunnerStepResult,
 } from "./runner"
 import { findHints, tailComment } from "./source"
+import type { LabFile } from "./upload"
 
 export interface LabResult {
   identity: RunnerIdentity
@@ -30,6 +32,8 @@ export interface LabResult {
   manual_pending: string[]
   /** The Pack Penalties that apply (#214), in pack order; absent in a result checked before them. */
   penalties?: string[]
+  /** A GitHub pack's `required_files` the commit lacks (#215), in pack order; absent for an upload Lab. */
+  missing_files?: string[]
 }
 
 /** One Runner step's full output, for the log file (never in the result). */
@@ -38,6 +42,44 @@ export type LabStepLog = RunnerStepResult & { step: string }
 export interface LabCheck {
   result: LabResult
   logs: LabStepLog[]
+  /** A GitHub pack's required files as text (#215) — what the reviewer reads; absent for an upload Lab. */
+  files?: Record<string, LabFile>
+}
+
+/** A required file kept for the reviewer only up to this size (the Runner still gets it whole). */
+const REVIEW_FILE_MAX = 200 * 1024
+
+/**
+ * The files a job gets and the code hints read, from what was sent. An upload:
+ * only the pack's own file names (one named like an overlay file — the
+ * instructor's test program — never replaces it). A repository (#215): every
+ * file but its `.grader/` (a fake build there never decides the result), then
+ * the overlay copied over it; its required files are the code read.
+ */
+function jobFiles(pack: LabPack, overlay: Record<string, Uint8Array>, files: Record<string, Uint8Array>) {
+  if (!isGitHubPack(pack)) {
+    const submitted = pack.files.filter((f) => f.name in files).map((f) => [f.name, files[f.name]] as const)
+    return { job: [...Object.entries(overlay), ...submitted], code: submitted, missing: null }
+  }
+  const repo = Object.entries(files).filter(([name]) => name !== ".grader" && !name.startsWith(".grader/"))
+  const job = new Map([...repo, ...Object.entries(overlay)])
+  const code = pack.github.requiredFiles.filter((name) => name in files).map((name) => [name, files[name]] as const)
+  return { job: [...job], code, missing: pack.github.requiredFiles.filter((name) => !(name in files)) }
+}
+
+/** The required files as text for the reviewer; a binary, non-UTF-8 or huge one is left out. */
+function reviewFiles(code: (readonly [string, Uint8Array])[]): Record<string, LabFile> {
+  const out: Record<string, LabFile> = {}
+  for (const [name, bytes] of code) {
+    if (bytes.length > REVIEW_FILE_MAX || bytes.includes(0)) continue
+    try {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+      out[name] = { text, sha256: createHash("sha256").update(new TextEncoder().encode(text)).digest("hex") }
+    } catch {
+      // not text — the Runner has it, the reviewer doesn't need it
+    }
+  }
+  return out
 }
 
 /** The tail comment kept in the result — the instructor reads it; a novel stays in the file. */
@@ -53,11 +95,9 @@ export async function checkSubmission(
 ): Promise<LabCheck> {
   const { pack, overlay } = bundle
   const plan = pack.steps.map((step) => ({ step, runs: runnerSteps(step, pack) }))
-  // Only the pack's own file names from a submission: one named like an overlay
-  // file (the instructor's test program) must never replace it.
-  const submitted = pack.files.filter((f) => f.name in files).map((f) => [f.name, files[f.name]] as const)
+  const { job, code, missing } = jobFiles(pack, overlay, files)
   const encoded: Record<string, string> = {}
-  for (const [name, bytes] of [...Object.entries(overlay), ...submitted]) {
+  for (const [name, bytes] of job) {
     encoded[name] = Buffer.from(bytes).toString("base64")
   }
   const reply = await runner.run({
@@ -85,7 +125,7 @@ export async function checkSubmission(
     steps[step.id] = readStep(step, results, pack)
   }
 
-  const source = submitted
+  const source = code
     .map(([, bytes]) => new TextDecoder().decode(bytes)) // drops a UTF-8 BOM
     .join("\n")
   return {
@@ -96,8 +136,10 @@ export async function checkSubmission(
       ...(pack.showTailComment ? { tail_comment: tailComment(source).slice(0, TAIL_COMMENT_MAX) } : {}),
       ...scoreRubric(pack.rubric, steps),
       penalties: appliedPenalties(packPenalties(pack), steps),
+      ...(missing ? { missing_files: missing } : {}),
     },
     logs,
+    ...(missing ? { files: reviewFiles(code) } : {}),
   }
 }
 

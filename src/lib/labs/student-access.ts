@@ -9,6 +9,8 @@ import { studentGroupKey } from "@/lib/quizzes/quiz-access"
 import { currentVersionOf, listLabs, type LabDetail } from "./repository"
 import { getLabExtension, labWindowFor, listStudentExtensions } from "./extensions"
 import { findLabForCourse } from "./route-helpers"
+import { getTeamOf } from "@/lib/teams/repository"
+import { isGitHubPack } from "./pack"
 import { listLabSubmissions } from "./submissions"
 import { labPageForStudent, type StudentLabPage } from "./student-view"
 import { labWindowState, listGroupLabWindows, listLabWindows, type LabWindow, type LabWindowState } from "./windows"
@@ -60,9 +62,24 @@ export async function resolveStudentLab(
 }
 
 /** A Lab's page for this Student: what to upload (the current Version's files), their window, their submissions. */
-export async function studentLabPage(db: Queryable, student: StudentLab, userId: number): Promise<StudentLabPage> {
+export async function studentLabPage(
+  db: Queryable,
+  course: CourseKey,
+  student: StudentLab,
+  userId: number
+): Promise<StudentLabPage> {
   const { lab, window, state } = student
-  return labPageForStudent(lab, currentVersionOf(lab).pack, window, state, await listLabSubmissions(db, lab.id, userId))
+  const pack = currentVersionOf(lab).pack
+  // A GitHub Lab shows the Student's Team and its repository (#215).
+  const team = isGitHubPack(pack) ? await getTeamOf(db, course, userId) : null
+  return labPageForStudent(
+    lab,
+    pack,
+    window,
+    state,
+    await listLabSubmissions(db, lab.id, userId),
+    team && { teamNo: team.teamNo, repository: team.repository }
+  )
 }
 
 export interface StudentLabItem {

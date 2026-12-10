@@ -133,6 +133,17 @@ export function LabResultView({ result }: { result: StudentLabResult }) {
   const max = result.rubric.reduce((sum, r) => sum + (r.auto?.points ?? 0), 0)
   return (
     <div className="flex flex-col gap-4">
+      {result.missingFiles.length > 0 && (
+        <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <h3 className="mb-1 font-medium">ไม่พบไฟล์ที่ต้องมีใน commit นี้</h3>
+          <ul className="list-disc pl-5 font-mono">
+            {result.missingFiles.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs">ระบบตรวจส่วนอื่นต่อตามปกติ — เพิ่มไฟล์แล้ว push และย้าย tag ก่อนกดส่งงานใหม่</p>
+        </section>
+      )}
       {result.steps.map((step) => (
         <section key={step.id} className="rounded-lg border border-gray-200 p-4">
           <h3 className="mb-2 text-sm font-medium text-slate-700">

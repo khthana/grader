@@ -43,21 +43,30 @@ export async function enqueueRun(
 }
 
 /**
- * Queues a Student's new Lab Submission. Their earlier submission still
- * waiting in the queue is superseded — never checked — and the new one takes
+ * Queues a new Lab Submission. The earlier one still waiting in the queue —
+ * the same Team's send (#215), or the same Student's upload — is superseded — never checked — and the new one takes
  * its place in the queue (its `queued_at`); one already running is left to
  * finish and the new one queues behind everyone. Run inside the submit's
  * transaction.
  */
 export async function enqueueSubmissionRun(
   db: Queryable,
-  run: { labId: number; userId: number; labVersionId: number; submissionId: number },
+  run: {
+    labId: number
+    supersedes: { teamId: number } | { userId: number }
+    labVersionId: number
+    submissionId: number
+  },
   now: Date
 ): Promise<number> {
+  // By Team, not by member: a Student who moved Teams never cancels their old Team's waiting send.
+  const byTeam = "teamId" in run.supersedes
+  const same = byTeam ? "s.team_id = $3::int" : "s.user_id = $3::int AND s.team_id IS NULL"
+  const key = "teamId" in run.supersedes ? run.supersedes.teamId : run.supersedes.userId
   const waiting = await db.query<{ id: number }>(
     `SELECT r.id FROM lab_runs r JOIN lab_submissions s ON s.id = r.submission_id
-     WHERE r.kind = 'submission' AND r.status = 'queued' AND s.lab_id = $1 AND s.user_id = $2`,
-    [run.labId, run.userId]
+     WHERE r.kind = 'submission' AND r.status = 'queued' AND s.lab_id = $1 AND s.id <> $2 AND ${same}`,
+    [run.labId, run.submissionId, key]
   )
   let place = now
   for (const { id } of waiting.rows) {

@@ -736,3 +736,27 @@ CREATE TABLE IF NOT EXISTS team_repositories (
   registered_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
   registered_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- #215 A Lab Submission sent from a Team's repository: the Team, the repository
+-- as it was named, the tag and the commit it resolved to when sent (a re-check
+-- uses that commit, whatever the tag points at later). NULL for an upload.
+ALTER TABLE lab_submissions
+  ADD COLUMN IF NOT EXISTS team_id    INTEGER REFERENCES teams(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS repo_owner TEXT,
+  ADD COLUMN IF NOT EXISTS repo_name  TEXT,
+  ADD COLUMN IF NOT EXISTS tag_name   TEXT,
+  ADD COLUMN IF NOT EXISTS commit_sha TEXT;
+
+-- Whose a Lab Submission is (#215): the Team's members when it was sent, or the
+-- Student who uploaded it. A Student's latest submission here is their Counted
+-- Lab Submission; their submissions are the ones they are a member of.
+CREATE TABLE IF NOT EXISTS lab_submission_members (
+  submission_id INTEGER NOT NULL REFERENCES lab_submissions(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (submission_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS lab_submission_members_user ON lab_submission_members (user_id);
+-- An upload stored before #215 belongs to its sender (re-running this file on an old DB).
+INSERT INTO lab_submission_members (submission_id, user_id)
+SELECT id, user_id FROM lab_submissions
+WHERE id NOT IN (SELECT submission_id FROM lab_submission_members);

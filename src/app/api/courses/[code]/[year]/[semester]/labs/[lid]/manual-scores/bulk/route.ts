@@ -33,14 +33,14 @@ export const POST = courseRoute<Params>({ feature: "lab" }, async (req, auth, { 
     !Array.isArray(ids) ||
     ids.length === 0 ||
     ids.length > MAX_BULK ||
-    !ids.every((id) => Number.isInteger(id) && id > 0) ||
-    new Set(ids).size !== ids.length
+    !ids.every((id) => Number.isInteger(id) && id > 0)
   ) {
     return NextResponse.json({ error: "เลือกงานที่จะให้คะแนนก่อน" }, { status: 400 })
   }
 
   const records: LabSubmissionRecord[] = []
-  for (const id of ids as number[]) {
+  // A Team's send is every member's row in the table (#215): scored once.
+  for (const id of new Set(ids as number[])) {
     const record = await getLabSubmission(db, lab.id, id)
     if (!record) return labNotFound()
     if (!canScore(record)) return notChecked()

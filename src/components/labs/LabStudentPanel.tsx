@@ -30,7 +30,8 @@ function statusText(s: { status: LabSubmissionStatus; queuePosition: number | nu
 }
 
 /**
- * A Student's Lab (#161): upload one file per pack file, their submissions
+ * A Student's Lab (#161): upload one file per pack file — or, for a GitHub Lab
+ * (#215), press ส่งงาน to send their Team's tagged commit — their submissions
  * (newest first — the newest counts) and the selected one's result. Polls
  * while a check is queued or running.
  */
@@ -79,7 +80,10 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
       if (file) form.set(f.name, file)
     }
     setBusy(true)
-    const res = await fetch(`${api}/submit`, { method: "POST", body: form })
+    // A GitHub Lab sends the Team's tagged commit; the server reads it from GitHub.
+    const res = page.github
+      ? await fetch(`${api}/send`, { method: "POST" })
+      : await fetch(`${api}/submit`, { method: "POST", body: form })
     setBusy(false)
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -104,7 +108,20 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
           {page.window.closesAt && <span>ปิดรับ {formatInstant(page.window.closesAt)}</span>}
           <span>คะแนนเต็ม {page.maxPoints}</span>
         </div>
-        {takes && (
+        {page.github && <GitHubSendInfo github={page.github} />}
+        {takes && page.github?.team?.repository && (
+          <form onSubmit={submit} className="mt-4">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover disabled:opacity-50"
+            >
+              {busy ? "กำลังส่ง..." : page.window.state === "late" ? "ส่งงาน (ส่งช้า)" : "ส่งงาน"}
+            </button>
+            <span className="ml-3 text-xs text-slate-500">ส่ง commit ที่ tag {page.github.tagName} ชี้อยู่ตอนกด</span>
+          </form>
+        )}
+        {takes && !page.github && (
           <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
             {page.files.map((f) => (
               <label key={f.name} className="flex flex-wrap items-center gap-3 text-sm">
@@ -154,6 +171,11 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
                   <span className="text-slate-700">{formatInstant(s.submittedAt)}</span>
                   {s.counted && <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-white">นับคะแนน</span>}
                   {s.isLate && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">ส่งช้า</span>}
+                  {s.commit && (
+                    <span className="font-mono text-xs text-slate-500">
+                      {s.commit.tag} · {s.commit.sha.slice(0, 7)}
+                    </span>
+                  )}
                   <span className="text-slate-500">{statusText(s)}</span>
                   {s.autoTotal !== null && <span className="ml-auto text-slate-700">คะแนนอัตโนมัติ {s.autoTotal}</span>}
                 </button>
@@ -190,6 +212,37 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
           )}
         </section>
       )}
+    </div>
+  )
+}
+
+/** A GitHub Lab's tag and required files, and the Team's repository — or why the Student can't send yet (#215). */
+function GitHubSendInfo({ github }: { github: NonNullable<StudentLabPage["github"]> }) {
+  const repo = github.team?.repository
+  return (
+    <div className="mt-4 space-y-2 text-sm text-slate-600">
+      {github.team === null ? (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">ยังไม่มีทีม — ติดต่อผู้สอน</p>
+      ) : repo ? (
+        <p>
+          ทีม {github.team.teamNo} · repository{" "}
+          <a
+            href={`https://github.com/${repo.owner}/${repo.name}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-secondary hover:underline"
+          >
+            {repo.owner}/{repo.name}
+          </a>
+        </p>
+      ) : (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">ทีม {github.team.teamNo} ยังไม่ได้ลงทะเบียน repository</p>
+      )}
+      <p>
+        ก่อนกดส่งงาน: <span className="font-mono">git tag {github.tagName}</span> แล้ว{" "}
+        <span className="font-mono">git push origin {github.tagName}</span> · ไฟล์ที่ต้องมี:{" "}
+        <span className="font-mono">{github.requiredFiles.join(", ")}</span>
+      </p>
     </div>
   )
 }

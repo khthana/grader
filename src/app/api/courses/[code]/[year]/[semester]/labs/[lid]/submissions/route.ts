@@ -15,5 +15,5 @@ export const GET = courseRoute<Params>({ feature: "lab" }, async (_req, auth, { 
   const db = getDb()
   const student = await resolveLabForStudent(db, auth, lid, new Date())
   if (student instanceof NextResponse) return student
-  return NextResponse.json(await studentLabPage(db, student, auth.user.id))
+  return NextResponse.json(await studentLabPage(db, auth.course, student, auth.user.id))
 })

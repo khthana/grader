@@ -156,6 +156,8 @@ describe("labSubmissionFor", () => {
       id: 7,
       versionId: 1,
       userId: 3,
+      members: [3],
+      commit: null,
       submittedAt: "2026-12-02T09:00:00.000Z",
       isLate: true,
       status: "checked",

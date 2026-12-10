@@ -15,10 +15,18 @@ export function LabPackSummary({
   return (
     <div className="flex flex-col gap-3 text-sm text-slate-700">
       <p>
-        <span className="font-medium">{pack.title}</span> · เต็ม {pack.maxPoints} คะแนน · ไฟล์ที่นักศึกษาส่ง{" "}
-        {pack.files.map((f) => (
-          <code key={f.name} className="mr-1 rounded bg-slate-100 px-1 font-mono text-xs">
-            {f.name}
+        <span className="font-medium">{pack.title}</span> · เต็ม {pack.maxPoints} คะแนน ·{" "}
+        {pack.github ? (
+          <>
+            ส่งจาก GitHub ที่ tag <code className="rounded bg-slate-100 px-1 font-mono text-xs">{pack.github.tagName}</code> ·
+            repository ไม่เกิน {pack.github.repoMaxMb} MB · ไฟล์ที่ต้องมี{" "}
+          </>
+        ) : (
+          "ไฟล์ที่นักศึกษาส่ง "
+        )}
+        {(pack.github ? pack.github.requiredFiles : pack.files.map((f) => f.name)).map((name) => (
+          <code key={name} className="mr-1 rounded bg-slate-100 px-1 font-mono text-xs">
+            {name}
           </code>
         ))}
       </p>

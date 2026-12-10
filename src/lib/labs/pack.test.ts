@@ -51,11 +51,46 @@ describe("parseLabPackJson", () => {
     expect(pack.rubric[0].auto?.mode).toBe("all")
   })
 
-  it("ignores id, version, image and source with a notice", () => {
+  it("ignores id, version and image with a notice", () => {
     const r = parseLabPackJson(samplePackJson())
     expect(r.ok && r.notices).toEqual([
-      'ไม่ใช้ "id", "version", "image", "source" ใน pack.json — เลข Version ระบบกำหนดเอง และตรวจด้วย Runner ของระบบ',
+      'ไม่ใช้ "id", "version", "image" ใน pack.json — เลข Version ระบบกำหนดเอง และตรวจด้วย Runner ของระบบ',
     ])
+    expect(r.ok && r.pack.github).toBeNull()
+  })
+
+  // A GitHub pack (#215).
+  const githubPack = () =>
+    withPack((p) => {
+      p.source = "github"
+      delete p.files
+      p.tag_name = "m1"
+      p.required_files = ["src/main.cpp", "README.md"]
+      p.repo_max_mb = 5
+    })
+
+  it("reads a GitHub pack: tag, required files and size instead of files", () => {
+    const r = parseLabPackJson(githubPack())
+    if (!r.ok) throw new Error(JSON.stringify(r.errors))
+    expect(r.pack.github).toEqual({ tagName: "m1", requiredFiles: ["src/main.cpp", "README.md"], repoMaxMb: 5 })
+    expect(r.pack.files).toEqual([])
+  })
+
+  it("rejects a bad GitHub pack, and GitHub keys on an upload pack", () => {
+    const bad = githubPack()
+    bad.files = [{ name: "lab.cpp", max_kb: 1 }]
+    bad.tag_name = "../m1"
+    bad.required_files = ["../x", "a", "a"]
+    bad.repo_max_mb = 51
+    expect(errorsOf(bad).map((e) => e.path)).toEqual([
+      "files",
+      "tag_name",
+      "required_files[0]",
+      "required_files",
+      "repo_max_mb",
+    ])
+    expect(errorsOf(withPack((p) => void (p.tag_name = "m1"))).map((e) => e.path)).toEqual(["tag_name"])
+    expect(errorsOf(withPack((p) => void (p.source = "svn"))).map((e) => e.path)).toEqual(["source"])
   })
 
   it("reports every error at once, each with its path", () => {
@@ -184,6 +219,27 @@ describe("parseLabPackJson", () => {
 })
 
 describe("parseLabPack (zip)", () => {
+  it("a GitHub pack's fixtures are repository-shaped folders; a single-file fixture is refused", () => {
+    const json = { ...samplePackJson(), source: "github", tag_name: "m1", required_files: ["lab.cpp"], repo_max_mb: 5 }
+    delete (json as Record<string, unknown>).files
+    const ok = parseLabPack(
+      zipPack({
+        "pack.json": json,
+        "fixtures/solution/lab.cpp": "int main() {}\n",
+        "fixtures/solution/.grader/lab": "fake",
+        "fixtures/solution/src/util.h": "#pragma once\n",
+        "fixtures/expected.json": { solution: { "steps.build.ok": true } },
+      }),
+    )
+    if (!ok.ok) throw new Error(JSON.stringify(ok.errors))
+    expect(Object.keys(ok.fixtures[0].files).sort()).toEqual([".grader/lab", "lab.cpp", "src/util.h"])
+
+    const single = parseLabPack(
+      zipPack({ "pack.json": json, "fixtures/01.cpp": "x", "fixtures/expected.json": { "01.cpp": {} } }),
+    )
+    expect(!single.ok && single.errors.map((e) => e.path)).toEqual(["fixtures/01.cpp"])
+  })
+
   const fixtures = { "fixtures/00_ok.cpp": "int main() {}\n", "fixtures/expected.json": { "00_ok.cpp": { auto_total: 10 } } }
 
   it("reads pack.json, overlay/ and fixtures/ (files or folders) — at the root or in one folder", () => {

@@ -65,6 +65,8 @@ describe("Team repository registration (#212)", () => {
       getRepository: async (owner, name) => repos.get(`${owner}/${name}`.toLowerCase())?.repo ?? null,
       hasRepositoryAccess: async (owner, name, login) =>
         repos.get(`${owner}/${name}`.toLowerCase())?.access.includes(login) ?? false,
+      resolveTag: async () => null,
+      downloadTarball: async () => null,
     } satisfies GitHubClient)
   })
 
@@ -156,6 +158,8 @@ describe("Team repository registration (#212)", () => {
         throw new GitHubError("HTTP 500")
       },
       hasRepositoryAccess: async () => false,
+      resolveTag: async () => null,
+      downloadTarball: async () => null,
     })
     const down = await registerAs("66010001", "Cyber-OOP-69/team-1")
     expect(down.status).toBe(502)

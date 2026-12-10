@@ -43,7 +43,7 @@ export default async function LabPage({ params }: PageProps) {
   if (viewer === "student") {
     const student = await resolveStudentLab(db, slug, access.user.id, lid, new Date())
     if (!student) notFound()
-    const page = await studentLabPage(db, student, access.user.id)
+    const page = await studentLabPage(db, slug, student, access.user.id)
     return (
       <div className="font-thai">
         <CrumbLabels names={{ "[lid]": page.title }} />

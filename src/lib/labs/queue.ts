@@ -4,11 +4,13 @@
 // crash never leaves half of it (a promoted Version without its regrades).
 
 import { withTransaction, type Queryable } from "@/lib/db"
+import { GitHubError } from "@/lib/github/client"
 import { safeLog } from "@/lib/logs"
 import { checkSubmission } from "./check"
 import { checkFixtures } from "./fixtures"
 import { isRecheck, queueRechecksFor, setRecheckResult } from "./recheck"
 import { applyRegrade, enqueueRegrades, regradeIfBehind } from "./regrade"
+import { filesToCheck } from "./repository-source"
 import { getVersionBundle, promoteVersion, setFixturesResult, type PromotedVersion } from "./repository"
 import { RunnerUnavailableError, type LabRunner } from "./runner"
 import { claimNextRun, finishRun, requeueRun, type ClaimedRun, type RunKind } from "./runs"
@@ -17,7 +19,7 @@ import { getSubmissionToCheck, setSubmissionResult } from "./submissions"
 export interface ProcessedRun {
   runId: number
   kind: RunKind
-  /** done = stored; retry = back in the queue (Runner unreachable); error = can't be run. */
+  /** done = stored; retry = back in the queue (Runner or GitHub unreachable); error = can't be run. */
   outcome: "done" | "retry" | "error"
 }
 
@@ -40,7 +42,8 @@ export async function processNextRun(db: Queryable, runner: LabRunner, now: Date
     else throw new Error(`ตรวจ run แบบ ${run.kind} ไม่ได้`)
     return done("done")
   } catch (err) {
-    if (err instanceof RunnerUnavailableError) {
+    // The Runner, or GitHub for a repository's code (#215), out of reach: try again later.
+    if (err instanceof RunnerUnavailableError || err instanceof GitHubError) {
       await requeueRun(db, run, err.message)
       return done("retry")
     }
@@ -104,7 +107,7 @@ async function runSubmission(db: Queryable, runner: LabRunner, run: ClaimedRun, 
   if (!submission) throw new Error("ไม่พบงานที่ส่งนี้แล้ว")
   const bundle = await getVersionBundle(db, run.labVersionId)
   if (!bundle) throw new Error("ไม่พบ Lab Version นี้แล้ว")
-  const check = await checkSubmission(bundle, submission.files, runner)
+  const check = await checkSubmission(bundle, await filesToCheck(submission, bundle.pack), runner)
   await withTransaction(async (tx) => {
     if (!(await finishRun(tx, run, { status: "done", result: { auto_total: check.result.auto_total } }, now))) return
     await setSubmissionResult(tx, run.submissionId!, run.labVersionId, check, now)
@@ -118,7 +121,7 @@ async function runRegrade(db: Queryable, runner: LabRunner, run: ClaimedRun, now
   if (!submission) throw new Error("ไม่พบงานที่ส่งนี้แล้ว")
   const bundle = await getVersionBundle(db, run.labVersionId)
   if (!bundle) throw new Error("ไม่พบ Lab Version นี้แล้ว")
-  const check = await checkSubmission(bundle, submission.files, runner, "regrade")
+  const check = await checkSubmission(bundle, await filesToCheck(submission, bundle.pack), runner, "regrade")
   await withTransaction(async (tx) => {
     if (!(await finishRun(tx, run, { status: "done", result: { auto_total: check.result.auto_total } }, now))) return
     await applyRegrade(tx, run.submissionId!, run.labVersionId, check, now)

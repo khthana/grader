@@ -12,7 +12,7 @@ import { carryManualScores } from "./manual"
 import { listManualReviews, moveManualScoreToHistory } from "./manual-repository"
 import { getVersionPack } from "./repository"
 import { enqueueRun } from "./runs"
-import { listCountedSubmissions } from "./submissions"
+import { countedSubmissionIds, listCountedSubmissions } from "./submissions"
 
 /**
  * Queues a regrade of every Counted Lab Submission of the Lab onto `versionId`.
@@ -26,9 +26,10 @@ export async function enqueueRegrades(db: Queryable, labId: number, versionId: n
        AND submission_id IN (SELECT id FROM lab_submissions WHERE lab_id = $1)`,
     [labId, now]
   )
-  const counted = [...(await listCountedSubmissions(db, labId)).values()]
-  for (const s of counted) await enqueueRun(db, { kind: "regrade", labVersionId: versionId, submissionId: s.id }, now)
-  return counted.length
+  // A Team's send counts for each member, and is regraded once.
+  const ids = countedSubmissionIds(await listCountedSubmissions(db, labId))
+  for (const id of ids) await enqueueRun(db, { kind: "regrade", labVersionId: versionId, submissionId: id }, now)
+  return ids.length
 }
 
 /** The submission's Version and its Lab's current one; null when the submission is gone. */
@@ -82,8 +83,10 @@ export async function applyRegrade(
     await moveManualScoreToHistory(db, submissionId, m, review.given[m.rubricId], { versionNo: to.versionNo, now })
   }
   await db.query(
-    `UPDATE lab_submissions SET lab_version_id = $2, result = $3, logs = $4, error = NULL, checked_at = $5 WHERE id = $1`,
-    [submissionId, versionId, JSON.stringify(check.result), JSON.stringify(check.logs), now]
+    // A GitHub send keeps the new Version's required files for the reviewer (#215).
+    `UPDATE lab_submissions SET lab_version_id = $2, result = $3, logs = $4, error = NULL, checked_at = $5,
+       files = COALESCE($6, files) WHERE id = $1`,
+    [submissionId, versionId, JSON.stringify(check.result), JSON.stringify(check.logs), now, check.files ? JSON.stringify(check.files) : null]
   )
   return true
 }

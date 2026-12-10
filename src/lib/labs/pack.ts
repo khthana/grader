@@ -70,6 +70,16 @@ export interface RubricItem {
   manual: { points: number; label: string } | null
 }
 
+/** Where a GitHub pack's work comes from (#215): the Team's repository at a tag. */
+export interface GitHubSource {
+  /** The tag the Team pushes (`m1`). */
+  tagName: string
+  /** Files the commit must have — a missing one is listed in the result, checking goes on. */
+  requiredFiles: string[]
+  /** The most the repository may hold, unpacked. */
+  repoMaxMb: number
+}
+
 export interface LabPack {
   title: string
   maxPoints: number
@@ -80,6 +90,11 @@ export interface LabPack {
   hintsVisibleTo: "instructor" | "both"
   showTailComment: boolean
   rubric: RubricItem[]
+  /**
+   * `source: "github"` (#215): sent from the Team's repository; `files` is then
+   * empty. Null — or absent, in a pack stored before #215 — for an upload Lab.
+   */
+  github?: GitHubSource | null
   /** Whole-score deductions (#214); optional only because a pack stored before them has none — read with `packPenalties`. */
   penalties?: PackPenalty[]
 }
@@ -112,10 +127,11 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/
 const KINDS: readonly LabStepKind[] = ["build", "io", "io-check", "run"]
 
 /** Keys of an old pack.json the system doesn't use (it numbers Versions and checks with its own Runner). */
-const UNUSED_KEYS = ["id", "version", "image", "source"]
+const UNUSED_KEYS = ["id", "version", "image"]
+const GITHUB_KEYS = ["tag_name", "required_files", "repo_max_mb"]
 const TOP_KEYS = [
   "format", "title", "max_points", "files", "limits", "steps", "hints",
-  "hints_visible_to", "show_tail_comment", "rubric", "penalties", ...UNUSED_KEYS,
+  "hints_visible_to", "show_tail_comment", "rubric", "penalties", "source", ...GITHUB_KEYS, ...UNUSED_KEYS,
 ]
 const STEP_KEYS: Record<LabStepKind, string[]> = {
   build: ["cmd", "count_warnings"],
@@ -171,7 +187,8 @@ export function parseLabPackJson(input: unknown): LabPackJsonResult {
   const maxPoints = input.max_points
   if (!isPositive(maxPoints)) c.add("max_points", "max_points ต้องเป็นจำนวนบวก")
 
-  const files = parseFiles(input.files, c)
+  const github = parseSource(input, c)
+  const files = github ? [] : parseFiles(input.files, c)
   const limits = parseLimits(input.limits, c)
   const steps = parseSteps(input.steps, c)
   const hints = parseHints(input.hints, c)
@@ -213,9 +230,48 @@ export function parseLabPackJson(input: unknown): LabPackJsonResult {
       showTailComment: showTailComment as boolean,
       rubric,
       penalties,
+      github,
     },
   }
 }
+
+/** A tag name git and GitHub both take: no `..`, no leading `-` or `/`. */
+const TAG = /^(?![-/.])(?!.*\.\.)[A-Za-z0-9._/-]{1,100}$/
+/**
+ * Unpacked repositories stay within what a pack zip may hold. The Runner takes
+ * a job's files only up to RUNNER_MAX_FILES_MB (default 5): a bigger repository
+ * is refused there and the submission records why.
+ */
+export const REPO_MAX_MB = 50
+
+/** `source` and its keys: the GitHub source of a `"github"` pack, null for an upload one. */
+function parseSource(input: Obj, c: Collector): GitHubSource | null {
+  const source = input.source ?? "upload"
+  if (source !== "upload" && source !== "github") {
+    c.add("source", 'source ต้องเป็น "upload" หรือ "github"')
+    return null
+  }
+  if (source === "upload") {
+    for (const key of GITHUB_KEYS) if (key in input) c.add(key, `${key} ใช้ได้กับ pack ที่ source เป็น "github" เท่านั้น`)
+    return null
+  }
+  if ("files" in input) c.add("files", 'pack ที่ source เป็น "github" ใช้ required_files แทน files')
+  const tagName = typeof input.tag_name === "string" ? input.tag_name : ""
+  if (!TAG.test(tagName)) c.add("tag_name", "tag_name ต้องเป็นชื่อ tag เช่น m1 (ตัวอักษร ตัวเลข . _ - /)")
+  const required = input.required_files
+  const requiredFiles = isStringList(required) ? required : []
+  if (!isStringList(required) || required.length === 0) c.add("required_files", "required_files ต้องเป็นรายการไฟล์อย่างน้อย 1 ไฟล์")
+  requiredFiles.forEach((name, i) => {
+    if (!isJobFileName(name)) c.add(`required_files[${i}]`, "ชื่อไฟล์ต้องเป็น path แบบ relative ไม่มี .. ไม่อยู่ใน .grader/ และยาวไม่เกิน 200 ตัว")
+  })
+  if (new Set(requiredFiles).size !== requiredFiles.length) c.add("required_files", "required_files มีชื่อซ้ำ")
+  const repoMaxMb = input.repo_max_mb
+  if (!isPositive(repoMaxMb) || repoMaxMb > REPO_MAX_MB) c.add("repo_max_mb", `repo_max_mb ต้องเป็นจำนวนบวกไม่เกิน ${REPO_MAX_MB}`)
+  return { tagName, requiredFiles, repoMaxMb: isPositive(repoMaxMb) ? repoMaxMb : 0 }
+}
+
+/** Whether the pack's work is sent from GitHub (#215). */
+export const isGitHubPack = (pack: Pick<LabPack, "github">): pack is LabPack & { github: GitHubSource } => !!pack.github
 
 function parseFiles(raw: unknown, c: Collector): LabPackFile[] {
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -560,15 +616,25 @@ export function parseLabPack(zip: Uint8Array): LabPackResult {
     else overlay[rel] = bytes
   }
 
-  const fixtures = readFixtures(files, studentNames, c)
+  const fixtures = pack.github ? readRepositoryFixtures(files, c) : readFixtures(files, studentNames, c)
   if (c.errors.length) return { ok: false, errors: c.errors }
   return { ok: true, pack, overlay, fixtures, notices: parsed.notices }
 }
 
-function readFixtures(files: Map<string, Uint8Array>, studentNames: string[], c: Collector): LabFixture[] {
+type FixtureGroup = Record<string, Uint8Array>
+
+/**
+ * Each fixture checked against expected.json: `toFiles` turns its group
+ * (fixtures/<name> = key "", or fixtures/<name>/<path>) into what is checked,
+ * or null after adding its error.
+ */
+function readFixtureGroups(
+  files: Map<string, Uint8Array>,
+  c: Collector,
+  toFiles: (group: FixtureGroup, path: string) => Record<string, Uint8Array> | null
+): LabFixture[] {
   const expectedBytes = files.get(EXPECTED)
-  // fixtures/<name> (one file) or fixtures/<name>/<the pack's files>
-  const groups = new Map<string, Record<string, Uint8Array>>()
+  const groups = new Map<string, FixtureGroup>()
   for (const [name, bytes] of files) {
     if (!name.startsWith("fixtures/") || name === EXPECTED) continue
     const rest = name.slice("fixtures/".length)
@@ -584,7 +650,7 @@ function readFixtures(files: Map<string, Uint8Array>, studentNames: string[], c:
   }
   let expected: unknown
   try {
-    expected = JSON.parse(strFromU8(expectedBytes).replace(/^﻿/, ""))
+    expected = JSON.parse(strFromU8(expectedBytes).replace(/^\uFEFF/, ""))
   } catch (e) {
     c.add(EXPECTED, `JSON ใช้ไม่ได้: ${(e as Error).message}`)
     return []
@@ -596,31 +662,46 @@ function readFixtures(files: Map<string, Uint8Array>, studentNames: string[], c:
 
   const fixtures: LabFixture[] = []
   for (const name of [...groups.keys()].sort()) {
-    const group = groups.get(name)!
     const path = `fixtures/${name}`
     if (!(name in expected)) {
       c.add(path, "fixture นี้ไม่มีใน expected.json")
       continue
     }
-    let submitted: Record<string, Uint8Array>
-    if ("" in group) {
-      if (studentNames.length !== 1) {
-        c.add(path, `pack นี้รับหลายไฟล์ fixture ต้องเป็นโฟลเดอร์ที่มี ${studentNames.join(", ")}`)
-        continue
-      }
-      submitted = { [studentNames[0]]: group[""] }
-    } else {
-      const names = Object.keys(group).sort()
-      if (names.join("\n") !== [...studentNames].sort().join("\n")) {
-        c.add(path, `fixture แบบโฟลเดอร์ต้องมีไฟล์ตรงกับ files ของ pack: ${studentNames.join(", ")}`)
-        continue
-      }
-      submitted = group
-    }
-    fixtures.push({ name, files: submitted, expected: expected[name] as Record<string, unknown> })
+    const submitted = toFiles(groups.get(name)!, path)
+    if (submitted) fixtures.push({ name, files: submitted, expected: expected[name] as Record<string, unknown> })
   }
   for (const name of Object.keys(expected)) {
     if (!groups.has(name)) c.add(EXPECTED, `ไม่พบ fixture "${name}"`)
   }
   return fixtures
+}
+
+/** An upload pack's fixtures: fixtures/<name> (one file) or fixtures/<name>/<the pack's files>. */
+function readFixtures(files: Map<string, Uint8Array>, studentNames: string[], c: Collector): LabFixture[] {
+  return readFixtureGroups(files, c, (group, path) => {
+    if ("" in group) {
+      if (studentNames.length !== 1) {
+        c.add(path, `pack นี้รับหลายไฟล์ fixture ต้องเป็นโฟลเดอร์ที่มี ${studentNames.join(", ")}`)
+        return null
+      }
+      return { [studentNames[0]]: group[""] }
+    }
+    const names = Object.keys(group).sort()
+    if (names.join("\n") !== [...studentNames].sort().join("\n")) {
+      c.add(path, `fixture แบบโฟลเดอร์ต้องมีไฟล์ตรงกับ files ของ pack: ${studentNames.join(", ")}`)
+      return null
+    }
+    return group
+  })
+}
+
+/** A GitHub pack's fixtures (#215): each a repository-shaped folder, checked like a Team's commit. */
+function readRepositoryFixtures(files: Map<string, Uint8Array>, c: Collector): LabFixture[] {
+  return readFixtureGroups(files, c, (group, path) => {
+    if ("" in group) {
+      c.add(path, "pack แบบ github: fixture ต้องเป็นโฟลเดอร์ที่มีหน้าตาเหมือน repository")
+      return null
+    }
+    return group
+  })
 }

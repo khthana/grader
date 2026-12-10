@@ -35,6 +35,8 @@ GitHub (ADR 0018, #209): `github_links` — PK `user_id` → users `ON DELETE CA
 
 Teams (#211, `migrate-044-teams.sql`): `teams` — `id SERIAL`, course FK `ON DELETE CASCADE`, `team_no` (`UNIQUE` per course, numbered after the course's highest). `team_members` — PK `(team_id, user_id)`, `team_id` → teams `ON DELETE CASCADE`, plus the course columns with `UNIQUE (course_code, course_year, course_semester, user_id)` = a Student is in at most one Team per Course. A Team left with no members is deleted. `team_repositories` (#212, `migrate-045-team-repositories.sql`): PK `team_id` → teams `ON DELETE CASCADE`, `repo_id BIGINT UNIQUE` (GitHub's fixed number — one repository per Team), `owner`, `name` as GitHub names them, `registered_by`, `registered_at`.
 
+GitHub sends (#215, `migrate-047-github-submissions.sql`): `lab_submissions.team_id` (→ teams `ON DELETE SET NULL`), `repo_owner`, `repo_name`, `tag_name`, `commit_sha` — the commit the tag pointed at when sent; NULL for an upload. `lab_submission_members` — PK `(submission_id, user_id)`, both `ON DELETE CASCADE`: whose a submission is (the Team's members when sent, or the uploader); `lab_submissions.user_id` is the sender. A Student's submissions and Counted Lab Submission are read through it.
+
 Project Milestone flag (#213, `migrate-046-project-category.sql`): `labs.category` `'lab'` | `'project'` (default `'lab'`, CHECK); `courses.project_scale_to` / `project_drop_lowest` — the Project Category Score setting beside `lab_scale_to` / `lab_drop_lowest`.
 
 Course domain — **natural composite PKs, no surrogate `id`:**
@@ -170,9 +172,10 @@ POST       /api/courses/[code]/[year]/[semester]/graded-quizzes/[gid]/attempts/[
 PUT        /api/courses/[code]/[year]/[semester]/graded-quizzes/[gid]/makeups/[userId] (manage; { opensAt, closesAt, reason } — 409 with a counted attempt, 409 `toolchain-changed` — #179; 409 `no-makeups` on an Exit Ticket — #196)
 POST       /api/courses/[code]/[year]/[semester]/labs/[lid]/versions            (manage; multipart file — the next Lab Version, current once its Fixtures pass → regrade)
 GET/PUT    /api/courses/[code]/[year]/[semester]/labs/[lid]/windows             (manage — Lab Windows per Group; opening 409 unless Fixtures passed)
-POST       /api/courses/[code]/[year]/[semester]/labs/[lid]/submit              (Student; multipart, one field per pack file)
+POST       /api/courses/[code]/[year]/[semester]/labs/[lid]/submit              (Student; multipart, one field per pack file; 400 on a GitHub Lab)
+POST       /api/courses/[code]/[year]/[semester]/labs/[lid]/send                (Student in a Team with a repository; GitHub Lab — the tag's commit, #215)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/submissions         (Student; their Lab page, polled)
-GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/submissions/[sid]   (owner or manager; Lab Student View)
+GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/submissions/[sid]   (member or manager; Lab Student View)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/submissions/[sid]/source/[file] (owner or manager; text/plain + nosniff)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/review              (manager — the class table; TA 403, Student 404)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/review/[userId]     (manager — one Student's review page; ?sid=)

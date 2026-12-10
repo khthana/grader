@@ -37,8 +37,21 @@ Only these keys are allowed (any other key is an error):
 | `show_tail_comment` | no | `true` to extract the comment after the last line of code and show it to the reviewer; **required `true` whenever a rubric item asks Students to explain something in a tail comment** (otherwise the reviewer can't see it). Default `false` |
 | `rubric` | yes | the scoring items (§3) |
 | `penalties` | no | whole-score deductions (§3a). Default none |
+| `source` | no | `"upload"` (default) or `"github"` — a Team sends from its repository (§1a) |
 
-Do **not** write `id`, `version`, `image` or `source` — the system numbers Versions and checks with its own Runner (they are ignored with a notice).
+Do **not** write `id`, `version` or `image` — the system numbers Versions and checks with its own Runner (they are ignored with a notice).
+
+### 1a. A GitHub pack (`"source": "github"`)
+
+A Project Milestone sent from a Team's repository at a tag. Leave out `files`; write instead:
+
+| key | value |
+|---|---|
+| `tag_name` | the tag the Team pushes, e.g. `"m1"` (letters, digits, `. _ - /`; no `..`) |
+| `required_files` | files the commit must have, e.g. `["src/main.cpp", "README.md"]` — at least one; same path rules as `files`. A missing one is listed in the result; the other steps still run |
+| `repo_max_mb` | the most the repository may hold unpacked, `0 < n ≤ 50` — keep it within the Runner's `RUNNER_MAX_FILES_MB` (default 5), which takes the whole repository as the job's files |
+
+The whole repository is the job's files, its `.grader/` removed and your `overlay/` copied over it — so build commands name repository paths (`g++ src/*.cpp -o .grader/app`). Hints and the tail comment read the `required_files`. Fixtures are repository-shaped folders (§5).
 
 Ids (`steps[].id`, case ids, hint ids, rubric ids, penalty ids) match `^[A-Za-z0-9_-]{1,64}$` and are unique within their list.
 
@@ -143,6 +156,7 @@ A hint is an observation about the code shown to the reviewer — it **never cha
 Fixtures are sample submissions the platform checks exactly like a Student's before the pack can be used. They prove the steps, rubric and hints score correctly.
 
 - With one submitted file, a fixture is a single file `fixtures/<name>.cpp`; with several, a folder `fixtures/<name>/` holding exactly the pack's `files`.
+- In a GitHub pack every fixture is a folder `fixtures/<name>/` shaped like the repository (any files; a `.grader/` inside it is dropped like a Team's). One missing a required file proves `missing_files`.
 - Write **at least**: `00_solution.cpp` (the reference — full automatic marks, no hints); one fixture per common mistake the lab targets (each raising its hint and losing the right points); one that does not compile; the unchanged starter code (when the lab converts or completes a starter).
 - Every fixture appears in `expected.json`, and every `expected.json` entry has a fixture.
 
@@ -166,6 +180,7 @@ Fixtures are sample submissions the platform checks exactly like a Student's bef
 | `auto_score.<rubric id>` | the automatic points that item earned |
 | `auto_total` | the sum of automatic points |
 | `penalties` | **every** penalty id that applies, in `pack.json` order (an exact list; `[]` = none) |
+| `missing_files` | GitHub pack only: every required file the fixture lacks, in `pack.json` order (`[]` = none) |
 | `tail_comment` | the extracted tail comment text (only with `show_tail_comment: true`; `""` = none) |
 
 Values must match exactly (lists in order). A misspelled path never matches.

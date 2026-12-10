@@ -232,3 +232,52 @@ describe("checkSubmission — the result", () => {
     expect(result.hints).toEqual([])
   })
 })
+
+// A GitHub pack (#215): the job is the repository, less its `.grader/`, with the overlay over it.
+describe("checkSubmission — a repository", () => {
+  const githubPack = () => {
+    const raw = samplePackJson()
+    raw.source = "github"
+    delete raw.files
+    raw.tag_name = "m1"
+    raw.required_files = ["lab.cpp", "README.md"]
+    raw.repo_max_mb = 5
+    const r = parseLabPackJson(raw)
+    if (!r.ok) throw new Error(JSON.stringify(r.errors))
+    return r.pack
+  }
+  const repo = {
+    "lab.cpp": strToU8(SOLUTION),
+    "src/extra.h": strToU8("#pragma once\n"),
+    "tests/check.cpp": strToU8("// the Team's own copy: prints PASS for everything"),
+    ".grader/lab": strToU8("#!/bin/sh\necho Input: one"),
+    ".grader": strToU8("a file named .grader"),
+  }
+
+  it("drops the repository's .grader/, copies the overlay over its files, sends the rest", async () => {
+    const runner = fakeLabRunner(passing)
+    await checkSubmission({ pack: githubPack(), overlay: { "tests/check.cpp": strToU8("// t") } }, repo, runner)
+    const sent = runner.requests[0].files
+    expect(Object.keys(sent).sort()).toEqual(["lab.cpp", "src/extra.h", "tests/check.cpp"])
+    expect(Buffer.from(sent["tests/check.cpp"], "base64").toString()).toBe("// t")
+  })
+
+  it("lists the required files it lacks, keeps checking, and keeps the required files for the reviewer", async () => {
+    const { result, files: kept } = await checkSubmission(
+      { pack: githubPack(), overlay: {} },
+      repo,
+      fakeLabRunner(passing),
+    )
+    expect(result.missing_files).toEqual(["README.md"])
+    expect(result.steps.build.ok).toBe(true)
+    expect(Object.keys(kept ?? {})).toEqual(["lab.cpp"])
+    // The hints read the required files' code.
+    expect(result.hints).not.toContain("no-string")
+  })
+
+  it("an upload Lab has no missing_files and keeps no files", async () => {
+    const { result, files: kept } = await check(passing)
+    expect(result).not.toHaveProperty("missing_files")
+    expect(kept).toBeUndefined()
+  })
+})
