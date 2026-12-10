@@ -307,24 +307,27 @@ export function ReviewWorkbench({ problems, groups, courseSlug }: Props) {
                     </div>
                     <div className="min-w-0 flex-1">
                       {/* Student ID first — what staff look for in class (#224). */}
-                      <p className="font-mono text-sm font-semibold text-slate-700">
+                      <p className="whitespace-nowrap font-mono text-sm font-semibold text-slate-700">
                         {s.studentIdCode ?? "–"}
                         {history.length > 1 && (
                           <span className="ml-1.5 font-thai text-xs font-normal text-slate-500">· ส่ง {history.length} ครั้ง</span>
                         )}
                       </p>
-                      <p className="truncate text-xs text-slate-500">{fullName({ title: s.studentTitle, name: s.studentName })}</p>
-                    </div>
-                    <div className="shrink-0">
-                      {s.reviewedAt ? (
-                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                          ตรวจแล้ว
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-700">
-                          รอตรวจ
-                        </span>
-                      )}
+                      {/* Status chip sits on the name line, leaving line 1 to the ID. */}
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <p className="min-w-0 flex-1 truncate text-xs text-slate-500">
+                          {fullName({ title: s.studentTitle, name: s.studentName })}
+                        </p>
+                        {s.reviewedAt ? (
+                          <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
+                            ตรวจแล้ว
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-700">
+                            รอตรวจ
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 )
