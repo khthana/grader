@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { scoreTier, paginate } from "./display"
+import { scoreTier, paginate, parseWeekParam, sumScores } from "./display"
 
 describe("scoreTier", () => {
   it("is empty when the score is null (not submitted)", () => {
@@ -49,5 +49,25 @@ describe("paginate", () => {
     expect(result.pageItems).toEqual([])
     expect(result.pageCount).toBe(1)
     expect(result.page).toBe(1)
+  })
+})
+
+// Week filter (scorebook): `?week=` names one week that has Problems, else every week.
+describe("parseWeekParam", () => {
+  it("reads a week that has Problems", () => {
+    expect(parseWeekParam("2", [1, 2, 3])).toBe(2)
+  })
+  it("is every week (null) when absent, not a number, or a week with no Problems", () => {
+    expect(parseWeekParam(null, [1, 2])).toBeNull()
+    expect(parseWeekParam("", [1, 2])).toBeNull()
+    expect(parseWeekParam("x", [1, 2])).toBeNull()
+    expect(parseWeekParam("9", [1, 2])).toBeNull()
+  })
+})
+
+describe("sumScores", () => {
+  it("adds scores (null = 0) without float noise", () => {
+    expect(sumScores([0.1, 0.2, null])).toBe(0.3)
+    expect(sumScores([12, 10, null, 9.5])).toBe(31.5)
   })
 })

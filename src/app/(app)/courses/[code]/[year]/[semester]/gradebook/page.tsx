@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation"
+import { Suspense } from "react"
 import { parseCourseSlug, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { SCORES_FEATURES } from "@/lib/courses/features"
@@ -25,7 +26,10 @@ export default async function CourseGradebookPage({ params }: PageProps) {
         <h1 className="text-2xl font-semibold text-primary">สมุดคะแนน</h1>
         <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
       </div>
-      <GradebookTable courseSlug={courseSlug} />
+      {/* GradebookTable reads ?week= (useSearchParams). */}
+      <Suspense>
+        <GradebookTable courseSlug={courseSlug} />
+      </Suspense>
     </div>
   )
 }

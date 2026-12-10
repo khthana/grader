@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import * as XLSX from "xlsx"
-import { scoreTier, paginate, type ScoreTier } from "@/lib/gradebook/display"
+import { scoreTier, paginate, parseWeekParam, sumScores, type ScoreTier } from "@/lib/gradebook/display"
 import { gradebookToSheet, categorySectionToSheet } from "@/lib/gradebook/export"
 import { fullName } from "@/lib/users/name"
 import type { GradebookStudent } from "@/lib/gradebook/repository"
@@ -129,7 +130,23 @@ function ProgrammingGradebook({ gradebook, showHeading }: { gradebook: Gradebook
   const [page, setPage] = useState(1)
   const { problems, students } = gradebook
   const weekNos = [...new Set(problems.map((p) => p.weekNo))].sort((a, b) => a - b)
-  const totalMax = problems.reduce((s, p) => s + p.pointsMax, 0)
+  const totalMax = sumScores(problems.map((p) => p.pointsMax))
+
+  // Week filter: kept in `?week=` (survives refresh / bookmark). It only hides
+  // columns — รวม stays the whole course; a รวมสัปดาห์ column joins it.
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const week = parseWeekParam(searchParams.get("week"), weekNos)
+  const shownWeeks = week === null ? weekNos : [week]
+  const shownProblems = week === null ? problems : problems.filter((p) => p.weekNo === week)
+  const weekMax = sumScores(shownProblems.map((p) => p.pointsMax))
+  function selectWeek(next: number | null) {
+    const params = new URLSearchParams(searchParams.toString())
+    if (next === null) params.delete("week")
+    else params.set("week", String(next))
+    const qs = params.toString()
+    router.replace(qs ? `?${qs}` : "?", { scroll: false })
+  }
 
   // Per-week problem number (resets each week), matching the "ลำดับ" shown on
   // /problems — both order by week_no then p.id. Keeps headers compact; the full
@@ -148,6 +165,26 @@ function ProgrammingGradebook({ gradebook, showHeading }: { gradebook: Gradebook
   return (
     <section className="flex flex-col gap-3 font-thai">
       {showHeading && <h2 className="text-lg font-semibold text-primary">โจทย์เขียนโปรแกรม</h2>}
+      {/* Week filter */}
+      {weekNos.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="เลือกสัปดาห์">
+          {[null, ...weekNos].map((wn) => (
+            <button
+              key={wn ?? "all"}
+              type="button"
+              onClick={() => selectWeek(wn)}
+              aria-pressed={week === wn}
+              className={`rounded-full border px-3 py-1 ${
+                week === wn
+                  ? "border-primary bg-primary text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {wn === null ? "ทุกสัปดาห์" : `สัปดาห์ ${wn}`}
+            </button>
+          ))}
+        </div>
+      )}
       {/* Legend */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
@@ -163,18 +200,20 @@ function ProgrammingGradebook({ gradebook, showHeading }: { gradebook: Gradebook
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
         <table className="min-w-full text-sm">
           <thead>
-            {/* Week header row */}
+            {/* Week header row. The three sticky columns are pinned at left-0 /
+                left-12 / left-64, so each is locked to its width (min = max) —
+                a squeezed name column would let สถานะ slide over ข้อ 2. */}
             <tr className="bg-slate-100 text-xs font-semibold text-slate-500">
-              <th className="sticky left-0 z-20 w-12 bg-slate-100 px-3 py-2 text-center" rowSpan={2}>
+              <th className="sticky left-0 z-20 w-12 min-w-12 max-w-12 bg-slate-100 px-3 py-2 text-center" rowSpan={2}>
                 #
               </th>
-              <th className="sticky left-12 z-20 w-52 bg-slate-100 px-5 py-2 text-left" rowSpan={2}>
+              <th className="sticky left-12 z-20 w-52 min-w-52 max-w-52 bg-slate-100 px-5 py-2 text-left" rowSpan={2}>
                 รหัส / ชื่อ
               </th>
-              <th className="sticky left-64 z-20 w-16 bg-slate-100 px-3 py-2 text-center" rowSpan={2}>
+              <th className="sticky left-64 z-20 w-16 min-w-16 max-w-16 bg-slate-100 px-3 py-2 text-center" rowSpan={2}>
                 สถานะ
               </th>
-              {weekNos.map((wn) => {
+              {shownWeeks.map((wn) => {
                 const weekProblems = problems.filter((p) => p.weekNo === wn)
                 return (
                   <th
@@ -186,6 +225,13 @@ function ProgrammingGradebook({ gradebook, showHeading }: { gradebook: Gradebook
                   </th>
                 )
               })}
+              {week !== null && (
+                <th className="border-l border-slate-200 bg-slate-100 px-4 py-2 text-right" rowSpan={2}>
+                  รวมสัปดาห์ {week}
+                  <br />
+                  <span className="font-normal text-slate-400">/{weekMax}</span>
+                </th>
+              )}
               <th className="border-l border-slate-200 bg-blue-50 px-4 py-2 text-right text-primary" rowSpan={2}>
                 รวม
                 <br />
@@ -194,7 +240,7 @@ function ProgrammingGradebook({ gradebook, showHeading }: { gradebook: Gradebook
             </tr>
             {/* Problem title row */}
             <tr className="bg-slate-50 text-xs text-slate-400">
-              {problems.map((p) => (
+              {shownProblems.map((p) => (
                 <th
                   key={p.id}
                   className="border-l border-slate-200 px-3 py-1.5 text-center font-medium whitespace-nowrap"
@@ -209,24 +255,30 @@ function ProgrammingGradebook({ gradebook, showHeading }: { gradebook: Gradebook
           </thead>
           <tbody className="divide-y divide-gray-100">
             {pageItems.map((student, idx) => {
-              const total = problems.reduce((sum, p) => sum + (student.scores[p.id] ?? 0), 0)
+              const total = sumScores(problems.map((p) => student.scores[p.id]))
+              const weekTotal = sumScores(shownProblems.map((p) => student.scores[p.id]))
               return (
                 <tr key={student.userId} className="group hover:bg-slate-50">
-                  <td className="sticky left-0 z-10 w-12 bg-white px-3 py-3 text-center text-slate-400 group-hover:bg-slate-50">
+                  <td className="sticky left-0 z-10 w-12 min-w-12 max-w-12 bg-white px-3 py-3 text-center text-slate-400 group-hover:bg-slate-50">
                     {offset + idx + 1}
                   </td>
-                  <td className="sticky left-12 z-10 w-52 bg-white px-5 py-3 group-hover:bg-slate-50">
+                  <td className="sticky left-12 z-10 w-52 min-w-52 max-w-52 bg-white px-5 py-3 group-hover:bg-slate-50">
                     <p className="font-medium text-slate-700">{fullName(student)}</p>
                     <p className="text-xs text-slate-400 font-mono">{student.idCode ?? "–"}</p>
                   </td>
-                  <td className="sticky left-64 z-10 w-16 bg-white px-3 py-3 text-center group-hover:bg-slate-50">
+                  <td className="sticky left-64 z-10 w-16 min-w-16 max-w-16 bg-white px-3 py-3 text-center group-hover:bg-slate-50">
                     <StatusDot status={student.status} />
                   </td>
-                  {problems.map((p) => (
+                  {shownProblems.map((p) => (
                     <td key={p.id} className="border-l border-slate-100 px-3 py-3 text-center">
                       <ScorePill score={student.scores[p.id]} pointsMax={p.pointsMax} />
                     </td>
                   ))}
+                  {week !== null && (
+                    <td className="border-l border-slate-200 px-4 py-3 text-right font-medium text-slate-600">
+                      {weekTotal}
+                    </td>
+                  )}
                   <td className="border-l border-slate-200 bg-blue-50/40 px-4 py-3 text-right font-semibold text-primary">
                     {total}
                   </td>

@@ -31,3 +31,16 @@ export function scoreTier(score: number | null, pointsMax: number): ScoreTier {
   if (ratio >= 0.5) return "mid"
   return "lo"
 }
+
+// The scorebook's week filter (`?week=`): a week that has Problems, else null
+// (every week) — a stale or mistyped value never hides the whole table.
+export function parseWeekParam(value: string | null, weekNos: number[]): number | null {
+  const n = Number.parseInt(value ?? "", 10)
+  return weekNos.includes(n) ? n : null
+}
+
+// A total of scores (null = not submitted = 0), rounded to 2 places so
+// decimal points (e.g. 0.1 + 0.2) don't show float noise.
+export function sumScores(scores: (number | null)[]): number {
+  return Math.round(scores.reduce<number>((s, x) => s + (x ?? 0), 0) * 100) / 100
+}
