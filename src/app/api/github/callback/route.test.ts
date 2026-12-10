@@ -16,7 +16,11 @@ function fakeGitHub(account = { id: 42, login: "alice" }) {
     if (code !== "good") throw new GitHubError("bad_verification_code")
     return account
   })
-  setTestGitHub({ exchangeOAuthCode: exchange } satisfies GitHubClient)
+  setTestGitHub({
+    exchangeOAuthCode: exchange,
+    getRepository: async () => null,
+    hasRepositoryAccess: async () => false,
+  } satisfies GitHubClient)
   return exchange
 }
 

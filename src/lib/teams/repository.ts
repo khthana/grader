@@ -17,10 +17,17 @@ export interface TeamMember {
   githubLogin: string | null
 }
 
+/** The Team's registered GitHub repository (#212). */
+export interface TeamRepository {
+  owner: string
+  name: string
+}
+
 export interface Team {
   id: number
   teamNo: number
   members: TeamMember[]
+  repository: TeamRepository | null
 }
 
 interface Row {
@@ -32,6 +39,8 @@ interface Row {
   name: string | null
   study_group: string | null
   github_login: string | null
+  repo_owner: string | null
+  repo_name: string | null
 }
 
 const COURSE = `t.course_code = $1 AND t.course_year = $2::int AND t.course_semester = $3::int`
@@ -39,8 +48,10 @@ const keyParams = (key: CourseKey) => [key.code, key.year, key.semester]
 
 async function queryTeams(db: Queryable, key: CourseKey, extra = "", params: unknown[] = []): Promise<Team[]> {
   const { rows } = await db.query<Row>(
-    `SELECT t.id, t.team_no, m.user_id, u.id_code AS sid, u.title_th, u.name, e.study_group, g.github_login
+    `SELECT t.id, t.team_no, m.user_id, u.id_code AS sid, u.title_th, u.name, e.study_group, g.github_login,
+            r.owner AS repo_owner, r.name AS repo_name
        FROM teams t
+       LEFT JOIN team_repositories r ON r.team_id = t.id
        LEFT JOIN team_members m ON m.team_id = t.id
        LEFT JOIN users u ON u.id = m.user_id
        LEFT JOIN enrollments e ON e.user_id = m.user_id AND e.course_code = t.course_code
@@ -52,7 +63,12 @@ async function queryTeams(db: Queryable, key: CourseKey, extra = "", params: unk
   )
   const teams = new Map<number, Team>()
   for (const r of rows) {
-    const team = teams.get(r.id) ?? { id: r.id, teamNo: r.team_no, members: [] }
+    const team = teams.get(r.id) ?? {
+      id: r.id,
+      teamNo: r.team_no,
+      members: [],
+      repository: r.repo_owner !== null && r.repo_name !== null ? { owner: r.repo_owner, name: r.repo_name } : null,
+    }
     teams.set(r.id, team)
     if (r.user_id !== null) {
       team.members.push({
@@ -133,4 +149,38 @@ export async function removeTeamMember(db: Queryable, key: CourseKey, userId: nu
     `DELETE FROM teams WHERE id = $1::int AND NOT EXISTS (SELECT 1 FROM team_members WHERE team_id = $1::int)`,
     [rows[0].team_id]
   )
+}
+
+/**
+ * Sets the Team's repository. `replace: false` (a member's registration) never
+ * overwrites one already there: the team_id key then rejects it. The caller has
+ * run teams/repo-registration.ts.
+ */
+export async function setTeamRepository(
+  db: Queryable,
+  teamId: number,
+  repo: { id: number; owner: string; name: string },
+  registeredBy: number,
+  { replace }: { replace: boolean }
+): Promise<void> {
+  if (replace) await clearTeamRepository(db, teamId)
+  await db.query(
+    `INSERT INTO team_repositories (team_id, repo_id, owner, name, registered_by)
+     VALUES ($1::int, $2::bigint, $3, $4, $5::int)`,
+    [teamId, repo.id, repo.owner, repo.name, registeredBy]
+  )
+}
+
+/** Clears the Team's repository, so a member may register again. */
+export async function clearTeamRepository(db: Queryable, teamId: number): Promise<void> {
+  await db.query(`DELETE FROM team_repositories WHERE team_id = $1::int`, [teamId])
+}
+
+/** GitHub's number for the Team's registered repository; null when none. */
+export async function getTeamRepositoryId(db: Queryable, teamId: number): Promise<number | null> {
+  const { rows } = await db.query<{ repo_id: string | number }>(
+    `SELECT repo_id FROM team_repositories WHERE team_id = $1::int`,
+    [teamId]
+  )
+  return rows.length === 0 ? null : Number(rows[0].repo_id)
 }

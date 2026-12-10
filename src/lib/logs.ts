@@ -53,6 +53,7 @@ export type LogAction =
   | "team.create"
   | "team.move"
   | "team.remove"
+  | "team.repository"
 
 export interface LogInput {
   actorId?: number | null

@@ -85,6 +85,7 @@ describe("Teams (#211)", () => {
           { userId: ids["66010001"], sid: "66010001", title: null, name: "S66010001", group: "1", groupLabel: "กลุ่ม 1", githubLogin: "alice" },
           { userId: ids["66010002"], sid: "66010002", title: null, name: "S66010002", group: "1", groupLabel: "กลุ่ม 1", githubLogin: null },
         ],
+        repository: null,
       },
     ])
   })

@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { FaPlus, FaUsers } from "react-icons/fa"
-import { parseCourseSlug, buildCoursePath } from "@/lib/courses/slug"
+import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import type { CourseKey } from "@/lib/courses/types"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { formatTerm } from "@/lib/courses/term"
@@ -102,7 +102,7 @@ async function StudentLabs({ slug, userId }: { slug: CourseKey; userId: number }
         <h1 className="text-2xl font-semibold text-primary">Lab</h1>
         <p className="mt-0.5 text-sm text-slate-500">{slug.code} · {formatTerm(slug)}</p>
       </div>
-      <StudentTeamCard team={team && studentTeamView(team, userId)} courseHasTeams={anyTeams} />
+      <StudentTeamCard team={team && studentTeamView(team, userId)} courseHasTeams={anyTeams} courseSlug={courseSlugString(slug)} />
       {labs.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
           ยังไม่มี Lab ที่เปิดรับงาน

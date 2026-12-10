@@ -1,9 +1,18 @@
 import { FaGithub, FaUsers } from "react-icons/fa"
 import type { StudentTeam } from "@/lib/teams/student-view"
+import { TeamRepositoryForm } from "./TeamRepositoryForm"
 
 // A Student's Team on their Lab page (#211) — or, once the Course has Teams,
 // that they have none, which means they cannot send a Project Milestone.
-export function StudentTeamCard({ team, courseHasTeams }: { team: StudentTeam | null; courseHasTeams: boolean }) {
+export function StudentTeamCard({
+  team,
+  courseHasTeams,
+  courseSlug,
+}: {
+  team: StudentTeam | null
+  courseHasTeams: boolean
+  courseSlug: string
+}) {
   if (!team && !courseHasTeams) return null
   if (!team) {
     return (
@@ -35,6 +44,16 @@ export function StudentTeamCard({ team, courseHasTeams }: { team: StudentTeam | 
           </li>
         ))}
       </ul>
+      {team.repository ? (
+        <p className="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 text-sm text-slate-700">
+          <FaGithub className="h-4 w-4" />
+          <a href={`https://github.com/${team.repository.split("/").map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer" className="font-mono hover:text-primary">
+            {team.repository}
+          </a>
+        </p>
+      ) : (
+        <TeamRepositoryForm courseSlug={courseSlug} />
+      )}
     </div>
   )
 }

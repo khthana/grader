@@ -5,6 +5,7 @@ import { FaGithub, FaUsers } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import { fullName } from "@/lib/users/name"
 import type { Team } from "@/lib/teams/repository"
+import { TeamRepositoryCell } from "./TeamRepositoryCell"
 
 interface PasteResult {
   created: number[]
@@ -126,6 +127,7 @@ export function TeamsManager({ courseSlug, initialTeams }: { courseSlug: string;
                   <th className="px-4 py-3 text-left font-medium">ชื่อ</th>
                   <th className="px-4 py-3 text-left font-medium">GitHub</th>
                   <th className="px-4 py-3 text-left font-medium">ย้าย / นำออก</th>
+                  <th className="px-4 py-3 text-left font-medium">Repository</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,6 +179,16 @@ export function TeamsManager({ courseSlug, initialTeams }: { courseSlug: string;
                           <option value="out">นำออกจากทีม</option>
                         </select>
                       </td>
+                      {i === 0 && (
+                        <td rowSpan={team.members.length} className="px-4 py-2 align-top">
+                          <TeamRepositoryCell
+                            courseSlug={courseSlug}
+                            teamId={team.id}
+                            repository={team.repository}
+                            onChanged={reload}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}

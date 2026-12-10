@@ -37,7 +37,7 @@ Then, on the App's settings page:
 
 - **App ID** and **Client ID** are shown under *About* — not secret.
 - **Credentials → New secret** gives the **client secret**, shown once.
-- **Credentials → Key pairs → New key** gives the **private key** (PEM) — only needed from #212 on (reading Team repositories).
+- **Credentials → Key pairs → New key** gives the **private key** (PEM) — only needed from #212 on (reading Team repositories). Put it in `.env` / `.env.local` as one line, each newline written `\n`; keep the `.pem` file in `local/` or delete it.
 - **Install App → Install** on the organization (all repositories) — the App reads Team repositories only through this installation (#212 on); linking accounts works without it.
 
 ## 3. Where the values go

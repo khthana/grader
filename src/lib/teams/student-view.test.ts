@@ -11,6 +11,7 @@ describe("studentTeamView (#211)", () => {
           { userId: 1, sid: "66010001", title: "นาย", name: "สมชาย ใจดี", group: "1", groupLabel: "กลุ่ม 1", githubLogin: "somchai" },
           { userId: 2, sid: "66010002", title: null, name: "Bee", group: "1", groupLabel: "กลุ่ม 1", githubLogin: null },
         ],
+        repository: { owner: "Cyber-OOP-69", name: "team-4" },
       },
       2
     )
@@ -20,6 +21,7 @@ describe("studentTeamView (#211)", () => {
         { name: "นายสมชาย ใจดี", githubLogin: "somchai", me: false },
         { name: "Bee", githubLogin: null, me: true },
       ],
+      repository: "Cyber-OOP-69/team-4",
     })
   })
 })

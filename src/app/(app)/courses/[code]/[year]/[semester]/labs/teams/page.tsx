@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import { parseCourseSlug } from "@/lib/courses/slug"
+import { courseSlugString, parseCourseSlug } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { formatTerm } from "@/lib/courses/term"
 import { getDb } from "@/lib/db"
@@ -29,7 +29,7 @@ export default async function CourseTeamsPage({ params }: PageProps) {
           {code} · {formatTerm(slug)} · ทีมละ 1–3 คน สมาชิกต้องอยู่กลุ่มเรียนเดียวกัน
         </p>
       </div>
-      <TeamsManager courseSlug={`${code}/${year}/${semester}`} initialTeams={teams} />
+      <TeamsManager courseSlug={courseSlugString(slug)} initialTeams={teams} />
     </div>
   )
 }
