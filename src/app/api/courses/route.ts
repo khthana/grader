@@ -55,6 +55,7 @@ export async function POST(request: NextRequest) {
     features?: unknown
     gradedQuizCategory?: unknown
     labCategory?: unknown
+    projectCategory?: unknown
   }
   const input = {
     code: (body.code ?? "").trim(),
@@ -73,7 +74,9 @@ export async function POST(request: NextRequest) {
   if (!category.ok) errors.gradedQuizCategory = category.error
   const labCategory = parseCategorySettings(body.labCategory, DEFAULT_CATEGORY)
   if (!labCategory.ok) errors.labCategory = labCategory.error
-  if (!valid || !features.ok || !category.ok || !labCategory.ok) return NextResponse.json({ errors }, { status: 400 })
+  const projectCategory = parseCategorySettings(body.projectCategory, DEFAULT_CATEGORY)
+  if (!projectCategory.ok) errors.projectCategory = projectCategory.error
+  if (!valid || !features.ok || !category.ok || !labCategory.ok || !projectCategory.ok) return NextResponse.json({ errors }, { status: 400 })
 
   const db = getDb()
   const key = { code: input.code, year: input.year, semester: input.semester }
@@ -95,6 +98,7 @@ export async function POST(request: NextRequest) {
     features: features.features,
     gradedQuizCategory: category.settings,
     labCategory: labCategory.settings,
+    projectCategory: projectCategory.settings,
   })
   await assignInstructor(db, course, user.id)
   await seedWeeks(db, course)

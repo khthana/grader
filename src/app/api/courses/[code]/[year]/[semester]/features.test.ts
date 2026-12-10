@@ -149,4 +149,18 @@ describe("Graded Quiz Category Score — course PUT", () => {
     expect((await res.json()).errors.labCategory).toBeTruthy()
     expect((await getCourseByKey(f.db, f.course))?.labCategory).toEqual({ scaleTo: 10, dropLowest: 0 })
   })
+
+  // The Project Category Score setting (#213) — apart from the Lab one.
+  it("stores the Project setting apart from the Lab one, logs it as คะแนนหมวด Project", async () => {
+    const res = await put({ projectCategory: { scaleTo: 15, dropLowest: 1 } })
+    expect(res.status).toBe(200)
+    const course = await getCourseByKey(f.db, f.course)
+    expect(course?.projectCategory).toEqual({ scaleTo: 15, dropLowest: 1 })
+    expect(course?.labCategory).toEqual({ scaleTo: 10, dropLowest: 0 })
+    const { rows } = await f.db.query(`SELECT detail FROM user_logs WHERE action = 'course.update'`)
+    expect(rows[0].detail).toBe("คะแนนหมวด Project 10 ตัด 0 → 15 ตัด 1")
+    const bad = await put({ projectCategory: { dropLowest: 21 } })
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).errors.projectCategory).toBeTruthy()
+  })
 })

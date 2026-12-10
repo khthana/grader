@@ -17,6 +17,7 @@ export interface NewCourse {
   features?: CourseFeatures
   gradedQuizCategory?: CategorySettings
   labCategory?: CategorySettings
+  projectCategory?: CategorySettings
 }
 
 interface CourseRow {
@@ -32,6 +33,8 @@ interface CourseRow {
   graded_quiz_drop_lowest: number
   lab_scale_to: string | number
   lab_drop_lowest: number
+  project_scale_to: string | number
+  project_drop_lowest: number
   created_at: string
 }
 
@@ -47,12 +50,13 @@ function toRecord(row: CourseRow): CourseRecord {
     features: featuresForLanguage(featuresFromDisabled(row.disabled_features), row.language),
     gradedQuizCategory: { scaleTo: Number(row.graded_quiz_scale_to), dropLowest: row.graded_quiz_drop_lowest },
     labCategory: { scaleTo: Number(row.lab_scale_to), dropLowest: row.lab_drop_lowest },
+    projectCategory: { scaleTo: Number(row.project_scale_to), dropLowest: row.project_drop_lowest },
     createdAt: row.created_at,
   }
 }
 
 const SELECT_COLS =
-  `code, year, semester, name_th, name_en, program, language, disabled_features, graded_quiz_scale_to, graded_quiz_drop_lowest, lab_scale_to, lab_drop_lowest, created_at`
+  `code, year, semester, name_th, name_en, program, language, disabled_features, graded_quiz_scale_to, graded_quiz_drop_lowest, lab_scale_to, lab_drop_lowest, project_scale_to, project_drop_lowest, created_at`
 
 export async function createCourse(
   db: Queryable,
@@ -60,10 +64,12 @@ export async function createCourse(
 ): Promise<CourseRecord> {
   const category = input.gradedQuizCategory ?? DEFAULT_CATEGORY
   const lab = input.labCategory ?? DEFAULT_CATEGORY
+  const project = input.projectCategory ?? DEFAULT_CATEGORY
   const { rows } = await db.query<CourseRow>(
     `INSERT INTO courses (code, year, semester, name_th, name_en, program, language, disabled_features,
-                          graded_quiz_scale_to, graded_quiz_drop_lowest, lab_scale_to, lab_drop_lowest)
-     VALUES ($1, $2::int, $3::int, $4, $5, $6, $7, $8, $9::numeric, $10::int, $11::numeric, $12::int)
+                          graded_quiz_scale_to, graded_quiz_drop_lowest, lab_scale_to, lab_drop_lowest,
+                          project_scale_to, project_drop_lowest)
+     VALUES ($1, $2::int, $3::int, $4, $5, $6, $7, $8, $9::numeric, $10::int, $11::numeric, $12::int, $13::numeric, $14::int)
      RETURNING ${SELECT_COLS}`,
     [
       input.code,
@@ -78,6 +84,8 @@ export async function createCourse(
       category.dropLowest,
       lab.scaleTo,
       lab.dropLowest,
+      project.scaleTo,
+      project.dropLowest,
     ]
   )
   return toRecord(rows[0])
@@ -98,7 +106,7 @@ export async function getCourseByKey(
 export async function updateCourse(
   db: Queryable,
   key: CourseKey,
-  input: Pick<NewCourse, "nameTh" | "nameEn" | "program" | "language" | "features" | "gradedQuizCategory" | "labCategory">
+  input: Pick<NewCourse, "nameTh" | "nameEn" | "program" | "language" | "features" | "gradedQuizCategory" | "labCategory" | "projectCategory">
 ): Promise<CourseRecord | null> {
   // language, features and the category setting are updated only when supplied — a names-only edit
   // leaves them as they are.
@@ -119,6 +127,10 @@ export async function updateCourse(
   if (input.labCategory !== undefined) {
     params.push(input.labCategory.scaleTo, input.labCategory.dropLowest)
     extra += `, lab_scale_to = $${params.length - 1}::numeric, lab_drop_lowest = $${params.length}::int`
+  }
+  if (input.projectCategory !== undefined) {
+    params.push(input.projectCategory.scaleTo, input.projectCategory.dropLowest)
+    extra += `, project_scale_to = $${params.length - 1}::numeric, project_drop_lowest = $${params.length}::int`
   }
   const { rows } = await db.query<CourseRow>(
     `UPDATE courses
@@ -298,7 +310,7 @@ export async function listCoursesForUser(
 
   const { rows } = await db.query<CourseRow>(
     `SELECT DISTINCT c.code, c.year, c.semester, c.name_th, c.name_en, c.program, c.language, c.disabled_features,
-            c.graded_quiz_scale_to, c.graded_quiz_drop_lowest, c.lab_scale_to, c.lab_drop_lowest, c.created_at
+            c.graded_quiz_scale_to, c.graded_quiz_drop_lowest, c.lab_scale_to, c.lab_drop_lowest, c.project_scale_to, c.project_drop_lowest, c.created_at
      FROM courses c
      JOIN (
        SELECT course_code, course_year, course_semester FROM course_instructors WHERE user_id = $1::int

@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS courses (
   graded_quiz_drop_lowest INTEGER NOT NULL DEFAULT 0,    -- … and the lowest N dropped
   lab_scale_to NUMERIC(6,2) NOT NULL DEFAULT 10,         -- Lab Category Score: scaled to (#163)
   lab_drop_lowest INTEGER NOT NULL DEFAULT 0,            -- … and the lowest N dropped
+  project_scale_to NUMERIC(6,2) NOT NULL DEFAULT 10,     -- Project Category Score: scaled to (#213)
+  project_drop_lowest INTEGER NOT NULL DEFAULT 0,        -- … and the lowest N dropped
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (code, year, semester),
@@ -529,6 +531,7 @@ CREATE TABLE IF NOT EXISTS labs (
   week_id          INTEGER REFERENCES weeks(id) ON DELETE SET NULL,
   title            TEXT    NOT NULL,
   released_at      TIMESTAMPTZ,           -- Result Release (#163); null = not released
+  category         TEXT    NOT NULL DEFAULT 'lab' CHECK (category IN ('lab', 'project')), -- 'project' = a Project Milestone (#213)
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (course_code, course_year, course_semester)

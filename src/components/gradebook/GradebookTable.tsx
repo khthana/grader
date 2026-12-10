@@ -9,7 +9,7 @@ import { fullName } from "@/lib/users/name"
 import type { GradebookStudent } from "@/lib/gradebook/repository"
 import type { GradedQuizSection } from "@/lib/graded-quizzes/scores"
 import { CategoryGradebook } from "./CategoryGradebook"
-import { CATEGORY_TEXT } from "@/lib/gradebook/category-text"
+import { CATEGORY_TEXT, categorySectionShown } from "@/lib/gradebook/category-text"
 
 type ScorebookStatus = "complete" | "late" | "missing" | "none-due"
 
@@ -71,14 +71,15 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
     gradebook: Gradebook | null
     gradedQuiz: GradedQuizSection | null
     lab: GradedQuizSection | null
+    project: GradedQuizSection | null
   } | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     fetch(`/api/courses/${courseSlug}/gradebook`)
       .then((r) => r.json())
-      .then(({ gradebook, gradedQuiz, lab }) =>
-        setData({ gradebook: gradebook ?? null, gradedQuiz: gradedQuiz ?? null, lab: lab ?? null })
+      .then(({ gradebook, gradedQuiz, lab, project }) =>
+        setData({ gradebook: gradebook ?? null, gradedQuiz: gradedQuiz ?? null, lab: lab ?? null, project: project ?? null })
       )
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -88,7 +89,8 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
     return <div className="py-16 text-center text-sm text-slate-400 font-thai">กำลังโหลด...</div>
   }
 
-  const { gradebook, gradedQuiz, lab } = data ?? { gradebook: null, gradedQuiz: null, lab: null }
+  const { gradebook, gradedQuiz, lab, project: projectSection } = data ?? { gradebook: null, gradedQuiz: null, lab: null, project: null }
+  const project = projectSection && categorySectionShown("project", projectSection) ? projectSection : null
   const students = gradebook?.students.length ?? gradedQuiz?.students.length ?? lab?.students.length ?? 0
   if (students === 0) {
     return (
@@ -105,6 +107,7 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(categorySectionToSheet(gradedQuiz)), CATEGORY_TEXT["graded-quiz"].heading)
     }
     if (lab) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(categorySectionToSheet(lab)), CATEGORY_TEXT.lab.heading)
+    if (project) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(categorySectionToSheet(project)), CATEGORY_TEXT.project.heading)
     XLSX.writeFile(wb, `scorebook-${courseSlug.replace(/\//g, "-")}.xlsx`)
   }
 
@@ -122,6 +125,7 @@ export function GradebookTable({ courseSlug }: { courseSlug: string }) {
       {gradebook && <ProgrammingGradebook gradebook={gradebook} showHeading={gradedQuiz !== null || lab !== null} />}
       {gradedQuiz && <CategoryGradebook kind="graded-quiz" section={gradedQuiz} />}
       {lab && <CategoryGradebook kind="lab" section={lab} />}
+      {project && <CategoryGradebook kind="project" section={project} />}
     </div>
   )
 }

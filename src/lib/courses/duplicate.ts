@@ -64,6 +64,7 @@ export async function duplicateCourseOffering(
     language: src.language,
     gradedQuizCategory: src.gradedQuizCategory,
     labCategory: src.labCategory,
+    projectCategory: src.projectCategory,
   })
 
   const instructors = await listCourseInstructors(db, source)

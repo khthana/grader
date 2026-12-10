@@ -31,6 +31,7 @@ export interface CourseValue {
   features: CourseFeatures
   gradedQuizCategory: CategorySettings
   labCategory: CategorySettings
+  projectCategory: CategorySettings
 }
 
 type FormState = { code: string; year: string; semester: string; nameTh: string; nameEn: string; program: string; language: string }
@@ -54,9 +55,10 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
     language: course?.language ?? DEFAULT_LANGUAGE,
   })
   const [features, setFeatures] = useState<CourseFeatures>(course ? course.features : ALL_FEATURES_ON)
-  // The Category Score settings — Graded Quiz (#146), Lab (#163) — typed as text until saved.
+  // The Category Score settings — Graded Quiz (#146), Lab (#163), Project (#213) — typed as text until saved.
   const [category, setCategory] = useState(() => categoryText(course?.gradedQuizCategory))
   const [labCategory, setLabCategory] = useState(() => categoryText(course?.labCategory))
+  const [projectCategory, setProjectCategory] = useState(() => categoryText(course?.projectCategory))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   // Edit mode: the language is frozen once the course has problems. Until the
@@ -110,6 +112,9 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
     const labCategoryValue = categoryValue(labCategory)
     const parsedLab = parseCategorySettings(labCategoryValue, DEFAULT_CATEGORY)
     if (sendLabCategory && !parsedLab.ok) ve.labCategory = parsedLab.error
+    const projectCategoryValue = categoryValue(projectCategory)
+    const parsedProject = parseCategorySettings(projectCategoryValue, DEFAULT_CATEGORY)
+    if (sendLabCategory && !parsedProject.ok) ve.projectCategory = parsedProject.error
     if (Object.keys(ve).length > 0) {
       setErrors(ve)
       return
@@ -127,7 +132,7 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
           ...input,
           features: featuresForLanguage(features, form.language),
           ...(sendCategory ? { gradedQuizCategory } : {}),
-          ...(sendLabCategory ? { labCategory: labCategoryValue } : {}),
+          ...(sendLabCategory ? { labCategory: labCategoryValue, projectCategory: projectCategoryValue } : {}),
         }),
       })
       if (res.ok) {
@@ -278,6 +283,15 @@ export function CourseFormDialog({ course, onClose, onSaved }: Props) {
                       value={labCategory}
                       onChange={setLabCategory}
                       error={errors.labCategory}
+                    />
+                  )}
+                  {feature === "lab" && available && features.lab && (
+                    <CategoryFields
+                      label="คะแนนหมวด Project"
+                      hint="Lab ที่ทำเครื่องหมายเป็นงานโปรเจกต์ (Project Milestone) แยกมาคิดหมวดนี้ ด้วยวิธีเดียวกับหมวด Lab"
+                      value={projectCategory}
+                      onChange={setProjectCategory}
+                      error={errors.projectCategory}
                     />
                   )}
                 </div>

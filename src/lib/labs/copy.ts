@@ -45,9 +45,9 @@ export async function copyLabs(
 
     const weekId = lab.weekId === null ? null : (opts.weekIds.get(lab.weekId) ?? null)
     const created = await db.query<{ id: number }>(
-      `INSERT INTO labs (course_code, course_year, course_semester, week_id, title, created_at, updated_at)
-       VALUES ($1, $2::int, $3::int, $4, $5, $6, $6) RETURNING id`,
-      [target.code, target.year, target.semester, weekId, lab.title, now]
+      `INSERT INTO labs (course_code, course_year, course_semester, week_id, title, category, created_at, updated_at)
+       VALUES ($1, $2::int, $3::int, $4, $5, $7, $6, $6) RETURNING id`,
+      [target.code, target.year, target.semester, weekId, lab.title, now, lab.category]
     )
     const labId = created.rows[0].id
     // Kept → the source's report, identity and check time; else none (checked again).

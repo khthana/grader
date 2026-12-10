@@ -92,6 +92,7 @@ export default async function LabPage({ params }: PageProps) {
               title={lab.title}
               weekId={lab.weekId}
               weeks={weekOptions(weeks)}
+              category={lab.category}
             />
           </div>
         </div>

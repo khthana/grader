@@ -23,6 +23,8 @@ export interface ScoredLabSubmission {
 
 /** How the activity log names the Lab Category Score setting. */
 export const LAB_CATEGORY_NAME = "คะแนนหมวด Lab"
+/** How the activity log names the Project Category Score setting (#213). */
+export const PROJECT_CATEGORY_NAME = "คะแนนหมวด Project"
 
 /** A column per released Lab (`quizzes` holds the Labs), each Student's points and the Category Score. */
 export type LabSection = GradedQuizSection

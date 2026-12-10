@@ -75,6 +75,9 @@ export default async function CourseLabsPage({ params }: PageProps) {
                     {lab.weekNo ? `สัปดาห์ที่ ${lab.weekNo} · ` : ""}Version {lab.versionNo}
                   </p>
                 </div>
+                {lab.category === "project" && (
+                  <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700">Project</span>
+                )}
                 <FixturesStatusBadge status={lab.fixturesStatus} />
                 {lab.recheckStatus === "failed" && (
                   <span className="ml-1 rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700">

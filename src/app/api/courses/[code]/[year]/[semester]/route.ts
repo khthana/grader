@@ -7,7 +7,7 @@ import { validateCourseLanguage } from "@/lib/courses/validation"
 import { safeLog } from "@/lib/logs"
 import { featureChangeDetail, parseCourseFeatures } from "@/lib/courses/features"
 import { categoryChangeDetail, parseCategorySettings } from "@/lib/graded-quizzes/category"
-import { LAB_CATEGORY_NAME } from "@/lib/labs/scores"
+import { LAB_CATEGORY_NAME, PROJECT_CATEGORY_NAME } from "@/lib/labs/scores"
 import { sweepAttachmentsQuietly } from "@/lib/materials/attachments/sweep"
 
 export const GET = courseRoute({ manage: true }, async (_request, auth) => {
@@ -27,6 +27,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     features?: unknown
     gradedQuizCategory?: unknown
     labCategory?: unknown
+    projectCategory?: unknown
   }
   const nameTh = (body.nameTh ?? "").trim()
   const nameEn = (body.nameEn ?? "").trim()
@@ -51,6 +52,10 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
   const labCategory = parseCategorySettings(body.labCategory, course.labCategory)
   if (!labCategory.ok) {
     return NextResponse.json({ errors: { labCategory: labCategory.error } }, { status: 400 })
+  }
+  const projectCategory = parseCategorySettings(body.projectCategory, course.projectCategory)
+  if (!projectCategory.ok) {
+    return NextResponse.json({ errors: { projectCategory: projectCategory.error } }, { status: 400 })
   }
 
   const db = getDb()
@@ -82,6 +87,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
     features: features.features,
     gradedQuizCategory: category.settings,
     labCategory: labCategory.settings,
+    projectCategory: projectCategory.settings,
   })
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -95,6 +101,7 @@ export const PUT = courseRoute({ manage: true }, async (request, auth) => {
         featureChangeDetail(course.features, features.features),
         categoryChangeDetail(course.gradedQuizCategory, category.settings),
         categoryChangeDetail(course.labCategory, labCategory.settings, LAB_CATEGORY_NAME),
+        categoryChangeDetail(course.projectCategory, projectCategory.settings, PROJECT_CATEGORY_NAME),
       ]
         .filter(Boolean)
         .join(", ") || null,

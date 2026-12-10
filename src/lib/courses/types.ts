@@ -17,5 +17,7 @@ export interface CourseRecord extends CourseKey {
   gradedQuizCategory: CategorySettings
   /** The Lab Category Score setting (#163). */
   labCategory: CategorySettings
+  /** The Project Category Score setting — Project Milestones (#213). */
+  projectCategory: CategorySettings
   createdAt: string
 }

@@ -8,11 +8,14 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { jsonColumn } from "@/lib/graded-quizzes/repository"
+import type { LabCategory } from "./category"
 import type { FixturesReport } from "./fixtures"
 import type { RecheckStatus } from "./identity"
 import type { LabFixture, LabPack } from "./pack"
 import type { RunnerIdentity } from "./runner"
 import { enqueueRun } from "./runs"
+
+export type { LabCategory } from "./category"
 
 export type FixturesStatus = "pending" | "passed" | "failed"
 export type RunStatus = "queued" | "running" | "done" | "error" | "superseded"
@@ -40,6 +43,8 @@ export interface LabRecord {
   recheckStatus: RecheckStatus | null
   /** Result Release (#163): when the results reached Students; null = not released. */
   releasedAt: string | null
+  /** Which Category Score it counts toward — "project" = a Project Milestone (#213). */
+  category: LabCategory
   createdAt: string
   updatedAt: string
 }
@@ -70,6 +75,7 @@ export interface LabDetail extends LabRecord {
   versions: LabVersionDetail[]
 }
 
+
 interface LabRow {
   id: number
   title: string
@@ -77,6 +83,7 @@ interface LabRow {
   week_no: number | null
   current_version_id: number | null
   released_at: Date | string | null
+  category: LabCategory
   created_at: Date | string
   updated_at: Date | string
 }
@@ -98,7 +105,7 @@ const fromBase64 = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([name, b64]) => [name, new Uint8Array(Buffer.from(b64, "base64"))]))
 
 const LAB_SELECT = `
-  SELECT l.id, l.title, l.week_id, w.week_no, l.current_version_id, l.released_at, l.created_at, l.updated_at
+  SELECT l.id, l.title, l.week_id, w.week_no, l.current_version_id, l.released_at, l.category, l.created_at, l.updated_at
   FROM labs l
   LEFT JOIN weeks w ON w.id = l.week_id`
 // pg-mem takes no alias on UPDATE / DELETE, so the writes use the bare columns.
@@ -117,6 +124,7 @@ function toRecord(row: LabRow, current: VersionRow): LabRecord {
     fixturesStatus: current.fixtures_status,
     recheckStatus: current.recheck_status,
     releasedAt: isoOrNull(row.released_at),
+    category: row.category,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -389,6 +397,15 @@ export async function setLabReleased(db: Queryable, course: CourseKey, id: numbe
   const { rows } = await db.query(
     `UPDATE labs SET released_at = $5 WHERE ${COURSE_COLS} AND id = $4::int RETURNING id`,
     [...courseParams(course), id, at]
+  )
+  return rows.length > 0
+}
+
+/** Marks the Lab as a Project Milestone or back as a Lab (#213); false when it isn't this course's. */
+export async function setLabCategory(db: Queryable, course: CourseKey, id: number, category: LabCategory): Promise<boolean> {
+  const { rows } = await db.query(
+    `UPDATE labs SET category = $5, updated_at = now() WHERE ${COURSE_COLS} AND id = $4::int RETURNING id`,
+    [...courseParams(course), id, category]
   )
   return rows.length > 0
 }
