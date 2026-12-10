@@ -276,7 +276,9 @@ they use a single **Unit Test Code** block instead.)
 A solution (in the **Course Language** — Python or C) authored by the Instructor and
 stored per **Problem**. Used exclusively for authoring-time test-case verification —
 the Instructor clicks "รันเฉลย" to compile + run it against all **Test Case** inputs
-via Piston and confirm or repair expected outputs. The reference solution is **never** exposed to Students or included in any
+via Piston and confirm or repair expected outputs. All **Course staff** may read it (a TA
+sees the whole Problem read-only, like the Instructor, but only a manager changes it).
+The reference solution is **never** exposed to Students or included in any
 student-reachable API response. Request/page paths read it only through the staff-gated
 reader `getReferenceSolutionForStaff` (the Problem edit page); the raw column read is
 reserved for already-authorized server-side work (course duplication). The "รันเฉลย"

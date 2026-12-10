@@ -18,12 +18,13 @@ export default async function EditProblemPage({ params }: PageProps) {
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
-  // Manager of *this* course (Admin, or an Instructor on its staff) — a global
-  // Instructor role alone is not enough (#73).
+  // Staff of *this* course (#73) — a global role alone is not enough. A manager
+  // edits; a TA sees the whole Problem read-only (#221).
   const access = await getFeatureAccess(slug, "programming")
   if (!access) notFound()
-  if (!access.manager) redirect(buildCoursePath(slug) + "/problems")
+  if (!access.staff) redirect(buildCoursePath(slug) + "/problems")
   const { course, user } = access
+  const readOnly = !access.manager
 
   const weekNo = Number.parseInt(week, 10)
   const problemNo = Number.parseInt(no, 10)
@@ -36,8 +37,8 @@ export default async function EditProblemPage({ params }: PageProps) {
   const problem = await getProblemByWeekAndNo(db, slug, weekRecord.id, problemNo)
   if (!problem) notFound()
 
-  // Gate rides the read: only managers of this course receive the value (the
-  // page also redirected non-managers above, so this resolves to ok in practice).
+  // Gate rides the read: only staff of this course receive the value (the page
+  // also redirected everyone else above, so this resolves to ok in practice).
   const refResult = await getReferenceSolutionForStaff(db, { problemId: problem.id, course: slug, user })
   const referenceSolution = refResult.ok ? refResult.solution : ""
 
@@ -45,7 +46,9 @@ export default async function EditProblemPage({ params }: PageProps) {
   const courseSlug = courseSlugString(slug)
 
   // Which key "สร้างด้วย AI" will use — the generate route's own rule (#175).
-  const aiKey = aiKeyBadgeOf(await resolveAiKeyForUser(db, user.id, await isImpersonating()))
+  const aiKey = readOnly
+    ? null
+    : aiKeyBadgeOf(await resolveAiKeyForUser(db, user.id, await isImpersonating()))
 
   return (
     <ProblemEditor
@@ -55,6 +58,7 @@ export default async function EditProblemPage({ params }: PageProps) {
       aiKey={aiKey}
       weeks={weeks}
       mode="edit"
+      readOnly={readOnly}
       problem={problem}
       referenceSolution={referenceSolution}
     />

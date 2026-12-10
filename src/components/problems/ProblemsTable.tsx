@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { FaPlus, FaPen, FaTrash, FaEye } from "react-icons/fa"
+import { FaPlus, FaPen, FaTrash, FaEye, FaFileAlt } from "react-icons/fa"
 import { WeekBar, type Week } from "./WeekBar"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
@@ -216,6 +216,16 @@ export function ProblemsTable({
                         >
                           <FaEye className="h-3.5 w-3.5" />
                         </Link>
+                        {/* A TA opens the whole Problem read-only (#221). */}
+                        {!canManage && (
+                          <Link
+                            href={`${coursePath}/problems/${p.weekNo}/${p.problemNo}/edit`}
+                            className="rounded p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-secondary"
+                            title="ดูโจทย์"
+                          >
+                            <FaFileAlt className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
                         {canManage && (
                           <>
                             <Link

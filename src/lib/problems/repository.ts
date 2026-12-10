@@ -226,9 +226,10 @@ export type ReferenceSolutionResult =
   | { ok: true; solution: string }
   | { ok: false; reason: "forbidden" }
 
-// Staff-only read of the Reference Solution: the gate rides the read. Only a
-// manager of *this* course (Admin, or an Instructor on its staff — #73) gets
-// the value, and only for a problem that belongs to that course; everyone else
+// Staff-only read of the Reference Solution: the gate rides the read. Only the
+// staff of *this* course (Admin, or an Instructor or TA on its staff — #73,
+// #221: a TA reads the whole Problem, read-only) get the value, and only
+// for a problem that belongs to that course; everyone else
 // gets "forbidden". The invariant (CONTEXT.md: "never exposed to Students", nor
 // to other courses' staff) is enforced by shape, not by each caller
 // remembering to gate. This is the entry every request/page path should use.
@@ -237,7 +238,7 @@ export async function getReferenceSolutionForStaff(
   { problemId, course, user }: { problemId: number; course: CourseKey; user: { id: number; roles: string[] } }
 ): Promise<ReferenceSolutionResult> {
   const access = await resolveCourseAccess(db, user, course)
-  if (!access?.manager) return { ok: false, reason: "forbidden" }
+  if (!access?.staff) return { ok: false, reason: "forbidden" }
   const { rows } = await db.query<{ reference_solution: string }>(
     `SELECT reference_solution FROM problems
      WHERE id = $1::int AND course_code = $2 AND course_year = $3::int AND course_semester = $4::int`,

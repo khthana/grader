@@ -101,3 +101,7 @@ cross-course 404, and the submit-violation no-persist case.
   one with `setTestRunner` (`getCodeRunner()` is the default).
 - `getReferenceSolutionForStaff` now takes `{ problemId, course, user }` and gates on
   the course-scoped `manager` right (#73), not global roles.
+- **Amended (#221, 2026-12-10):** the gate is now the course-scoped `staff` right — a
+  TA of the course reads the Reference Solution too, in a read-only view of the whole
+  Problem, so they can answer Students and review. Students and other courses' staff
+  are still refused; writing it stays manager-only.

@@ -8,10 +8,11 @@ const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false }
 
 interface Props {
   value: string
-  onChange: (v: string) => void
+  onChange?: (v: string) => void
   label?: string
   placeholder?: string
   language?: string
+  readOnly?: boolean
 }
 
 export function SolutionEditor({
@@ -20,6 +21,7 @@ export function SolutionEditor({
   label = "เฉลยอ้างอิง",
   placeholder,
   language = DEFAULT_LANGUAGE,
+  readOnly = false,
 }: Props) {
   const langLabel = editorLabel(language)
   const ph = placeholder ?? commentLine(language, `เขียน ${langLabel} เฉลยของโจทย์ที่นี่...`)
@@ -34,6 +36,8 @@ export function SolutionEditor({
         theme="dark"
         extensions={[editorExtension(language)]}
         onChange={onChange}
+        editable={!readOnly}
+        readOnly={readOnly}
         placeholder={ph}
         basicSetup={{
           lineNumbers: true,

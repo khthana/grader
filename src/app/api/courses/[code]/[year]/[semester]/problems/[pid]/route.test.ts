@@ -1,7 +1,7 @@
 import { NO_TEST_ITEM_ERROR } from "@/lib/grading/unit-check"
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { NextRequest } from "next/server"
-import { GET, PUT } from "./route"
+import { DELETE, GET, PUT } from "./route"
 import { updateCourse } from "@/lib/courses/repository"
 import { createUser, assignRole } from "@/lib/users/repository"
 import { createEnrollment } from "@/lib/enrollments/repository"
@@ -51,6 +51,18 @@ describe("PUT /api/courses/[code]/[year]/[semester]/problems/[pid] — unit mode
   })
 
   afterEach(() => setTestDb(null))
+
+  it("a TA of the course sees the Problem but may not change or delete it (403, #221)", async () => {
+    const put = await PUT(req({ title: "changed", weekId, testCases: [] }, sessionFor(f.ta.email)), ctx())
+    expect(put.status).toBe(403)
+    const del = new NextRequest(
+      `http://localhost/api/courses/${f.course.code}/${f.course.year}/${f.course.semester}/problems/${problemId}`,
+      { method: "DELETE" }
+    )
+    del.cookies.set("session", sessionFor(f.ta.email))
+    expect((await DELETE(del, ctx())).status).toBe(403)
+    expect((await getProblemById(f.db, problemId))?.title).toBe("P1")
+  })
 
   it("rejects switching a problem to unit mode in a non-Python course (400)", async () => {
     await updateCourse(f.db, f.course, { nameTh: "ก", nameEn: "A", program: null, language: "c" })

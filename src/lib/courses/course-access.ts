@@ -4,8 +4,9 @@ import { canManageCourses, isTeachingStaff } from "./access"
 import type { CourseKey, CourseRecord } from "./types"
 
 // What a user may do in one course offering.
-//   staff   — teaching staff of *this* course (sees hidden weeks, rosters)
-//   manager — may edit its problems and read their Reference Solutions
+//   staff   — teaching staff of *this* course (sees hidden weeks, rosters, and
+//             the whole Problem read-only, Reference Solution included — #221)
+//   manager — may edit its problems
 export interface CourseAccess {
   course: CourseRecord
   staff: boolean

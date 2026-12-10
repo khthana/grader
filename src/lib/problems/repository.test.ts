@@ -281,9 +281,14 @@ describe("problem repository", () => {
         expect(await read(outsider)).toEqual({ ok: false, reason: "forbidden" })
       })
 
-      it("forbids non-managers of the course (TA, Student)", async () => {
+      it("returns the value to a TA of the problem's course (#221)", async () => {
         const ta = await userWith("ta@kmitl.ac.th", "TA")
         await assignInstructor(db, courseKey, ta.id)
+        expect(await read(ta)).toEqual({ ok: true, solution: "print('secret')" })
+      })
+
+      it("forbids a TA who is not on this course's staff, and a Student", async () => {
+        const ta = await userWith("ta@kmitl.ac.th", "TA")
         expect(await read(ta)).toEqual({ ok: false, reason: "forbidden" })
         expect(await read({ id: insId, roles: ["Student"] })).toEqual({ ok: false, reason: "forbidden" })
       })

@@ -15,6 +15,7 @@ import {
 } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import { MarkdownField } from "@/components/ui/MarkdownField"
+import { MarkdownContent } from "@/components/ui/MarkdownContent"
 import { SolutionEditor } from "@/components/editor/SolutionEditor"
 import { UnitCheckReportView } from "@/components/editor/UnitCheckReportView"
 import { allItemsPassed, tooManyTestItems, unitReferenceHeadline } from "@/lib/grading/unit-text"
@@ -58,6 +59,10 @@ interface Props {
   aiKey: AiKeyBadge | null
   weeks: WeekOption[]
   mode: "create" | "edit"
+  // A TA's view of the whole Problem (#221): every field shown, nothing
+  // editable, no save / delete / รันเฉลย / AI controls. Writes stay manage-only
+  // on the server either way.
+  readOnly?: boolean
   initialWeekId?: number
   referenceSolution?: string
   problem?: {
@@ -85,7 +90,7 @@ function emptyCase(sortOrder: number): TestCaseForm {
   return { input: "", expectedOutput: "", isHidden: false, score: DEFAULT_TEST_CASE_SCORE, sortOrder }
 }
 
-export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, weeks, mode, initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
+export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, weeks, mode, readOnly = false, initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
   const router = useRouter()
   const { notify } = useToast()
 
@@ -256,6 +261,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (readOnly) return
     // A malformed time is already said under its field.
     if (!timeDraftsValid([dueAt, closeAt])) return
     setErrors({})
@@ -329,11 +335,17 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
           กลับ
         </Link>
         <h1 className="text-2xl font-semibold text-primary">
-          {mode === "create" ? "สร้างโจทย์ใหม่" : "แก้ไขโจทย์"}
+          {readOnly ? "ดูโจทย์" : mode === "create" ? "สร้างโจทย์ใหม่" : "แก้ไขโจทย์"}
         </h1>
+        {readOnly && (
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+            อ่านอย่างเดียว
+          </span>
+        )}
       </div>
 
-      {/* Two-column grid */}
+      {/* Two-column grid — a disabled fieldset makes every native control read-only. */}
+      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         {/* Left column */}
         <div className="flex flex-col gap-6">
@@ -351,11 +363,17 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                 />
               </Field>
               <Field label="คำอธิบายโจทย์">
-                <MarkdownField
-                  value={description}
-                  onChange={setDescription}
-                  placeholder="รองรับ Markdown — เช่น **ตัวหนา**, | ตาราง |, `code`"
-                />
+                {readOnly ? (
+                  <div className="rounded-lg border border-gray-200 p-3">
+                    {description ? <MarkdownContent content={description} /> : <span className="text-sm text-slate-400">–</span>}
+                  </div>
+                ) : (
+                  <MarkdownField
+                    value={description}
+                    onChange={setDescription}
+                    placeholder="รองรับ Markdown — เช่น **ตัวหนา**, | ตาราง |, `code`"
+                  />
+                )}
               </Field>
               {problemType === "io" && (
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -384,6 +402,13 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
 
           {/* Code card — tabbed: Starter Code / เฉลยอ้างอิง */}
           <div className="rounded-xl border border-gray-200 bg-white p-5">
+            {readOnly ? (
+              <div className="flex flex-col gap-4">
+                <SolutionEditor value={starterCode} label="Starter Code" language={language} readOnly />
+                <SolutionEditor value={refSolution} label="เฉลยอ้างอิง" language={language} readOnly />
+              </div>
+            ) : (
+            <>
             <div className="mb-3 flex items-center gap-1">
               {(["starter", "ref"] as const).map((tab) => (
                 <button
@@ -429,6 +454,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                 />
               </>
             )}
+            </>
+            )}
           </div>
 
           {/* Test cases card */}
@@ -460,7 +487,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                 <div className="mr-auto" />
               )}
               {/* Action buttons — AI generation is Python-only this release (#64). */}
-              {aiAvailable && aiKey && !llmUnavailable && (
+              {!readOnly && aiAvailable && aiKey && !llmUnavailable && (
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     id="ai-key-badge"
@@ -482,6 +509,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   </button>
                 </span>
               )}
+              {!readOnly && (
               <button
                 type="button"
                 onClick={handleRunReference}
@@ -491,6 +519,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                 <FaPlay className="h-3 w-3" />
                 {verifying ? "กำลังรัน..." : "รันเฉลย"}
               </button>
+              )}
               {problemType === "io" && refResults && (
                 <button
                   type="button"
@@ -500,7 +529,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   ใช้ค่าจากเฉลยทั้งหมด
                 </button>
               )}
-              {problemType === "io" && (
+              {!readOnly && problemType === "io" && (
                 <button
                   type="button"
                   onClick={addCase}
@@ -552,6 +581,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                     setUnitReport(null)
                   }}
                   label="Unit Test Code"
+                  readOnly={readOnly}
                   placeholder={"# เช่น\nassert add(1, 2) == 3\nassert add(0, 0) == 0"}
                 />
                 {unitReport && (
@@ -582,6 +612,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
               <p className="text-xs text-slate-500">
                 {cases.length} ชุด · รวม {maxScore} คะแนน · นักศึกษาเห็น {visibleCaseCount(cases)} / {cases.length} ชุด
               </p>
+              {!readOnly && (
               <button
                 type="button"
                 onClick={() => setCases((prev) => setAllHidden(prev))}
@@ -594,6 +625,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   <><FaEye className="h-3 w-3" /> แสดงทั้งหมด</>
                 )}
               </button>
+              )}
             </div>
 
             <div className="flex flex-col gap-3">
@@ -621,7 +653,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                         />
                         คะแนน
                       </label>
-                      <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-500">
+                      <label className={`flex items-center gap-1.5 text-xs text-slate-500 ${readOnly ? "" : "cursor-pointer"}`}>
                         <input
                           type="checkbox"
                           checked={tc.isHidden}
@@ -634,7 +666,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                           <><FaEye className="h-3 w-3" /> แสดง</>
                         )}
                       </label>
-                      {cases.length > 1 && (
+                      {!readOnly && cases.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeCase(idx)}
@@ -764,6 +796,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             </div>
           </div>
 
+          {!readOnly && (
           <button
             type="submit"
             disabled={saving}
@@ -772,6 +805,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             <FaSave className="h-4 w-4" />
             {saving ? "กำลังบันทึก..." : mode === "create" ? "สร้างโจทย์" : "บันทึกการแก้ไข"}
           </button>
+          )}
 
           {/* Code Policy card */}
           <div className="rounded-xl border border-gray-200 bg-white p-5">
@@ -812,6 +846,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
           </div>
         </div>
       </div>
+      </fieldset>
     </form>
   )
 }
