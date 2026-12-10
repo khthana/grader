@@ -10,12 +10,16 @@ import type { SubmissionListItem, SubmissionRecord } from "@/lib/submissions/rep
 import type { TestResult } from "@/types"
 import { unitFailureItem, unitFailureLine, unitFailureReason } from "@/lib/grading/unit-text"
 import { fullName } from "@/lib/users/name"
-import { countedByStudent, newestFirst, NOT_COUNTED_MESSAGE } from "@/lib/submissions/counted"
+import { countedByStudent, NOT_COUNTED_MESSAGE } from "@/lib/submissions/counted"
+import { compareByStudentId, groupParamOf, inQueue, parseGroupParam } from "@/lib/review/queue"
+import { groupLabel } from "@/lib/quizzes/windows"
 
 const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false })
 
 interface Props {
   problems: ProblemListItem[]
+  /** The course's Groups for the queue filter (quizzes/windows.ts#quizGroups, #224). */
+  groups: string[]
   courseSlug: string
 }
 
@@ -35,12 +39,21 @@ function fmt(iso: string) {
   })
 }
 
-export function ReviewWorkbench({ problems, courseSlug }: Props) {
+export function ReviewWorkbench({ problems, groups, courseSlug }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
   const pid = Number.parseInt(searchParams.get("pid") ?? "", 10) || null
   const sid = Number.parseInt(searchParams.get("sid") ?? "", 10) || null
+  // Find-a-Student (#224): the Group lives in the URL (a TA bookmarks their
+  // section); the search text and the รอตรวจ toggle are page state, so both
+  // survive switching Problem.
+  // A `?group=` naming no current Group (stale bookmark, or a course showing no
+  // Group select) means every Group — never a filter staff can't see or clear.
+  const groupParam = parseGroupParam(searchParams.get("group"))
+  const group = groupParam !== null && groups.length > 1 && groups.includes(groupParam) ? groupParam : null
+  const [query, setQuery] = useState("")
+  const [pendingOnly, setPendingOnly] = useState(false)
 
   const [queueItems, setQueueItems] = useState<SubmissionListItem[]>([])
   const [detail, setDetail] = useState<SubmissionRecord | null>(null)
@@ -57,8 +70,11 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
   const selectedItem = queueItems.find((s) => s.id === sid) ?? null
   // One row per Student — their Counted Submission (#223); earlier ones are
   // reachable from the centre panel, read-only.
-  const rows = countedByStudent(queueItems).sort((a, b) => newestFirst(a.counted, b.counted))
-  const selectedRow = rows.find((r) => r.history.some((s) => s.id === sid)) ?? null
+  const allRows = countedByStudent(queueItems)
+  const rows = allRows
+    .filter((r) => inQueue(r.counted, { query, group, pendingOnly }))
+    .sort((a, b) => compareByStudentId(a.counted, b.counted))
+  const selectedRow = allRows.find((r) => r.history.some((s) => s.id === sid)) ?? null
   // Until the queue has the row (loading, refreshing after a save) treat the
   // selection as counted — the PUT refuses a non-counted one anyway (409).
   const viewingCounted = !selectedRow || selectedRow.counted.id === sid
@@ -113,8 +129,21 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
       .finally(() => setLoadingDetail(false))
   }, [courseSlug, pid, sid])
 
+  function urlFor(next: { pid: number | null; sid?: number | null; group: string | null }) {
+    const params = new URLSearchParams()
+    if (next.pid) params.set("pid", String(next.pid))
+    if (next.sid) params.set("sid", String(next.sid))
+    const g = groupParamOf(next.group)
+    if (g !== null) params.set("group", g)
+    return `?${params.toString()}`
+  }
+
   function selectProblem(newPid: number) {
-    router.push(`?pid=${newPid}`)
+    router.push(urlFor({ pid: newPid, group }))
+  }
+
+  function selectGroup(value: string) {
+    router.replace(urlFor({ pid, sid, group: parseGroupParam(value) }))
   }
 
   // Picking a Week opens its first Problem.
@@ -124,7 +153,7 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
   }
 
   function selectSubmission(newSid: number) {
-    router.push(`?pid=${pid}&sid=${newSid}`)
+    router.push(urlFor({ pid, sid: newSid, group }))
   }
 
   async function handleSave() {
@@ -206,13 +235,60 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
             <span className="text-sm font-medium text-slate-600">รายการส่งงาน</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-              {rows.length}
+              {rows.length === allRows.length ? rows.length : `${rows.length}/${allRows.length}`}
             </span>
+          </div>
+          {/* Find a Student (#224) */}
+          <div className="flex flex-col gap-2 border-b border-gray-100 px-3 py-2.5">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && rows.length === 1) selectSubmission(rows[0].counted.id)
+              }}
+              placeholder="ค้นหารหัส (เช่น 4 หลักท้าย) หรือชื่อ"
+              aria-label="ค้นหานักศึกษา"
+              className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <div className="flex items-center gap-2">
+              {groups.length > 1 && (
+                <select
+                  aria-label="เลือกกลุ่มเรียน"
+                  value={groupParamOf(group) ?? ""}
+                  onChange={(e) => selectGroup(e.target.value)}
+                  className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">ทุกกลุ่ม</option>
+                  {groups.map((g) => (
+                    <option key={g} value={groupParamOf(g) ?? ""}>
+                      {groupLabel(g)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="ml-auto flex overflow-hidden rounded-lg border border-slate-200 text-xs">
+                {([false, true] as const).map((pending) => (
+                  <button
+                    key={String(pending)}
+                    type="button"
+                    onClick={() => setPendingOnly(pending)}
+                    className={`px-2.5 py-1 ${
+                      pendingOnly === pending ? "bg-primary text-white" : "bg-white text-slate-500 hover:bg-slate-50"
+                    }`}
+                  >
+                    {pending ? "รอตรวจ" : "ทั้งหมด"}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
           {loadingQueue ? (
             <div className="py-10 text-center text-sm text-slate-400">กำลังโหลด...</div>
           ) : queueItems.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-400">ยังไม่มีการส่งงาน</div>
+          ) : rows.length === 0 ? (
+            <div className="py-10 text-center text-sm text-slate-400">ไม่พบนักศึกษาที่ตรงกับการค้นหา</div>
           ) : (
             <div className="flex flex-col overflow-y-auto">
               {rows.map(({ counted: s, history }) => {
@@ -230,13 +306,14 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
                       {initial(s.studentName)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-700">{fullName({ title: s.studentTitle, name: s.studentName })}</p>
-                      <p className="font-mono text-xs text-slate-400">
+                      {/* Student ID first — what staff look for in class (#224). */}
+                      <p className="font-mono text-sm font-semibold text-slate-700">
                         {s.studentIdCode ?? "–"}
                         {history.length > 1 && (
-                          <span className="ml-1.5 font-thai text-slate-500">· ส่ง {history.length} ครั้ง</span>
+                          <span className="ml-1.5 font-thai text-xs font-normal text-slate-500">· ส่ง {history.length} ครั้ง</span>
                         )}
                       </p>
+                      <p className="truncate text-xs text-slate-500">{fullName({ title: s.studentTitle, name: s.studentName })}</p>
                     </div>
                     <div className="shrink-0">
                       {s.reviewedAt ? (

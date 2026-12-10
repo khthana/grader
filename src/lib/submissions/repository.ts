@@ -203,6 +203,8 @@ export interface SubmissionListItem {
   studentTitle: string | null
   studentName: string
   studentIdCode: string | null
+  /** The Student's Group (กลุ่มเรียน) in this course; null = none / not enrolled (#224). */
+  studentGroup: string | null
   submittedAt: string
   isLate: boolean
   pointsEarned: number | null
@@ -218,6 +220,7 @@ interface SubmissionListRow {
   student_title: string | null
   student_name: string
   student_id_code: string | null
+  study_group: string | null
   submitted_at: string
   is_late: boolean
   points_earned: string | null
@@ -235,10 +238,14 @@ export async function listSubmissionsForProblem(
             u.title_th AS student_title,
             u.name AS student_name,
             u.id_code AS student_id_code,
+            e.study_group,
             s.submitted_at, s.is_late,
             s.points_earned, s.points_max, s.manual_score, s.reviewed_at
      FROM submissions s
      JOIN users u ON u.id = s.user_id
+     LEFT JOIN enrollments e
+       ON e.user_id = s.user_id AND e.course_code = s.course_code
+      AND e.course_year = s.course_year AND e.course_semester = s.course_semester
      WHERE s.problem_id = $1::int
      ORDER BY s.submitted_at DESC`,
     [problemId]
@@ -252,6 +259,7 @@ export async function listSubmissionsForProblem(
       studentTitle: row.student_title,
       studentName: row.student_name,
       studentIdCode: row.student_id_code,
+      studentGroup: row.study_group,
       submittedAt: row.submitted_at,
       isLate: row.is_late,
       pointsEarned,

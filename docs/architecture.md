@@ -209,7 +209,7 @@ Client components that make API calls receive `courseSlug: string` (e.g. `"01076
 | `GradebookTable` | `courseSlug` |
 | `AssignmentsList` | `courseSlug`, `coursePath`, `initialWeek` |
 | `ScoreList` | `courseSlug`, `coursePath`, `initialWeek` |
-| `ReviewWorkbench` | `problems: ProblemListItem[]`, `courseSlug` |
+| `ReviewWorkbench` | `problems: ProblemListItem[]`, `groups: string[]` (the course's Groups — `quizGroups`, #224), `courseSlug` |
 | `RosterTable` | `courseSlug`, `coursePath`, `canMutate` |
 | `StudentFormDialog` | `courseSlug` |
 | `RosterImportDialog` | `courseSlug` |
@@ -248,7 +248,7 @@ Problem links use `weekNo` + `problemNo` (not surrogate `id`): `${coursePath}/pr
 - **Counted Submission (#223):** `src/lib/submissions/counted.ts` — `newestFirst` (later `submitted_at`, tie → later id), `countedByStudent(subs)` → `{ counted, history }[]`, `NOT_COUNTED_MESSAGE`; the one rule for which Submission scores and is reviewed. In SQL: `getLastSubmission` and `reviewSubmission` (the UPDATE itself only matches the Student's latest — atomic, no check-then-write race) use the same `submitted_at DESC, id DESC` keys; `countPending` (the "รอตรวจ" badge — unreviewed Counted Submissions only) and the gradebook/assignments reads join on `MAX(submitted_at)` (no id tie-break — a same-instant tie is not expected with `timestamptz`).
 - **Effective score** everywhere = `COALESCE(manual_score, points_earned)`.
 - **Bonus stepper:** review UI shows an additive bonus (0 → `pointsMax − auto`); saves `manualScore = auto + bonus`. No schema change needed — `manual_score` absorbs the combined value.
-- **UI:** `SubmissionsTable` (per-problem submissions page — every Submission listed, "ปรับคะแนน" only on Counted ones, others "ไม่นับคะแนน"), `ReviewWorkbench` (grading workbench — one queue row per Student, their Counted Submission with "ส่ง N ครั้ง"; a centre select views earlier ones read-only, score panel replaced by a note). The legacy `/review` queue API + `PendingQueue` were removed in #70.
+- **UI:** `SubmissionsTable` (per-problem submissions page — every Submission listed, "ปรับคะแนน" only on Counted ones, others "ไม่นับคะแนน"), `ReviewWorkbench` (grading workbench — find-a-Student, #224: `review/queue.ts` — `inQueue(student, { query, group, pendingOnly })` matches any part of the Student ID or Full Name (so the last 4 digits work), `compareByStudentId` (no ID → last, by name), `parseGroupParam` / `groupParamOf` for `?group=` (absent = every Group, `none` = ไม่ระบุกลุ่ม); the list route's `SubmissionListItem.studentGroup` is the Student's `enrollments.study_group` in that course; one queue row per Student, their Counted Submission with "ส่ง N ครั้ง"; a centre select views earlier ones read-only, score panel replaced by a note). The legacy `/review` queue API + `PendingQueue` were removed in #70.
 
 ## Gradebook, assignments & scorebook
 - **Gradebook** (`…/gradebook`, Instructor/Admin): `GET /api/courses/.../gradebook` → matrix; `GradebookTable` with week-grouped columns, color-coded cells, per-student status dot (ADR 0003). Problem columns headed **"ข้อ N"** (per-week index resetting each week). Excel export labels columns `สัปดาห์ {w} ข้อ {n}`.

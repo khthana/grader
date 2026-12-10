@@ -181,6 +181,22 @@ describe("submission repository", () => {
     expect(list[0].effectiveScore).toBe(7)
   })
 
+  it("listSubmissionsForProblem carries the Student's Group in this course (null when none, #224)", async () => {
+    await db.query(
+      `UPDATE enrollments SET study_group = '2' WHERE user_id = $1::int`, [userId]
+    )
+    const outsider = await createUser(db, { email: "o@kmitl.ac.th", name: "O" })
+    // Enrolled elsewhere with a Group — that Group is not theirs here.
+    const other = await createCourse(db, { code: "C02", year: 2567, semester: 1, nameTh: "ข", nameEn: "B" })
+    await createEnrollment(db, { courseCode: other.code, courseYear: other.year, courseSemester: other.semester, userId: outsider.id })
+    await db.query(`UPDATE enrollments SET study_group = '9' WHERE user_id = $1::int`, [outsider.id])
+    await createSubmission(db, makeSub())
+    await createSubmission(db, makeSub({ userId: outsider.id }))
+    const list = await listSubmissionsForProblem(db, problemId)
+    expect(list.find((s) => s.userId === userId)?.studentGroup).toBe("2")
+    expect(list.find((s) => s.userId === outsider.id)?.studentGroup).toBeNull()
+  })
+
   // Full Name (#131): each submission carries the student's Title apart from the name.
   it("listSubmissionsForProblem carries the student's Title (null when they have none)", async () => {
     const titled = await createUser(db, { email: "t@kmitl.ac.th", name: "สมชาย ใจดี", titleTh: "นาย" })
