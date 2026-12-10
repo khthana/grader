@@ -8,6 +8,7 @@ import type { LabCheck, LabResult, LabStepLog } from "./check"
 import type { RunStatus } from "./repository"
 import { enqueueSubmissionRun, queuePosition } from "./runs"
 import type { LabFile } from "./upload"
+import { resultPenalties } from "./penalty"
 
 /** Where a submission's check is: waiting / being checked / checked / couldn't be / replaced while waiting. */
 export type LabSubmissionStatus = "queued" | "running" | "checked" | "error" | "superseded"
@@ -22,6 +23,8 @@ export interface LabSubmissionSummary {
   queuePosition: number | null
   /** Null until checked. */
   autoTotal: number | null
+  /** The ids of the Pack Penalties that apply (#214); empty until checked. */
+  penalties: string[]
   /** The latest submission — the one that counts. */
   counted: boolean
 }
@@ -121,6 +124,7 @@ async function summarize(db: Queryable, rows: SubmissionRow[], countedId: number
         status,
         queuePosition: run && status === "queued" ? await queuePosition(db, run.id) : null,
         autoTotal: result?.auto_total ?? null,
+        penalties: resultPenalties(result),
         counted: r.id === countedId,
       }
     })

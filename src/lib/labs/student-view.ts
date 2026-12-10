@@ -14,6 +14,7 @@
 // Staff get the same view plus the raw result, logs and error. Pure.
 import { caseRunId, casesOf, stepTimeoutS, type LabResult, type LabStepLog } from "./check"
 import { canScore, manualItems } from "./manual"
+import { penaltiesApplied, resultPenalties } from "./penalty"
 import { labSubmissionScore } from "./scores"
 import type { ManualReview } from "./manual-repository"
 import type { LabPack, LabStep } from "./pack"
@@ -91,6 +92,10 @@ export interface StudentLabResult {
   autoTotal: number
   /** The rubric items whose manual part the instructor hasn't scored yet. */
   manualPending: string[]
+  /** The Pack Penalties that apply (#214): each comes off the whole score. */
+  penalties: { id: string; label: string; percent: number }[]
+  /** The score after them when the pack has no manual part (it is then final); null otherwise. */
+  scoreAfterPenalties: number | null
 }
 
 export interface LabSubmissionView {
@@ -220,6 +225,12 @@ export function studentLabResult(pack: LabPack, result: LabResult, logs: LabStep
     })),
     autoTotal: result.auto_total,
     manualPending: [...result.manual_pending],
+    penalties: penaltiesApplied(pack, resultPenalties(result)).map(({ id, label, percent }) => ({ id, label, percent })),
+    // With no manual part the score is final now: the one score rule gives it.
+    scoreAfterPenalties:
+      manualItems(pack).length === 0
+        ? labSubmissionScore({ status: "checked", autoTotal: result.auto_total, penalties: resultPenalties(result), pack, scores: {} }).earned
+        : null,
   }
 }
 
@@ -246,7 +257,7 @@ function manualView(pack: LabPack, sub: LabSubmissionRecord, release: ManualRele
   if (release.releasedAt === null) return { released: false }
   const { scores, comment } = release.review
   const items = manualItems(pack).map((i) => ({ id: i.id, label: i.label, points: i.points, earned: scores[i.id] ?? null }))
-  const { earned } = labSubmissionScore({ status: sub.status, autoTotal: sub.autoTotal, pack, scores })
+  const { earned } = labSubmissionScore({ status: sub.status, autoTotal: sub.autoTotal, penalties: sub.penalties, pack, scores })
   return { released: true, items, comment, total: earned ?? 0 }
 }
 

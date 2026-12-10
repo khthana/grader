@@ -5,6 +5,7 @@
 // Pure (the zip is read in memory).
 import { unzipSync, strFromU8 } from "fflate"
 import { parseCondition, conditionError } from "./rubric"
+import type { PackPenalty } from "./penalty"
 
 export interface LabPackFile {
   name: string
@@ -79,6 +80,8 @@ export interface LabPack {
   hintsVisibleTo: "instructor" | "both"
   showTailComment: boolean
   rubric: RubricItem[]
+  /** Whole-score deductions (#214); optional only because a pack stored before them has none — read with `packPenalties`. */
+  penalties?: PackPenalty[]
 }
 
 /** A sample submission and what checking it must give (dotted paths into the result). */
@@ -112,7 +115,7 @@ const KINDS: readonly LabStepKind[] = ["build", "io", "io-check", "run"]
 const UNUSED_KEYS = ["id", "version", "image", "source"]
 const TOP_KEYS = [
   "format", "title", "max_points", "files", "limits", "steps", "hints",
-  "hints_visible_to", "show_tail_comment", "rubric", ...UNUSED_KEYS,
+  "hints_visible_to", "show_tail_comment", "rubric", "penalties", ...UNUSED_KEYS,
 ]
 const STEP_KEYS: Record<LabStepKind, string[]> = {
   build: ["cmd", "count_warnings"],
@@ -189,6 +192,7 @@ export function parseLabPackJson(input: unknown): LabPackJsonResult {
       }
     })
   }
+  const penalties = parsePenalties(input.penalties, steps, c)
   const rubricMax = rubric.reduce((s, r) => s + r.max, 0)
   if (isPositive(maxPoints) && rubric.length && Math.abs(rubricMax - maxPoints) > 1e-9) {
     c.add("max_points", `max_points (${maxPoints}) ไม่เท่ากับผลรวม max ของ rubric (${rubricMax})`)
@@ -208,6 +212,7 @@ export function parseLabPackJson(input: unknown): LabPackJsonResult {
       hintsVisibleTo: hintsVisibleTo as LabPack["hintsVisibleTo"],
       showTailComment: showTailComment as boolean,
       rubric,
+      penalties,
     },
   }
 }
@@ -468,6 +473,38 @@ function parseAuto(raw: unknown, path: string, steps: LabStep[], c: Collector): 
     c.add(`${path}.mode`, 'mode "ratio" ใช้ได้เมื่อ all มีเงื่อนไข pass(...) ข้อเดียว')
   }
   return { points, label: text(raw.label), all, mode: mode === "ratio" ? "ratio" : "all" }
+}
+
+const PENALTY_KEYS = ["id", "label", "when", "percent"]
+
+function parsePenalties(raw: unknown, steps: LabStep[], c: Collector): PackPenalty[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) {
+    c.add("penalties", "penalties ต้องเป็นรายการ [{ id, label, when, percent }]")
+    return []
+  }
+  const ids = new Set<string>()
+  const penalties: PackPenalty[] = []
+  raw.forEach((p, i) => {
+    const path = `penalties[${i}]`
+    if (!isObject(p)) {
+      c.add(path, "penalty ต้องเป็น object { id, label, when, percent }")
+      return
+    }
+    for (const key of Object.keys(p)) {
+      if (!PENALTY_KEYS.includes(key)) c.add(`${path}.${key}`, `penalty ไม่รู้จัก key "${key}"`)
+    }
+    const id = c.id(p.id, ids, `${path}.id`)
+    const label = text(p.label)
+    if (!label) c.add(`${path}.label`, "ต้องมี label")
+    const when = typeof p.when === "string" ? p.when : ""
+    const err = when ? conditionError(when, steps) : "when ต้องเป็นเงื่อนไขแบบเดียวกับใน rubric"
+    if (err) c.add(`${path}.when`, err)
+    const percent = p.percent
+    if (!isPositive(percent) || percent > 100) c.add(`${path}.percent`, "percent ต้องมากกว่า 0 และไม่เกิน 100")
+    penalties.push({ id, label, when, percent: isPositive(percent) ? percent : 0 })
+  })
+  return penalties
 }
 
 // ── The zip ───────────────────────────────────────────────────────────────────

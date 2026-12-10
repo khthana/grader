@@ -6,6 +6,7 @@ import { canReuseScores, isReviewed, manualItems, manualTotal, reviewState, type
 import type { ManualReview } from "./manual-repository"
 import type { LabPack } from "./pack"
 import type { ManualHistoryEntry } from "./manual-repository"
+import { penaltiesApplied, penaltyText } from "./penalty"
 import { hintLines } from "./source"
 import { labSubmissionFor, type LabSubmissionView } from "./student-view"
 import type { LabSubmissionRecord, LabSubmissionStatus, LabSubmissionSummary } from "./submissions"
@@ -30,6 +31,8 @@ export interface ReviewRow extends RosterStudent {
   /** A build step didn't pass; null until checked. */
   buildFailed: boolean | null
   manualTotal: number | null
+  /** The Pack Penalties its check applied (#214), as text. */
+  penalties: string[]
   state: ReviewState
   /** They have a Lab Extension (#164). */
   extended: boolean
@@ -88,6 +91,7 @@ export function reviewRows(
       hintCount: result ? result.hints.length : null,
       buildFailed: result && pack ? buildFailed(pack, result) : null,
       manualTotal: pack ? manualTotal(pack, scores) : null,
+      penalties: pack && sub ? penaltiesApplied(pack, sub.penalties).map(penaltyText) : [],
       state: pack ? reviewState(pack, sub, scores) : "not-submitted",
       extended: extended.has(student.userId),
     }

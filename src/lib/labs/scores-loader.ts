@@ -58,7 +58,7 @@ export async function loadLabSections(
       counted: new Map(
         [...counted].map(([userId, s]) => [
           userId,
-          { status: s.status, autoTotal: s.autoTotal, pack: versions.byVersion.get(s.versionId) ?? versions.current, scores: reviews.get(s.id)?.scores ?? {} },
+          { status: s.status, autoTotal: s.autoTotal, penalties: s.penalties, pack: versions.byVersion.get(s.versionId) ?? versions.current, scores: reviews.get(s.id)?.scores ?? {} },
         ])
       ),
     })

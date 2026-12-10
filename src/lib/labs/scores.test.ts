@@ -15,9 +15,12 @@ const pack: LabPack = (() => {
 // The sample pack: max 10; manual items R2 (1 point) and R5 (2 points).
 
 const student = (userId: number) => ({ userId, idCode: `650${userId}`, title: null, name: `S${userId}` })
-const sub = (over: Partial<{ status: LabSubmissionStatus; autoTotal: number | null; scores: Record<string, number> }> = {}) => ({
+const sub = (
+  over: Partial<{ status: LabSubmissionStatus; autoTotal: number | null; scores: Record<string, number>; penalties: string[]; pack: LabPack }> = {}
+) => ({
   status: "checked" as LabSubmissionStatus,
   autoTotal: 5,
+  penalties: [] as string[],
   pack,
   scores: {},
   ...over,
@@ -32,6 +35,20 @@ describe("labSubmissionScore", () => {
   })
   it("still in the queue: no score yet, every manual item pending", () => {
     expect(labSubmissionScore(sub({ status: "queued", autoTotal: null }))).toEqual({ earned: null, pending: 2 })
+  })
+  // Pack Penalties (#214): off the whole score — automatic and staff points together.
+  it("its applied Pack Penalties come off automatic + manual; several multiply", () => {
+    const penalised: LabPack = {
+      ...pack,
+      penalties: [
+        { id: "warn", label: "มี warning", when: "build.warnings >= 1", percent: 20 },
+        { id: "half", label: "ครึ่ง", when: "build.ok", percent: 50 },
+      ],
+    }
+    const scored = { pack: penalised, scores: { R2: 1, R5: 2 } }
+    expect(labSubmissionScore(sub({ ...scored, penalties: ["warn"] })).earned).toBe(6.4)
+    expect(labSubmissionScore(sub({ ...scored, penalties: ["warn", "half"] })).earned).toBe(3.2)
+    expect(labSubmissionScore(sub({ ...scored, penalties: [] })).earned).toBe(8)
   })
   it("a check that failed: no score, nothing it could wait for", () => {
     expect(labSubmissionScore(sub({ status: "error", autoTotal: null }))).toEqual({ earned: null, pending: 0 })

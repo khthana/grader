@@ -234,7 +234,7 @@ describe("Lab Result Release + Gradebook + CSV (#163)", () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
     const [header, a, b] = new TextDecoder().decode(bytes).trim().split("\r\n")
     expect(header).toContain("R1 compile ไม่มี warning (/2)")
-    expect(header.split(",").slice(-6)).toEqual(["อัตโนมัติ", "ผู้สอน", "รวม", "เต็ม", "สถานะ", "คอมเมนต์"])
+    expect(header.split(",").slice(-7)).toEqual(["อัตโนมัติ", "ผู้สอน", "หักคะแนน", "รวม", "เต็ม", "สถานะ", "คอมเมนต์"])
     expect(a).toContain("65010001")
     expect(a).toContain("ตรวจแล้ว")
     expect(a.endsWith('"ดี, ""มาก"""')).toBe(true)

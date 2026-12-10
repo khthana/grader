@@ -10,12 +10,15 @@ import type { CategorySettings } from "@/lib/graded-quizzes/category"
 import { buildGradedQuizSection, type GradedQuizSection } from "@/lib/graded-quizzes/scores"
 import { canScore, manualItems, manualTotal, type ManualScores } from "./manual"
 import type { LabPack } from "./pack"
+import { afterPenalties } from "./penalty"
 import type { LabSubmissionStatus } from "./submissions"
 
 /** What a Counted Lab Submission's points are read from. */
 export interface ScoredLabSubmission {
   status: LabSubmissionStatus
   autoTotal: number | null
+  /** The Pack Penalties that apply to it (#214). */
+  penalties: readonly string[]
   /** The pack of the Version it was checked against. */
   pack: LabPack
   scores: ManualScores
@@ -41,7 +44,8 @@ export interface LabScoreInput {
 }
 
 /**
- * A Counted Lab Submission's points: automatic + manual once checked (null before,
+ * A Counted Lab Submission's points: automatic + manual once checked, less its
+ * Pack Penalties (#214) (null before,
  * or when the check failed — 0% in the Category Score), and its manual items not
  * scored yet (none for a check that failed — nothing can be scored on it).
  */
@@ -53,7 +57,7 @@ export function labSubmissionScore(sub: ScoredLabSubmission): {
   const pending = sub.status === "error" ? 0 : items.filter((i) => !(i.id in sub.scores)).length
   if (!canScore(sub)) return { earned: null, pending }
   const manual = manualTotal(sub.pack, sub.scores) ?? 0
-  return { earned: Math.round(((sub.autoTotal ?? 0) + manual) * 100) / 100, pending }
+  return { earned: afterPenalties((sub.autoTotal ?? 0) + manual, sub.pack, sub.penalties), pending }
 }
 
 export function buildLabSection(input: {

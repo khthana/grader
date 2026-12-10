@@ -1,3 +1,4 @@
+import { penaltyText } from "@/lib/labs/penalty"
 import type { StudentLabResult, StudentLabStep } from "@/lib/labs/student-view"
 
 // One checked Lab Submission as the Student View shapes it (#161). Every piece
@@ -174,6 +175,24 @@ export function LabResultView({ result }: { result: StudentLabResult }) {
           </tbody>
         </table>
       </section>
+
+      {result.penalties.length > 0 && (
+        <section className="rounded-lg border border-red-200 bg-red-50 p-4">
+          <h3 className="mb-2 text-sm font-medium text-red-800">หักคะแนน</h3>
+          <ul className="list-disc pl-5 text-sm text-red-800">
+            {result.penalties.map((p) => (
+              <li key={p.id}>
+                {penaltyText(p)}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-red-700">
+            {result.scoreAfterPenalties !== null
+              ? `คะแนนหลังหัก ${result.scoreAfterPenalties}`
+              : "หักจากคะแนนรวมทั้งส่วนอัตโนมัติและส่วนที่ผู้สอนตรวจ"}
+          </p>
+        </section>
+      )}
     </div>
   )
 }

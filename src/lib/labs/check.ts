@@ -7,6 +7,7 @@
 // (a run whose build failed just fails fast in the Runner).
 import { normalizeOutput } from "@/lib/graded-quizzes/scoring"
 import type { Detect, IoCase, LabPack, LabStep, MatchMode } from "./pack"
+import { appliedPenalties, packPenalties } from "./penalty"
 import { scoreRubric, type CheckCaseDetail, type IoCaseDetail, type StepOutcome } from "./rubric"
 import {
   RunnerUnavailableError,
@@ -27,6 +28,8 @@ export interface LabResult {
   auto_score: Record<string, number>
   auto_total: number
   manual_pending: string[]
+  /** The Pack Penalties that apply (#214), in pack order; absent in a result checked before them. */
+  penalties?: string[]
 }
 
 /** One Runner step's full output, for the log file (never in the result). */
@@ -92,6 +95,7 @@ export async function checkSubmission(
       hints: findHints(pack.hints, source),
       ...(pack.showTailComment ? { tail_comment: tailComment(source).slice(0, TAIL_COMMENT_MAX) } : {}),
       ...scoreRubric(pack.rubric, steps),
+      penalties: appliedPenalties(packPenalties(pack), steps),
     },
     logs,
   }

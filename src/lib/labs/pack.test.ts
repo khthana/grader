@@ -140,6 +140,44 @@ describe("parseLabPackJson", () => {
     ])
   })
 
+  // Pack Penalties (#214).
+  it("reads penalties (none by default) and rejects unknown keys, bad ids, percent outside (0, 100] and a bad when", () => {
+    const none = parseLabPackJson(samplePackJson())
+    expect(none.ok && none.pack.penalties).toEqual([])
+
+    const ok = parseLabPackJson(
+      withPack((p) => {
+        p.penalties = [{ id: "warn", label: "มี warning", when: "build.warnings >= 1", percent: 20 }]
+      }),
+    )
+    if (!ok.ok) throw new Error(JSON.stringify(ok.errors))
+    expect(ok.pack.penalties).toEqual([{ id: "warn", label: "มี warning", when: "build.warnings >= 1", percent: 20 }])
+
+    const raw = withPack((p) => {
+      p.penalties = [
+        { id: "a b", label: "x", when: "build.ok", percent: 10 },
+        { id: "zero", label: "x", when: "build.ok", percent: 0 },
+        { id: "over", label: "x", when: "build.ok", percent: 101 },
+        { id: "bad", label: "x", when: "build.oops", percent: 10 },
+        // build-san has count_warnings: false — its warnings can't be referred to.
+        { id: "san", label: "x", when: "build-san.warnings >= 1", percent: 10 },
+        { id: "extra", label: "x", when: "build.ok", percent: 10, waive: true },
+        { id: "zero", label: "", when: "build.ok", percent: 100 },
+      ]
+    })
+    expect(errorsOf(raw).map((e) => e.path)).toEqual([
+      "penalties[0].id",
+      "penalties[1].percent",
+      "penalties[2].percent",
+      "penalties[3].when",
+      "penalties[4].when",
+      "penalties[5].waive",
+      "penalties[6].id",
+      "penalties[6].label",
+    ])
+    expect(errorsOf(withPack((p) => void (p.penalties = {}))).map((e) => e.path)).toEqual(["penalties"])
+  })
+
   it("is not an object → one error", () => {
     expect(errorsOf([])).toEqual([{ path: "", message: "pack.json ต้องเป็น JSON object" }])
   })

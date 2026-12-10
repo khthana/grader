@@ -113,6 +113,29 @@ describe("studentLabResult", () => {
     expect(view.rubric.find((r) => r.id === "R5")).toEqual({ id: "R5", label: "อธิบาย", max: 2, auto: null, manual: { points: 2, label: "" } })
     expect(view.rubric.find((r) => r.id === "R1")?.auto).toEqual({ points: 2, earned: 0 })
   })
+
+  // Pack Penalties (#214): each applied one by its label and percent — never its condition.
+  it("the applied Pack Penalties with their labels", async () => {
+    const penalised = packWith((j) => {
+      j.penalties = [
+        { id: "warn", label: "มี warning", when: "build.warnings >= 1", percent: 20 },
+        { id: "fail", label: "build ไม่ผ่าน", when: "build.errors >= 1", percent: 100 },
+      ]
+    })
+    const { view, result } = await check(RICH, undefined, penalised)
+    expect(result.penalties).toEqual(["warn"])
+    expect(view.penalties).toEqual([{ id: "warn", label: "มี warning", percent: 20 }])
+    // The sample pack has manual items: the score after them waits for the review.
+    expect(view.scoreAfterPenalties).toBeNull()
+    expect((await check({}, undefined, penalised)).view.penalties).toEqual([])
+  })
+
+  it("a result checked before Pack Penalties (no penalties key) applies none", async () => {
+    const { result, logs } = await check(RICH)
+    const old = { ...result }
+    delete old.penalties
+    expect(studentLabResult(bundle.pack, old, logs).penalties).toEqual([])
+  })
 })
 
 describe("killedText", () => {
@@ -138,6 +161,7 @@ describe("labSubmissionFor", () => {
       status: "checked",
       queuePosition: null,
       autoTotal: result.auto_total,
+      penalties: result.penalties ?? [],
       counted: true,
       files: { "lab.cpp": { text: `// ${SECRET} source\n`, sha256: "abc" } },
       result,

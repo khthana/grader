@@ -15,10 +15,14 @@ import { createLab, getLabForCourse, listLabs } from "@/lib/labs/repository"
 import { processNextRun } from "@/lib/labs/queue"
 import { loadLabSection } from "@/lib/labs/scores-loader"
 import { duplicateCourseOffering } from "@/lib/courses/duplicate"
-import { fakeLabRunner, samplePackZip } from "@/lib/test-support/lab"
+import { fakeLabRunner, samplePackJson, samplePackZip } from "@/lib/test-support/lab"
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
-type Section = { quizzes: { id: number }[]; settings: { scaleTo: number }; students: { userId: number; category: number }[] }
+type Section = {
+  quizzes: { id: number }[]
+  settings: { scaleTo: number }
+  students: { userId: number; category: number; scores: Record<number, number | null> }[]
+}
 
 const HOUR = 3_600_000
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
@@ -123,6 +127,35 @@ describe("Project Milestone flag and Project Category Score (#213)", () => {
     const course = (await getCourseByKey(f.db, f.course))!
     expect((await loadLabSection(f.db, course, { userId: annId, category: "project" })).quizzes).toHaveLength(1)
     expect((await loadLabSection(f.db, course, { userId: annId })).quizzes).toHaveLength(0)
+  })
+
+  // Pack Penalties (#214): the Gradebook counts a submission's score after them.
+  it("a Lab whose pack declares a penalty that holds counts half in the Gradebook", async () => {
+    const json = samplePackJson()
+    json.penalties = [{ id: "half", label: "ทดสอบหักครึ่ง", when: "build.ok", percent: 50 }]
+    const parsed = parseLabPack(samplePackZip(undefined, json))
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors))
+    const plainId = labId
+    const penalisedId = (await createLab(f.db, f.course, { weekId: null, bundle: parsed, createdBy: f.ins.id })).labId
+    await processNextRun(f.db, fakeLabRunner(), new Date())
+
+    const source = "#include <string>\nstd::string s;\nint main() {}\n// ใช้ string เก็บชื่อ\n"
+    for (const id of [plainId, penalisedId]) {
+      labId = id
+      await call(SET_WINDOWS as Handler, f.ins.email, {
+        method: "PUT",
+        body: { windows: [{ groupKey: "1", opensAt: ago(HOUR), dueAt: later(HOUR), closesAt: later(2 * HOUR) }] },
+      })
+      const form = new FormData()
+      form.set("lab.cpp", new File([source], "lab.cpp"))
+      expect((await (SUBMIT as Handler)(req(ann, { method: "POST", body: form }), ctx())).status).toBe(201)
+      await processNextRun(f.db, fakeLabRunner(), new Date())
+      await call(RELEASE as Handler, f.ins.email, { method: "PUT", body: { released: true } })
+    }
+
+    const scores = (await gradebook()).lab!.students.find((s) => s.userId === annId)!.scores
+    expect(scores[plainId]).toBeGreaterThan(0)
+    expect(scores[penalisedId]).toBeCloseTo(scores[plainId]! / 2)
   })
 
   it("Course Duplication copies the flag and the Project Category Score setting", async () => {

@@ -36,10 +36,11 @@ Only these keys are allowed (any other key is an error):
 | `hints_visible_to` | no | `"instructor"` (default) or `"both"` (Students see them too) |
 | `show_tail_comment` | no | `true` to extract the comment after the last line of code and show it to the reviewer; **required `true` whenever a rubric item asks Students to explain something in a tail comment** (otherwise the reviewer can't see it). Default `false` |
 | `rubric` | yes | the scoring items (§3) |
+| `penalties` | no | whole-score deductions (§3a). Default none |
 
 Do **not** write `id`, `version`, `image` or `source` — the system numbers Versions and checks with its own Runner (they are ignored with a notice).
 
-Ids (`steps[].id`, case ids, hint ids, rubric ids) match `^[A-Za-z0-9_-]{1,64}$` and are unique within their list.
+Ids (`steps[].id`, case ids, hint ids, rubric ids, penalty ids) match `^[A-Za-z0-9_-]{1,64}$` and are unique within their list.
 
 ## 2. `steps`
 
@@ -107,6 +108,19 @@ Examples: `"build.ok"`, `"build.warnings == 0"`, `"io.all_pass"`, `"io.passed >=
 
 Prefer automatic points for anything a test can decide; keep manual points for design and explanation the tests can't see.
 
+## 3a. `penalties`
+
+A penalty takes a share off the submission's **whole score** — automatic and the instructor's points together — when its condition holds. Use it only when the lab sheet says so (e.g. every Project Milestone: code that builds with warnings loses 20%).
+
+```json
+"penalties": [ { "id": "warnings", "label": "คอมไพล์แล้วมี warning", "when": "build.warnings >= 1", "percent": 20 } ]
+```
+
+- Keys: `id`, `label` (Thai — the Student and the reviewer read it), `when` (**one** condition, same grammar as §3), `percent` (more than 0, at most 100). Any other key is an error.
+- `when` may refer to `warnings` only on a `build` step that counts them — never a build with `count_warnings: false`.
+- Several penalties that hold multiply: 20% and 10% leave 0.8 × 0.9 = 72%.
+- The instructor cannot waive a penalty; a wrong one is fixed by uploading a new Version.
+
 ## 4. `hints`
 
 A hint is an observation about the code shown to the reviewer — it **never changes a score**. On the review page each hint is listed **under the rubric item it names**, with the lines that raised it, so the reviewer scores that item without hunting through the code.
@@ -151,6 +165,7 @@ Fixtures are sample submissions the platform checks exactly like a Student's bef
 | `hints` | **every** hint id raised, in the order the hints appear in `pack.json` (an exact list) |
 | `auto_score.<rubric id>` | the automatic points that item earned |
 | `auto_total` | the sum of automatic points |
+| `penalties` | **every** penalty id that applies, in `pack.json` order (an exact list; `[]` = none) |
 | `tail_comment` | the extracted tail comment text (only with `show_tail_comment: true`; `""` = none) |
 
 Values must match exactly (lists in order). A misspelled path never matches.
@@ -163,6 +178,7 @@ Values must match exactly (lists in order). A misspelled path never matches.
 4. Every hint has exactly one of `match`/`absent`/`special` and a `rubric` that is an existing rubric id; its label uses the same words as that item's `manual.label`.
 5. A rubric item that asks for a tail comment → `show_tail_comment: true` and a `no-tail-comment` hint linked to it.
 6. Work out each fixture's result by hand against every case: output lines after normalising, warnings under the exact build flags, which hints its code (comments and strings removed) raises, and the automatic points per item. `00_solution.cpp` earns every automatic point with `"hints": []`.
-7. No `id` / `version` / `image` / `source`; all labels Thai; JSON valid (escaped backslashes, no trailing commas).
+7. Every penalty's `when` is one valid condition (warnings only on a build that counts them) and `0 < percent ≤ 100`; the fixtures assert `penalties` (`00_solution.cpp`: `[]`).
+8. No `id` / `version` / `image` / `source`; all labels Thai; JSON valid (escaped backslashes, no trailing commas).
 
 Answer with each file in full, then a short table: fixture → what it demonstrates → expected `auto_total` and hints.

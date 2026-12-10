@@ -36,6 +36,7 @@ describe("labResultsCsv", () => {
       isLate: false,
       status: "queued" as const,
       autoTotal: null,
+      penalties: [],
       autoScores: null,
       scores: {},
       comment: "",

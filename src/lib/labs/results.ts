@@ -1,7 +1,8 @@
 // One Lab's results as CSV for staff (#163, SPEC_Lab_Grader §8): a row per
 // Student on the roster with their Counted Lab Submission — when, late, each
 // rubric item's points (automatic + manual), the automatic and manual totals,
-// the total, the review state and the comment. `labResultsCsv` is pure; the
+// the Pack Penalties applied (#214), the total after them, the review state and
+// the comment. `labResultsCsv` is pure; the
 // loader reads what the review table reads plus the per-item scores.
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
@@ -11,6 +12,7 @@ import { csvText } from "@/lib/csv"
 import { manualTotal, reviewState, type ManualScores, type ReviewState } from "./manual"
 import { listManualReviews } from "./manual-repository"
 import type { LabPack } from "./pack"
+import { penaltiesApplied, penaltyText } from "./penalty"
 import type { LabDetail } from "./repository"
 import { versionPack } from "./review-loader"
 import type { RosterStudent } from "./review"
@@ -24,6 +26,7 @@ export interface LabResultRow extends RosterStudent {
     isLate: boolean
     status: LabSubmissionStatus
     autoTotal: number | null
+    penalties: string[]
     /** Rubric id → automatic points (null until checked). */
     autoScores: Record<string, number> | null
     scores: ManualScores
@@ -53,6 +56,7 @@ export function labResultsCsv(pack: LabPack, rows: LabResultRow[]): string {
     ...pack.rubric.map((r) => `${r.id} ${r.label} (/${r.max})`),
     "อัตโนมัติ",
     "ผู้สอน",
+    "หักคะแนน",
     "รวม",
     "เต็ม",
     "สถานะ",
@@ -77,6 +81,7 @@ export function labResultsCsv(pack: LabPack, rows: LabResultRow[]): string {
       ...pack.rubric.map((r) => item(r.id)),
       num(s && checked ? s.autoTotal : null),
       num(s ? manualTotal(s.pack, s.scores) : null),
+      s ? penaltiesApplied(s.pack, s.penalties).map(penaltyText).join("; ") : "",
       num(s ? labSubmissionScore(s).earned : null),
       String(pack.maxPoints),
       STATE_LABEL[s ? reviewState(s.pack, s, s.scores) : "not-submitted"],
@@ -108,6 +113,7 @@ export async function loadLabResults(db: Queryable, course: CourseKey, lab: LabD
             isLate: sub.isLate,
             status: sub.status,
             autoTotal: sub.autoTotal,
+            penalties: sub.penalties,
             autoScores: sub.status === "checked" && sub.result ? sub.result.auto_score : null,
             scores: review?.scores ?? {},
             comment: review?.comment ?? "",

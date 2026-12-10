@@ -122,9 +122,12 @@ export function fakeLabRunner(
  * Its default expectation passes on `fakeLabRunner()` (every step exit 0);
  * `{ "steps.io.passed": 3 }` fails there (no output matches).
  */
-export function samplePackZip(expected: Record<string, unknown> = { "steps.build.ok": true }): Uint8Array {
+export function samplePackZip(
+  expected: Record<string, unknown> = { "steps.build.ok": true },
+  packJson: Record<string, unknown> = samplePackJson()
+): Uint8Array {
   return zipPack({
-    "pack.json": samplePackJson(),
+    "pack.json": packJson,
     "overlay/check.cpp": "// the unit tests\n",
     "fixtures/01.cpp": "int main() {}\n",
     "fixtures/expected.json": { "01.cpp": expected },
