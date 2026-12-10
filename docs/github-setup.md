@@ -18,11 +18,11 @@ ones seen in December 2026.
 
 ## 2. The GitHub App
 
-Organization → **Settings → Developer settings → GitHub Apps → New GitHub App**:
+Organization → **Settings → Developer settings → GitHub Apps → New GitHub App** (`github.com/organizations/<org>/settings/apps`). An App made here belongs to the organization, so the owner's own Developer settings show "No GitHub Apps" — edit it from this page:
 
 | Field | Value |
 |---|---|
-| GitHub App name | e.g. `CE-CodeClass Cyber-OOP-69` (unique on GitHub; Students see it when they authorize) |
+| GitHub App name | e.g. `Cyber-OOP-69` — short, the course's name (unique on GitHub, up to 34 characters; Students see it when they authorize). Renaming later is safe: the platform uses the Client ID and App ID, not the name |
 | Homepage URL | any page about the course |
 | **Redirect URI** (callback) | `{NEXTAUTH_URL}/api/github/callback` — one per place the platform runs, e.g. the VPS `https://…/api/github/callback`, `http://localhost:3000/…` (`npm run dev`), `http://localhost:3300/…` (local Compose). Exact match, no trailing `/` |
 | Allow wildcard matching | **off** |
