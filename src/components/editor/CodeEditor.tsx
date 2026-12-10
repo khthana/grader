@@ -22,6 +22,8 @@ interface CodeEditorProps {
   starterCode?: string
   problemType?: ProblemType
   language?: string
+  /** Show "you may resubmit until the Close Date" beside the buttons (#222). */
+  resubmitNotice?: boolean
 }
 
 function useEditorPrefs() {
@@ -115,7 +117,7 @@ function SettingsPopover({
   )
 }
 
-export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode = "", problemType = "io", language = DEFAULT_LANGUAGE }: CodeEditorProps) {
+export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode = "", problemType = "io", language = DEFAULT_LANGUAGE, resubmitNotice = false }: CodeEditorProps) {
   const key = draftKey ?? `editor-code-${problemId}`
   // Seed from the saved draft, falling back to starter code. Lazy init covers
   // mount; the render-time adjustment below reloads when the problem (key) or
@@ -230,7 +232,7 @@ export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode 
           หมดเวลาส่งงานแล้ว — ไม่สามารถส่งคำตอบได้อีก
         </div>
       ) : (
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button
             onClick={() => handleGrade("run")}
             disabled={isLoading || !code.trim()}
@@ -247,6 +249,11 @@ export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode 
           >
             {isLoading && activeMode === "submit" ? "กำลังส่ง..." : "ส่งคำตอบ"}
           </button>
+          {resubmitNotice && (
+            <p className="self-center text-xs text-slate-500">
+              ส่งใหม่ได้ไม่จำกัดจนถึงวันปิดรับ — ระบบนับคะแนนจากการส่งครั้งล่าสุด
+            </p>
+          )}
         </div>
       )}
 

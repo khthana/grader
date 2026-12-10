@@ -10,6 +10,7 @@ import { canSeeWeek } from "@/lib/problems/problem-access"
 import { problemMaxScore } from "@/lib/problems/score"
 import { sampleTestCases } from "@/lib/problems/student-view"
 import { submissionWindow } from "@/lib/problems/submission-window"
+import { resubmitHints } from "@/lib/problems/resubmit"
 import { getWeekByNo } from "@/lib/weeks/repository"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { getLastSubmission } from "@/lib/submissions/repository"
@@ -79,6 +80,12 @@ export default async function CourseProblemPage({ params }: PageProps) {
   const pointsMax = problemMaxScore(problem)
   const effectiveScore = lastSubmission?.manualScore ?? lastSubmission?.pointsEarned ?? null
   const coursePath = buildCoursePath(slug)
+  const hints = resubmitHints({
+    staff: isPrivileged,
+    window: deadlineState,
+    score: effectiveScore,
+    max: pointsMax,
+  })
 
   return (
     <div className="flex flex-col gap-6 font-thai">
@@ -104,6 +111,7 @@ export default async function CourseProblemPage({ params }: PageProps) {
               ส่งช้า
             </span>
           )}
+          {hints.onScore && <span className="font-normal">· ส่งใหม่ได้</span>}
         </div>
       )}
 
@@ -175,6 +183,7 @@ export default async function CourseProblemPage({ params }: PageProps) {
           starterCode={problem.starterCode || ""}
           problemType={problem.problemType}
           language={problem.language}
+          resubmitNotice={hints.notice}
         />
       </div>
     </div>
