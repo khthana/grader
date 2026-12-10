@@ -55,7 +55,7 @@ describe("buildProblemDraft — create (#83)", () => {
     expect(r.draft.title).toBe("Sum")
     expect(r.draft.description).toBe("d")
     expect(r.draft.language).toBe("python")
-    expect(r.draft.score).toBe(25) // 15 + default 10
+    expect(r.draft.score).toBe(16) // 15 + default 1
     expect(r.draft.testCases).toEqual(IO_CASES)
   })
 

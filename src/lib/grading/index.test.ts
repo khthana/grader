@@ -79,14 +79,14 @@ describe("gradeSubmission", () => {
     expect(result.pointsMax).toBe(30)
   })
 
-  it("io test-case score defaults to 10 when unset", async () => {
+  it("io test-case score defaults to 1 when unset", async () => {
     const problem = ioProblem({
       testCases: [{ id: 1, input: "", expectedOutput: "A", isHidden: false }],
     })
     const runner = fakeRunner({ testCases: () => [pass(1, "A")] })
     const result = await gradeSubmission(problem, "print('A')", runner)
-    expect(result.pointsEarned).toBe(10)
-    expect(result.pointsMax).toBe(10)
+    expect(result.pointsEarned).toBe(1)
+    expect(result.pointsMax).toBe(1)
   })
 
   describe("unit mode — Unit Check (#169)", () => {

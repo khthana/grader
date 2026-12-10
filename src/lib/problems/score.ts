@@ -5,7 +5,9 @@ import type { ProblemType } from "./problem-type"
 // so the max is the problem's own score. Grading, the problem page, and the
 // problem save path all go through here so the numbers can't drift apart.
 
-export const DEFAULT_TEST_CASE_SCORE = 10
+// 1 point per Test Case: an io Problem is worth as many points as it has
+// cases, while a unit Problem keeps its own score (default 10).
+export const DEFAULT_TEST_CASE_SCORE = 1
 
 export function testCaseScore(score?: number | null): number {
   return score ?? DEFAULT_TEST_CASE_SCORE

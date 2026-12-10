@@ -262,7 +262,8 @@ the client). Problems are course-scoped and managed (created/edited/deleted) by
 Instructor; a TA views them, and reviews and scores their **Submissions** like the Instructor.
 
 ### Test Case
-An input/expected-output pair belonging to an **I/O Problem**. Carries a `score` (points),
+An input/expected-output pair belonging to an **I/O Problem**. Carries a `score` (points — 1 by default,
+so an I/O Problem is worth as many points as it has Test Cases),
 an `is_hidden` flag and a `sort_order`. A **hidden** Test Case's content (input and expected
 output) is never shown to Students — it exists so a Student can't hand the tests to an LLM, not
 to stop them testing: every case, hidden or not, runs on both a test run (รันทดสอบ) and a

@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS test_cases (
   input           TEXT NOT NULL DEFAULT '',
   expected_output TEXT NOT NULL DEFAULT '',
   is_hidden       BOOLEAN NOT NULL DEFAULT FALSE,
-  score           INTEGER NOT NULL DEFAULT 10,
+  score           INTEGER NOT NULL DEFAULT 1,  -- 1 point per Test Case (migrate-043)
   sort_order      INTEGER NOT NULL DEFAULT 0
 );
 
