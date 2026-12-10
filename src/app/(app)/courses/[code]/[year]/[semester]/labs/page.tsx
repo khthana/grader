@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { FaPlus } from "react-icons/fa"
+import { FaPlus, FaUsers } from "react-icons/fa"
 import { parseCourseSlug, buildCoursePath } from "@/lib/courses/slug"
 import type { CourseKey } from "@/lib/courses/types"
 import { getFeatureAccess } from "@/lib/courses/server"
@@ -11,6 +11,9 @@ import { labViewer, listStudentLabs } from "@/lib/labs/student-access"
 import { FixturesStatusBadge } from "@/components/labs/FixturesStatusBadge"
 import { LabWindowStateBadge } from "@/components/labs/LabWindowStateBadge"
 import { formatInstant } from "@/lib/time/format"
+import { courseHasTeams, getTeamOf } from "@/lib/teams/repository"
+import { studentTeamView } from "@/lib/teams/student-view"
+import { StudentTeamCard } from "@/components/teams/StudentTeamCard"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string }>
@@ -37,13 +40,22 @@ export default async function CourseLabsPage({ params }: PageProps) {
           <h1 className="text-2xl font-semibold text-primary">Lab</h1>
           <p className="mt-0.5 text-sm text-slate-500">{code} · {formatTerm(slug)}</p>
         </div>
-        <Link
-          href={`${coursePath}/labs/new`}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover"
-        >
-          <FaPlus className="h-3 w-3" />
-          อัปโหลด Lab Pack
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`${coursePath}/labs/teams`}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100"
+          >
+            <FaUsers className="h-3.5 w-3.5" />
+            ทีม
+          </Link>
+          <Link
+            href={`${coursePath}/labs/new`}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-white transition hover:bg-primary-hover"
+          >
+            <FaPlus className="h-3 w-3" />
+            อัปโหลด Lab Pack
+          </Link>
+        </div>
       </div>
       {labs.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
@@ -80,13 +92,17 @@ export default async function CourseLabsPage({ params }: PageProps) {
 
 async function StudentLabs({ slug, userId }: { slug: CourseKey; userId: number }) {
   const coursePath = buildCoursePath(slug)
-  const labs = await listStudentLabs(getDb(), slug, userId, new Date())
+  const db = getDb()
+  const labs = await listStudentLabs(db, slug, userId, new Date())
+  const team = await getTeamOf(db, slug, userId)
+  const anyTeams = team !== null || (await courseHasTeams(db, slug))
   return (
     <div className="font-thai">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-primary">Lab</h1>
         <p className="mt-0.5 text-sm text-slate-500">{slug.code} · {formatTerm(slug)}</p>
       </div>
+      <StudentTeamCard team={team && studentTeamView(team, userId)} courseHasTeams={anyTeams} />
       {labs.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
           ยังไม่มี Lab ที่เปิดรับงาน

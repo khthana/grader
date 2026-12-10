@@ -50,6 +50,9 @@ export type LogAction =
   | "material.publish"
   | "github.link"
   | "github.unlink"
+  | "team.create"
+  | "team.move"
+  | "team.remove"
 
 export interface LogInput {
   actorId?: number | null

@@ -33,6 +33,8 @@ Core: `users`, `roles`, `user_roles`, `user_logs`.
 
 GitHub (ADR 0018, #209): `github_links` — PK `user_id` → users `ON DELETE CASCADE`, `github_id BIGINT UNIQUE` (one GitHub account per user), `github_login`, `linked_at`. Global per user, not per course; no token column — the OAuth token is never stored (`migrate-042-github-links.sql`).
 
+Teams (#211, `migrate-044-teams.sql`): `teams` — `id SERIAL`, course FK `ON DELETE CASCADE`, `team_no` (`UNIQUE` per course, numbered after the course's highest). `team_members` — PK `(team_id, user_id)`, `team_id` → teams `ON DELETE CASCADE`, plus the course columns with `UNIQUE (course_code, course_year, course_semester, user_id)` = a Student is in at most one Team per Course. A Team left with no members is deleted.
+
 Course domain — **natural composite PKs, no surrogate `id`:**
 - `courses` — PK `(code, year, semester)`. `year` is Thai Buddhist year (e.g. 2567). `semester` ∈ {1,2} — new Courses only (#153; `term.ts#SEMESTERS`, stored rows untouched). **`language TEXT NOT NULL DEFAULT 'python'`** — the course's programming language (#63); problems inherit it. **`disabled_features TEXT[] NOT NULL DEFAULT '{}'`** — the switched-off **Course Features** (#123; empty = all on). **`graded_quiz_scale_to NUMERIC(6,2) DEFAULT 10`, `graded_quiz_drop_lowest INTEGER DEFAULT 0`** — the Graded Quiz Category Score setting (#146).
 - `graded_quizzes.kind` — `quiz` | `exit` (Exit Ticket, #194), default `quiz`, fixed at first import; what differs by kind is `graded-quizzes/kind.ts#kindRules`. An Exit Ticket is never graded (#195): its short questions are stored `notScored` with 0 points (set by the parser), so scoring, the review queue + review route, release warnings and the Student View read that flag; the Gradebook / Scorebook / Category Score (`scores-loader.ts`) keep only kinds that count toward the grade. Added by an `ALTER … ADD COLUMN IF NOT EXISTS` in schema.sql (`setup-db` re-applies it on every `up`).
@@ -114,6 +116,8 @@ GET        /api/courses/[code]/[year]/[semester]/problems/[pid]/submissions
 GET/PUT    /api/courses/[code]/[year]/[semester]/problems/[pid]/submissions/[sid]
 GET/POST   /api/courses/[code]/[year]/[semester]/students
 PUT/DELETE /api/courses/[code]/[year]/[semester]/students/[userId]
+GET/POST   /api/courses/[code]/[year]/[semester]/teams                         (mutate, feature lab — #211: GET `{ teams }`; POST `{ text }` one Team per line of Student ids → `{ created: teamNo[], problems: [{ lineNo, line, reason }] }`; logs `team.create`)
+PUT        /api/courses/[code]/[year]/[semester]/teams/members/[userId]        (mutate, feature lab — `{ teamId }` moves an enrolled Student into that Team, `{ teamId: null }` takes them out; 400 with the rule's reason; logs `team.move` / `team.remove`)
 GET        /api/courses/[code]/[year]/[semester]/students/github-usernames     (staff, feature lab — the enrolled Students' linked usernames as `text/plain`, one per line, for `scripts/github-invite.ts`, #210)
 DELETE     /api/courses/[code]/[year]/[semester]/students/[userId]/github      (mutate, feature lab — unlink an enrolled Student's GitHub Link, #209; logs `github.unlink`)
 POST       /api/courses/[code]/[year]/[semester]/students/import

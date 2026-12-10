@@ -58,6 +58,7 @@ export const COURSE_PAGES = [
   "graded-quizzes/[gid]/students/[userId]",
   "labs",
   "labs/new",
+  "labs/teams", // before "labs/[lid]", which it would also match
   "labs/[lid]",
   "labs/[lid]/review",
   "labs/[lid]/review/[userId]",
@@ -103,6 +104,7 @@ const COURSE_SEGMENT_LABELS: Record<string, string> = {
   edit: "แก้ไข",
   submissions: "การส่งงาน",
   projector: "หน้าฉายรหัส",
+  teams: "ทีม",
 }
 
 // A section's `new` page, named for what it makes.
