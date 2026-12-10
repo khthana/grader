@@ -202,6 +202,17 @@ export function RosterTable({
             ))}
           </select>
           <span className="text-sm text-slate-400">ทั้งหมด {data.total} คน</span>
+          {showGitHub && (
+            // The linked usernames, one per line, for scripts/github-invite.ts (#210).
+            <a
+              href={`/api/courses/${courseSlug}/students/github-usernames`}
+              download
+              title="ไฟล์ข้อความ ชื่อผู้ใช้ GitHub ที่ผูกแล้ว บรรทัดละคน — ใช้กับสคริปต์เชิญเข้า organization"
+              className="flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+            >
+              <FaGithub className="h-3.5 w-3.5" /> รายชื่อ GitHub
+            </a>
+          )}
           {canMutate && (
             <>
               <button

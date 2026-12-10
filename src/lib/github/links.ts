@@ -3,6 +3,7 @@
 // One account per user, one user per account; a linked Student cannot switch
 // to another account by themselves (staff remove the link first).
 import type { Queryable } from "@/lib/db"
+import type { CourseKey } from "@/lib/courses/types"
 
 export interface GitHubAccount {
   /** GitHub's fixed account number (never changes, unlike the username). */
@@ -90,6 +91,19 @@ export async function listGitHubLinks(db: Queryable, userIds: number[]): Promise
   )
   for (const r of rows) links.set(r.user_id, toLink(r))
   return links
+}
+
+// The linked usernames of a course's enrolled Students (#210) — the list staff
+// download to invite into the organization. Sorted case-insensitively.
+export async function listCourseGitHubLogins(db: Queryable, key: CourseKey): Promise<string[]> {
+  const { rows } = await db.query<{ github_login: string }>(
+    `SELECT g.github_login
+       FROM github_links g
+       JOIN enrollments e ON e.user_id = g.user_id
+      WHERE e.course_code = $1 AND e.course_year = $2::int AND e.course_semester = $3::int`,
+    [key.code, key.year, key.semester]
+  )
+  return rows.map((r) => r.github_login).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
 }
 
 // Who is offered the "ผูกบัญชี GitHub" button (ADR 0018): Students send

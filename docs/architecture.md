@@ -114,6 +114,7 @@ GET        /api/courses/[code]/[year]/[semester]/problems/[pid]/submissions
 GET/PUT    /api/courses/[code]/[year]/[semester]/problems/[pid]/submissions/[sid]
 GET/POST   /api/courses/[code]/[year]/[semester]/students
 PUT/DELETE /api/courses/[code]/[year]/[semester]/students/[userId]
+GET        /api/courses/[code]/[year]/[semester]/students/github-usernames     (staff, feature lab — the enrolled Students' linked usernames as `text/plain`, one per line, for `scripts/github-invite.ts`, #210)
 DELETE     /api/courses/[code]/[year]/[semester]/students/[userId]/github      (mutate, feature lab — unlink an enrolled Student's GitHub Link, #209; logs `github.unlink`)
 POST       /api/courses/[code]/[year]/[semester]/students/import
 GET        /api/courses/[code]/[year]/[semester]/students/export
