@@ -312,10 +312,10 @@ definition; the stored **Submission** keeps full results for staff.
 A Student's attempt at a **Problem**. Records the code, `submitted_at`, `points_earned`
 (from Piston auto-grading), `points_max` (total at submission time), `is_late`, and
 `results` (per-test-case outcome as JSONB). A Student may submit again, as often as they
-like, until the **Close Date**; their latest Submission is the one that counts, and earlier
-ones stay in the history staff see. The course's Instructor or TA may override the auto-grade
+like, until the **Close Date**; their latest Submission is the **Counted Submission** — the
+one that scores and the one staff review — and earlier ones stay in the history staff see. The course's Instructor or TA may override the auto-grade
 via `manual_score`; effective score = `COALESCE(manual_score, points_earned)`.
-Unreviewed submissions count toward the "รอตรวจ" badge on the problem list.
+An unreviewed **Counted Submission** counts toward the "รอตรวจ" badge on the problem list.
 
 ### Due Date (กำหนดส่ง)
 The soft deadline on a **Problem** (`due_at TIMESTAMPTZ NULLABLE`). Submissions after

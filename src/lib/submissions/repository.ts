@@ -143,9 +143,15 @@ export async function countPending(
   problemId: number
 ): Promise<number> {
   const { rows } = await db.query<{ count: string }>(
+    // Unreviewed Counted Submissions only (#223) — an earlier one can't be scored.
     `SELECT COUNT(*)::text AS count
-     FROM submissions
-     WHERE problem_id = $1::int AND reviewed_at IS NULL`,
+     FROM submissions s
+     JOIN (
+       SELECT user_id, MAX(submitted_at) AS last_at
+       FROM submissions WHERE problem_id = $1::int
+       GROUP BY user_id
+     ) latest ON latest.user_id = s.user_id AND s.submitted_at = latest.last_at
+     WHERE s.problem_id = $1::int AND s.reviewed_at IS NULL`,
     [problemId]
   )
   return Number(rows[0]?.count ?? 0)
@@ -172,9 +178,18 @@ export async function reviewSubmission(
   { manualScore, reviewedBy }: { manualScore: number | null; reviewedBy: number }
 ): Promise<SubmissionRecord | null> {
   const { rows } = await db.query<SubmissionRow>(
+    // Only the Student's Counted Submission is written (#223) — checked in the
+    // same statement, so a Submission arriving meanwhile can't slip past.
     `UPDATE submissions
      SET manual_score = $3, reviewed_by = $4::int, reviewed_at = NOW()
      WHERE id = $1::int AND problem_id = $2::int
+       AND id = (
+         SELECT id FROM submissions
+         WHERE problem_id = $2::int
+           AND user_id = (SELECT user_id FROM submissions WHERE id = $1::int)
+         ORDER BY submitted_at DESC, id DESC
+         LIMIT 1
+       )
      RETURNING ${SUB_COLS}`,
     [id, problemId, manualScore, reviewedBy]
   )
@@ -248,6 +263,7 @@ export async function listSubmissionsForProblem(
   })
 }
 
+// The Counted Submission (submissions/counted.ts) — same keys, in SQL.
 export async function getLastSubmission(
   db: Queryable,
   problemId: number,
@@ -256,7 +272,7 @@ export async function getLastSubmission(
   const { rows } = await db.query<SubmissionRow>(
     `SELECT ${SUB_COLS} FROM submissions
      WHERE problem_id = $1::int AND user_id = $2::int
-     ORDER BY submitted_at DESC
+     ORDER BY submitted_at DESC, id DESC
      LIMIT 1`,
     [problemId, userId]
   )

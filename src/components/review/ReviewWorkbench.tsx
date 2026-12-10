@@ -10,6 +10,7 @@ import type { SubmissionListItem, SubmissionRecord } from "@/lib/submissions/rep
 import type { TestResult } from "@/types"
 import { unitFailureItem, unitFailureLine, unitFailureReason } from "@/lib/grading/unit-text"
 import { fullName } from "@/lib/users/name"
+import { countedByStudent, newestFirst, NOT_COUNTED_MESSAGE } from "@/lib/submissions/counted"
 
 const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false })
 
@@ -54,6 +55,13 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
   const activeWeekNo = activeProblem?.weekNo ?? weekNos[0] ?? null
   const weekProblems = problems.filter((p) => p.weekNo === activeWeekNo)
   const selectedItem = queueItems.find((s) => s.id === sid) ?? null
+  // One row per Student — their Counted Submission (#223); earlier ones are
+  // reachable from the centre panel, read-only.
+  const rows = countedByStudent(queueItems).sort((a, b) => newestFirst(a.counted, b.counted))
+  const selectedRow = rows.find((r) => r.history.some((s) => s.id === sid)) ?? null
+  // Until the queue has the row (loading, refreshing after a save) treat the
+  // selection as counted — the PUT refuses a non-counted one anyway (409).
+  const viewingCounted = !selectedRow || selectedRow.counted.id === sid
 
   const fetchQueue = useCallback(
     (problemId: number) => {
@@ -120,7 +128,7 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
   }
 
   async function handleSave() {
-    if (!pid || !sid || !detail) return
+    if (!pid || !sid || !detail || !viewingCounted) return
     setSaving(true)
     const auto = detail.pointsEarned ?? 0
     const manualScore = auto + bonus
@@ -198,7 +206,7 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
             <span className="text-sm font-medium text-slate-600">รายการส่งงาน</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-              {queueItems.length}
+              {rows.length}
             </span>
           </div>
           {loadingQueue ? (
@@ -207,8 +215,8 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
             <div className="py-10 text-center text-sm text-slate-400">ยังไม่มีการส่งงาน</div>
           ) : (
             <div className="flex flex-col overflow-y-auto">
-              {queueItems.map((s) => {
-                const active = s.id === sid
+              {rows.map(({ counted: s, history }) => {
+                const active = selectedRow?.counted.id === s.id
                 return (
                   <button
                     key={s.id}
@@ -223,7 +231,12 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-700">{fullName({ title: s.studentTitle, name: s.studentName })}</p>
-                      <p className="font-mono text-xs text-slate-400">{s.studentIdCode ?? "–"}</p>
+                      <p className="font-mono text-xs text-slate-400">
+                        {s.studentIdCode ?? "–"}
+                        {history.length > 1 && (
+                          <span className="ml-1.5 font-thai text-slate-500">· ส่ง {history.length} ครั้ง</span>
+                        )}
+                      </p>
                     </div>
                     <div className="shrink-0">
                       {s.reviewedAt ? (
@@ -255,6 +268,26 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
             </div>
           ) : (
             <>
+              {/* Which of this Student's Submissions — earlier ones are view-only (#223). */}
+              {selectedRow && selectedRow.history.length > 1 && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-slate-500">การส่ง</span>
+                  <select
+                    aria-label="เลือกครั้งที่ส่ง"
+                    value={sid ?? ""}
+                    onChange={(e) => selectSubmission(Number(e.target.value))}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {selectedRow.history.map((h, i) => (
+                      <option key={h.id} value={h.id}>
+                        ครั้งที่ {selectedRow.history.length - i} · {fmt(h.submittedAt)}
+                        {i === 0 ? " (นับคะแนน)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Code viewer */}
               <div className="overflow-hidden rounded-xl border border-gray-700 bg-[#1e1e2e]">
                 <div className="flex items-center justify-between border-b border-gray-700/60 px-4 py-2.5">
@@ -407,6 +440,12 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
               </div>
             </div>
 
+            {detail && !viewingCounted ? (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+                {NOT_COUNTED_MESSAGE}
+              </p>
+            ) : (
+            <>
             {/* Bonus stepper */}
             <div className="mb-4 border-b border-gray-100 pb-4">
               <p className="mb-2 text-sm text-slate-500">คะแนนพิเศษจากอาจารย์</p>
@@ -452,9 +491,12 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
                 <span className="ml-1 text-sm font-normal text-slate-400">คะแนน</span>
               </span>
             </div>
+            </>
+            )}
           </div>
 
-          {/* Save button */}
+          {/* Save button — only the Counted Submission is scored (#223). */}
+          {(!detail || viewingCounted) && (
           <button
             type="button"
             onClick={handleSave}
@@ -464,6 +506,7 @@ export function ReviewWorkbench({ problems, courseSlug }: Props) {
             <FaCheck className="h-4 w-4" />
             {saving ? "กำลังบันทึก..." : alreadyReviewed ? "บันทึกการแก้ไข" : "บันทึกผลการตรวจ"}
           </button>
+          )}
         </div>
       </div>
     </div>

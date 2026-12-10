@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db"
 import { courseRoute } from "@/lib/courses/route"
 import { getProblemForCourse } from "@/lib/problems/repository"
 import { getSubmission, reviewSubmission } from "@/lib/submissions/repository"
+import { NOT_COUNTED_MESSAGE } from "@/lib/submissions/counted"
 import { safeLog } from "@/lib/logs"
 import { studentLogName } from "@/lib/labs/review-route"
 
@@ -70,13 +71,18 @@ export const PUT = courseRoute<{
     }
 
     const before = await getSubmission(db, submissionId)
-    // Scoped write: 404 unless this submission belongs to the problem (#72).
+    // Scoped write: 404 unless this submission belongs to the problem (#72);
+    // 409 when it does but is not the Student's Counted Submission (#223) — a
+    // score there would never count. Scores already on earlier ones are kept.
     const submission = await reviewSubmission(db, { id: submissionId, problemId }, {
       manualScore: typeof manualScore === "number" ? manualScore : null,
       reviewedBy: auth.user.id,
     })
-    if (!submission || !before) {
+    if (!before || before.problemId !== problemId) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+    if (!submission) {
+      return NextResponse.json({ error: NOT_COUNTED_MESSAGE }, { status: 409 })
     }
 
     await safeLog(db, {

@@ -86,6 +86,31 @@ describe("PUT …/problems/[pid]/submissions/[sid] — manual score cap (#66)", 
     expect((await put(31)).status).toBe(400)
   })
 
+  it("refuses to score a Submission that is not the Student's Counted Submission (409, #223)", async () => {
+    const earlier = submissionId
+    await put(20) // scored while it still counted — kept, never deleted
+    const latest = (
+      await createSubmission(f.db, {
+        problemId, userId: f.ta.id,
+        courseCode: f.course.code, courseYear: f.course.year, courseSemester: f.course.semester,
+        code: "print(2)", language: "python", pointsEarned: 30, pointsMax: 30, isLate: false, results: [],
+      })
+    ).id
+
+    const logsBefore = (await listLogs(f.db, { action: "problem.score", page: 1, pageSize: 50 })).logs.length
+    const res = await put(10)
+    expect(res.status).toBe(409)
+    expect((await listLogs(f.db, { action: "problem.score", page: 1, pageSize: 50 })).logs).toHaveLength(logsBefore)
+    expect((await getSubmission(f.db, earlier))?.manualScore).toBe(20)
+    expect((await put(null)).status).toBe(409)
+    expect((await getSubmission(f.db, earlier))?.manualScore).toBe(20)
+
+    submissionId = latest
+    expect((await put(25)).status).toBe(200)
+    expect((await getSubmission(f.db, latest))?.manualScore).toBe(25)
+    expect((await listLogs(f.db, { action: "problem.score", page: 1, pageSize: 50 })).logs).toHaveLength(logsBefore + 1)
+  })
+
   it("lets the course's TA score like the Instructor, and logs who changed what", async () => {
     const res = await put(20, f.ta.email)
     expect(res.status).toBe(200)

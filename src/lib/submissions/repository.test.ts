@@ -87,6 +87,40 @@ describe("submission repository", () => {
     expect(await countPending(db, problemId)).toBe(1)
   })
 
+  describe("Counted Submission (#223)", () => {
+    // pg-mem's now() can repeat within a test — pin distinct instants.
+    const at = (id: number, iso: string) =>
+      db.query(`UPDATE submissions SET submitted_at = $2::timestamptz WHERE id = $1::int`, [id, iso])
+
+    it("countPending counts only unreviewed Counted Submissions", async () => {
+      const first = await createSubmission(db, makeSub())
+      const second = await createSubmission(db, makeSub())
+      await at(first.id, "2026-12-01T08:00:00Z")
+      await at(second.id, "2026-12-01T09:00:00Z")
+      expect(await countPending(db, problemId)).toBe(1)
+      await reviewSubmission(db, { id: second.id, problemId }, { manualScore: 5, reviewedBy: instructorId })
+      expect(await countPending(db, problemId)).toBe(0)
+    })
+
+    it("reviewSubmission writes only to the Student's Counted Submission", async () => {
+      const first = await createSubmission(db, makeSub())
+      const second = await createSubmission(db, makeSub())
+      await at(first.id, "2026-12-01T08:00:00Z")
+      await at(second.id, "2026-12-01T09:00:00Z")
+      expect(await reviewSubmission(db, { id: first.id, problemId }, { manualScore: 5, reviewedBy: instructorId })).toBeNull()
+      expect((await getSubmission(db, first.id))?.reviewedAt).toBeNull()
+      expect((await reviewSubmission(db, { id: second.id, problemId }, { manualScore: 5, reviewedBy: instructorId }))?.manualScore).toBe(5)
+    })
+
+    it("getLastSubmission breaks a tie on the same instant by the later id", async () => {
+      const first = await createSubmission(db, makeSub())
+      const second = await createSubmission(db, makeSub())
+      await at(first.id, "2026-12-01T08:00:00Z")
+      await at(second.id, "2026-12-01T08:00:00Z")
+      expect((await getLastSubmission(db, problemId, userId))?.id).toBe(second.id)
+    })
+  })
+
   it("getSubmission returns full record including code and results", async () => {
     const created = await createSubmission(db, makeSub({
       code: "print('hi')", pointsEarned: 5, results: [{ passed: false, testCaseId: 1 }],

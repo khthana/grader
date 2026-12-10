@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { FaCheck, FaClock } from "react-icons/fa"
 import type { SubmissionListItem } from "@/lib/submissions/repository"
 import { fullName } from "@/lib/users/name"
+import { countedByStudent } from "@/lib/submissions/counted"
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("th-TH", {
@@ -110,6 +111,9 @@ export function SubmissionsTable({ courseSlug, problemId, pointsMax }: Submissio
     return () => { active = false }
   }, [courseSlug, problemId])
 
+  // Every Submission is listed; only each Student's Counted Submission is scored (#223).
+  const countedIds = new Set(countedByStudent(submissions).map((r) => r.counted.id))
+
   async function handleOverrideSave(score: number | null) {
     if (!overrideTarget) return
     await fetch(`/api/courses/${courseSlug}/problems/${problemId}/submissions/${overrideTarget.id}`, {
@@ -183,12 +187,18 @@ export function SubmissionsTable({ courseSlug, problemId, pointsMax }: Submissio
                   )}
                 </td>
                 <td className="px-5 py-3 text-right">
-                  <button
-                    onClick={() => setOverrideTarget(s)}
-                    className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-blue-50 hover:text-secondary"
-                  >
-                    ปรับคะแนน
-                  </button>
+                  {countedIds.has(s.id) ? (
+                    <button
+                      onClick={() => setOverrideTarget(s)}
+                      className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-blue-50 hover:text-secondary"
+                    >
+                      ปรับคะแนน
+                    </button>
+                  ) : (
+                    <span className="px-2 py-1 text-xs text-slate-300" title="ให้คะแนนได้ที่การส่งล่าสุดของนักศึกษาคนนี้">
+                      ไม่นับคะแนน
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}
