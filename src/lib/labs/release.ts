@@ -9,7 +9,7 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { groupLabel } from "@/lib/quizzes/windows"
-import { listLabExtensions, type WindowTimes } from "./extensions"
+import { listEffectiveExtensions, type WindowTimes } from "./extensions"
 import type { LabDetail } from "./repository"
 import { loadLabReview } from "./review-loader"
 import { labWindowState, listLabWindows, type LabWindow } from "./windows"
@@ -47,7 +47,7 @@ export async function loadLabReleaseState(
   const pending = rows.filter((r) => r.state === "pending").length
   const windows = await listLabWindows(db, lab.id)
   // Only the roster's — the Students the review table and the Extensions list show.
-  const stored = await listLabExtensions(db, lab.id)
+  const stored = await listEffectiveExtensions(db, course, lab)
   const extensions = rows.flatMap((r) => stored.get(r.userId) ?? [])
   return { releasedAt: lab.releasedAt, warnings: labReleaseWarnings({ windows, extensions, pending }, now) }
 }

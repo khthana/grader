@@ -37,6 +37,8 @@ Teams (#211, `migrate-044-teams.sql`): `teams` — `id SERIAL`, course FK `ON DE
 
 GitHub sends (#215, `migrate-047-github-submissions.sql`): `lab_submissions.team_id` (→ teams `ON DELETE SET NULL`), `repo_owner`, `repo_name`, `tag_name`, `commit_sha` — the commit the tag pointed at when sent; NULL for an upload. `lab_submission_members` — PK `(submission_id, user_id)`, both `ON DELETE CASCADE`: whose a submission is (the Team's members when sent, or the uploader); `lab_submissions.user_id` is the sender. A Student's submissions and Counted Lab Submission are read through it.
 
+Team Extensions (#218, `migrate-048-lab-team-extensions.sql`): `lab_team_extensions` — PK `(lab_id, team_id)`, both `ON DELETE CASCADE`, the window + `reason`, `set_by`, `set_at` (as `lab_extensions`, per Team).
+
 Project Milestone flag (#213, `migrate-046-project-category.sql`): `labs.category` `'lab'` | `'project'` (default `'lab'`, CHECK); `courses.project_scale_to` / `project_drop_lowest` — the Project Category Score setting beside `lab_scale_to` / `lab_drop_lowest`.
 
 Course domain — **natural composite PKs, no surrogate `id`:**
@@ -189,6 +191,8 @@ GET/POST   /api/courses/[code]/[year]/[semester]/labs/[lid]/reset               
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/results.csv         (manager; one Lab's results)
 GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/extensions          (manager; Lab Extensions + roster)
 PUT/DELETE /api/courses/[code]/[year]/[semester]/labs/[lid]/extensions/[userId] (manager; { opensAt, dueAt?, closesAt, reason } — 409 opening on unpassed Fixtures)
+GET        /api/courses/[code]/[year]/[semester]/labs/[lid]/team-extensions     (manager; Team Extensions + the course's Teams, #218)
+PUT/DELETE /api/courses/[code]/[year]/[semester]/labs/[lid]/team-extensions/[teamId] (manager; as a Student's — 400 unless a Project Milestone)
 ```
 
 Non-course-scoped (auth via `getUserFromRequest`, not admin-gated):

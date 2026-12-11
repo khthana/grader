@@ -63,7 +63,7 @@ export const PUT = courseRoute<Params>({ feature: "lab" }, async (req, auth, par
     targetId: lab.id,
     detail: extensionLogDetail(student, merged.extension),
   })
-  return extensionsResponse(db, auth.course, lab.id, now)
+  return extensionsResponse(db, auth.course, lab, now)
 })
 
 /** Remove one Student's Lab Extension — their Group's window applies again. 404 when they have none. */
@@ -81,5 +81,5 @@ export const DELETE = courseRoute<Params>({ feature: "lab" }, async (_req, auth,
     targetId: lab.id,
     detail: extensionLogDetail(student, null),
   })
-  return extensionsResponse(db, auth.course, lab.id, new Date())
+  return extensionsResponse(db, auth.course, lab, new Date())
 })

@@ -595,7 +595,7 @@ The points **Course staff** give by hand for the manual part of one rubric item 
 When a **Lab** takes **Lab Submissions** from one **Group** (or from Students with no Group): an opening instant, a **Due Date** and a **Close Date**, read by the same **Submission Window** rule as a Problem. A Student sees the Lab once their current Group's Lab Window has opened; it can open only on a **Lab Version** whose **Fixtures** all passed. The Lab's **Week** is a label only — **Released Week** does not gate it.
 
 ### Lab Extension (ขยายเวลาส่ง Lab)
-A **Lab Window** set for one Student, with a reason, that replaces their Group's for that **Lab** (illness, moving to another lab day).
+A **Lab Window** set for one Student, with a reason, that replaces their Group's for that **Lab** (illness, moving to another lab day). On a **Project Milestone** staff may give one to a whole **Team** instead: every member is judged by the Team's, over their Group's and over a member's own.
 _Avoid_: make-up (that is a Graded Quiz's **Make-up Sitting**)
 
 ### Lab Result Release (การประกาศผล Lab)

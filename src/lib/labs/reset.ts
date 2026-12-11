@@ -30,6 +30,8 @@ export async function resetLab(db: Queryable, labId: number): Promise<{ windows:
   await db.query(`DELETE FROM lab_manual_scores WHERE ${ofLab}`, [labId])
   await db.query(`DELETE FROM lab_submissions WHERE lab_id = $1::int`, [labId])
   const extensions = await db.query(`DELETE FROM lab_extensions WHERE lab_id = $1::int RETURNING user_id`, [labId])
+  // A Team's Extension (#218) counts as one.
+  const teamExtensions = await db.query(`DELETE FROM lab_team_extensions WHERE lab_id = $1::int RETURNING team_id`, [labId])
   const windows = await db.query(`DELETE FROM lab_windows WHERE lab_id = $1::int RETURNING group_key`, [labId])
-  return { windows: windows.rows.length, extensions: extensions.rows.length }
+  return { windows: windows.rows.length, extensions: extensions.rows.length + teamExtensions.rows.length }
 }

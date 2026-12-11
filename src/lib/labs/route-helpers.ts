@@ -5,7 +5,17 @@ import { parseId } from "@/lib/quizzes/route-helpers"
 import { parseLabPack, type LabPackResult } from "./pack"
 import { getLabForCourse } from "./repository"
 import { listLiveRoster } from "@/lib/graded-quizzes/live"
-import { extensionRows, listLabExtensions, withGroupLabel } from "./extensions"
+import {
+  extensionRows,
+  listLabExtensions,
+  listTeamExtensions,
+  overriddenByTeam,
+  teamExtensionRows,
+  withGroupLabel,
+  type LabTeamOption,
+} from "./extensions"
+import { listTeams, type Team } from "@/lib/teams/repository"
+import { fullName } from "@/lib/users/name"
 
 /** A Lab Pack zip an instructor may upload. The pack's files themselves are checked by `parseLabPack`. */
 export const MAX_PACK_BYTES = 20 * 1024 * 1024
@@ -58,10 +68,27 @@ export function parseWeekField(value: FormDataEntryValue | null): { ok: true; we
 }
 
 /** The Lab's Extensions + the roster to pick a Student from — what every Lab Extension route answers (#164). */
-export async function extensionsResponse(db: Queryable, course: CourseKey, labId: number, now: Date) {
+export async function extensionsResponse(db: Queryable, course: CourseKey, lab: { id: number; category: string }, now: Date) {
   const roster = await listLiveRoster(db, course)
   return NextResponse.json({
-    extensions: extensionRows(roster, await listLabExtensions(db, labId), now),
+    extensions: extensionRows(roster, await listLabExtensions(db, lab.id), now, await overriddenByTeam(db, course, lab)),
     students: roster.map(withGroupLabel),
+  })
+}
+
+/** A Team as the Team Extensions list names it (#218). */
+export const labTeamOption = (t: Team): LabTeamOption => ({
+  teamId: t.id,
+  teamNo: t.teamNo,
+  members: t.members.map((m) => `${m.sid ? `${m.sid} ` : ""}${fullName({ title: m.title, name: m.name })}`).join(", "),
+  groupLabel: [...new Set(t.members.map((m) => m.groupLabel))].join(", "),
+})
+
+/** A Lab's Team Extensions (#218) and the course's Teams to choose from. */
+export async function teamExtensionsResponse(db: Queryable, course: CourseKey, labId: number, now: Date) {
+  const teams = (await listTeams(db, course)).map(labTeamOption)
+  return NextResponse.json({
+    extensions: teamExtensionRows(teams, await listTeamExtensions(db, labId), now),
+    teams,
   })
 }

@@ -760,3 +760,18 @@ CREATE INDEX IF NOT EXISTS lab_submission_members_user ON lab_submission_members
 INSERT INTO lab_submission_members (submission_id, user_id)
 SELECT id, user_id FROM lab_submissions
 WHERE id NOT IN (SELECT submission_id FROM lab_submission_members);
+
+-- A Team's Lab Extension (#218): on a Project Milestone, one window with a
+-- reason for every member of the Team — it replaces their Group's window and
+-- any member's own Lab Extension (labs/extensions.ts#effectiveExtension).
+CREATE TABLE IF NOT EXISTS lab_team_extensions (
+  lab_id     INTEGER     NOT NULL REFERENCES labs(id) ON DELETE CASCADE,
+  team_id    INTEGER     NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  opens_at   TIMESTAMPTZ NOT NULL,
+  due_at     TIMESTAMPTZ,
+  closes_at  TIMESTAMPTZ NOT NULL,
+  reason     TEXT        NOT NULL,
+  set_by     INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+  set_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (lab_id, team_id)
+);

@@ -8,7 +8,7 @@ import { manualItems, type ManualItem } from "./manual"
 import { listManualHistory, listManualReviews } from "./manual-repository"
 import type { LabPack } from "./pack"
 import { currentVersionOf, type LabDetail } from "./repository"
-import { listLabExtensions } from "./extensions"
+import { listEffectiveExtensions } from "./extensions"
 import { reviewRows, studentReview, type ReviewRow, type StudentReview } from "./review"
 import { getLabSubmission, listCountedSubmissions, listLabSubmissions, listSubmissionResults } from "./submissions"
 
@@ -34,7 +34,7 @@ export async function loadLabReview(db: Queryable, course: CourseKey, lab: LabDe
   )
   return {
     items: manualItems(currentVersionOf(lab).pack),
-    rows: reviewRows(roster, counted, (id) => versionPack(lab, id), reviews, new Set((await listLabExtensions(db, lab.id)).keys())),
+    rows: reviewRows(roster, counted, (id) => versionPack(lab, id), reviews, new Set((await listEffectiveExtensions(db, course, lab)).keys())),
   }
 }
 

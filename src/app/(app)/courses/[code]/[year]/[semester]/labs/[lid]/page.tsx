@@ -19,6 +19,7 @@ import { FixturesReport, RecheckWarning } from "@/components/labs/FixturesReport
 import { LabWindows } from "@/components/labs/LabWindows"
 import { LabRelease } from "@/components/labs/LabRelease"
 import { LabExtensions } from "@/components/labs/LabExtensions"
+import { takesTeamExtensions } from "@/lib/labs/extensions"
 import { LabStudentPanel } from "@/components/labs/LabStudentPanel"
 import { LabUploadForm } from "@/components/labs/LabUploadForm"
 import { labViewer, resolveStudentLab, studentLabPage } from "@/lib/labs/student-access"
@@ -100,6 +101,7 @@ export default async function LabPage({ params }: PageProps) {
           <Remount>
             <LabWindows courseSlug={courseSlugString(slug)} labId={lab.id} />
             <LabExtensions courseSlug={courseSlugString(slug)} labId={lab.id} />
+            {takesTeamExtensions(lab) && <LabExtensions courseSlug={courseSlugString(slug)} labId={lab.id} team />}
             <LabRelease courseSlug={courseSlugString(slug)} labId={lab.id} />
           </Remount>
           <section className="rounded-xl border border-gray-200 bg-white p-5">

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { extensionOpenRefused, labWindowFor, mergeLabExtension, type LabExtension } from "./extensions"
+import {
+  effectiveExtension,
+  effectiveExtensions,
+  extensionOpenRefused,
+  labWindowFor,
+  mergeLabExtension,
+  type LabExtension,
+  type TeamExtension,
+  type WindowTimes,
+} from "./extensions"
 import { labWindowState, type LabWindow } from "./windows"
 
 const now = new Date("2026-12-02T10:00:00.000Z")
@@ -114,5 +123,35 @@ describe("extensionOpenRefused — the Fixtures gate", () => {
   it("reopening a closed Extension is", () => {
     const stored = ext({ opensAt: h(-10), dueAt: h(-5), closesAt: h(-3) })
     expect(extensionOpenRefused({ fixturesStatus: "failed", recheckStatus: null }, stored, { ...stored, closesAt: h(5) }, now)).toBe(true)
+  })
+})
+
+describe("a Team's Extension (#218)", () => {
+  const at = (h: number) => new Date(now.getTime() + h * 3_600_000)
+  const own = (userId: number): LabExtension => ({ userId, opensAt: at(-1), dueAt: null, closesAt: at(1), reason: "own" })
+  const team: TeamExtension = { teamId: 7, opensAt: at(-2), dueAt: at(2), closesAt: at(3), reason: "team" }
+
+  it("the Team's wins over a member's own; either alone stands", () => {
+    expect(effectiveExtension<WindowTimes>(own(1), team)).toBe(team)
+    expect(effectiveExtension(own(1), null)).toEqual(own(1))
+    expect(effectiveExtension(null, null)).toBeNull()
+  })
+
+  it("every member of a Team with one takes it; other Students keep their own", () => {
+    const map = effectiveExtensions(
+      new Map([
+        [1, own(1)],
+        [3, own(3)],
+      ]),
+      new Map([[7, team]]),
+      [
+        { id: 7, members: [{ userId: 1 }, { userId: 2 }] },
+        { id: 8, members: [{ userId: 3 }] },
+      ]
+    )
+    expect(map.get(1)).toBe(team)
+    expect(map.get(2)).toBe(team)
+    expect(map.get(3)).toEqual(own(3))
+    expect(map.has(4)).toBe(false)
   })
 })

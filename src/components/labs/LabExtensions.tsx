@@ -6,12 +6,20 @@ import { useToast } from "@/components/shell/ToastProvider"
 import { DateTimeField } from "@/components/windows/DateTimeField"
 import { fromTimeDraft, timeDraftsValid, toTimeDraft } from "@/lib/time/input"
 import { formatInstant } from "@/lib/time/format"
-import type { ExtensionRow, LabRosterStudent } from "@/lib/labs/extensions"
+import type { ExtensionRow, LabRosterStudent, LabTeamOption, TeamExtensionRow } from "@/lib/labs/extensions"
 import { fullName } from "@/lib/users/name"
 import { LabWindowStateBadge } from "./LabWindowStateBadge"
 
-type Draft = { userId: string; opensAt: string; dueAt: string; closesAt: string; reason: string }
-const EMPTY: Draft = { userId: "", opensAt: "", dueAt: "", closesAt: "", reason: "" }
+type Draft = { id: string; opensAt: string; dueAt: string; closesAt: string; reason: string }
+const EMPTY: Draft = { id: "", opensAt: "", dueAt: "", closesAt: "", reason: "" }
+
+/** One row of either list: a Student's Extension or a Team's (#218). */
+type Row = Omit<ExtensionRow, keyof LabRosterStudent | "byTeam"> & { id: number; who: string; groupLabel: string; byTeam?: boolean }
+type Option = { id: number; text: string }
+type StudentBody = { extensions: ExtensionRow[]; students: LabRosterStudent[] }
+type TeamBody = { extensions: TeamExtensionRow[]; teams: LabTeamOption[] }
+
+const teamName = (t: LabTeamOption) => `ทีม ${t.teamNo} · ${t.members}`
 
 const input = "rounded-md border border-gray-300 px-2 py-1 text-sm"
 const label = (s: { idCode: string | null; title: string | null; name: string }) =>
@@ -19,21 +27,27 @@ const label = (s: { idCode: string | null; title: string | null; name: string })
 
 /**
  * Lab Extensions (#164): a window for one Student, with a reason, replacing
- * their Group's — set, edit, remove. Opening one needs the current Version's
- * Fixtures to have passed (the route answers 409 otherwise).
+ * their Group's — set, edit, remove. `team` (#218, a Project Milestone): the
+ * same for a whole Team, every member judged by it. Opening one needs the
+ * current Version's Fixtures to have passed (the route answers 409 otherwise).
  */
-export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId: number }) {
+export function LabExtensions({ courseSlug, labId, team = false }: { courseSlug: string; labId: number; team?: boolean }) {
   const { notify } = useToast()
-  const api = `/api/courses/${courseSlug}/labs/${labId}/extensions`
-  const [rows, setRows] = useState<ExtensionRow[] | null>(null)
-  const [students, setStudents] = useState<LabRosterStudent[]>([])
+  const api = `/api/courses/${courseSlug}/labs/${labId}/${team ? "team-extensions" : "extensions"}`
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [options, setOptions] = useState<Option[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [removing, setRemoving] = useState<ExtensionRow | null>(null)
+  const [removing, setRemoving] = useState<Row | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const apply = (body: { extensions: ExtensionRow[]; students: LabRosterStudent[] }) => {
-    setRows(body.extensions)
-    setStudents(body.students)
+  const apply = (body: StudentBody | TeamBody) => {
+    if ("teams" in body) {
+      setRows(body.extensions.map((r) => ({ ...r, id: r.teamId, who: teamName(r) })))
+      setOptions(body.teams.map((t) => ({ id: t.teamId, text: `${teamName(t)} · ${t.groupLabel}` })))
+    } else {
+      setRows(body.extensions.map((r) => ({ ...r, id: r.userId, who: label(r) })))
+      setOptions(body.students.map((s) => ({ id: s.userId, text: `${label(s)} · ${s.groupLabel}` })))
+    }
   }
 
   useEffect(() => {
@@ -48,9 +62,9 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
     }
   }, [api])
 
-  async function send(userId: string, init: RequestInit, success: string) {
+  async function send(id: string, init: RequestInit, success: string) {
     setBusy(true)
-    const res = await fetch(`${api}/${userId}`, init)
+    const res = await fetch(`${api}/${id}`, init)
     const body = await res.json().catch(() => null)
     setBusy(false)
     if (!res.ok) {
@@ -63,9 +77,9 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
   }
 
   async function save() {
-    if (!draft?.userId) return notify("error", "เลือกนักศึกษา")
+    if (!draft?.id) return notify("error", team ? "เลือกทีม" : "เลือกนักศึกษา")
     const ok = await send(
-      draft.userId,
+      draft.id,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -81,8 +95,8 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
     if (ok) setDraft(null)
   }
 
-  async function remove(row: ExtensionRow) {
-    if (await send(String(row.userId), { method: "DELETE" }, "ยกเลิกการขยายเวลาแล้ว")) setRemoving(null)
+  async function remove(row: Row) {
+    if (await send(String(row.id), { method: "DELETE" }, "ยกเลิกการขยายเวลาแล้ว")) setRemoving(null)
   }
 
   if (!rows) return null
@@ -93,8 +107,12 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
     <section className="rounded-xl border border-gray-200 bg-white p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-medium text-slate-800">ขยายเวลาส่งรายคน</h2>
-          <p className="text-xs text-slate-400">ช่วงเวลาของนักศึกษาคนนั้นแทนช่วงของกลุ่ม — เห็น Lab, ส่งได้ และส่งช้า ตามช่วงนี้</p>
+          <h2 className="font-medium text-slate-800">{team ? "ขยายเวลาส่งทั้งทีม" : "ขยายเวลาส่งรายคน"}</h2>
+          <p className="text-xs text-slate-400">
+            {team
+              ? "ช่วงเวลาของทีมแทนช่วงของกลุ่มและการขยายเวลารายคน — สมาชิกทุกคนเห็น Lab, ส่งได้ และส่งช้า ตามช่วงนี้"
+              : "ช่วงเวลาของนักศึกษาคนนั้นแทนช่วงของกลุ่ม — เห็น Lab, ส่งได้ และส่งช้า ตามช่วงนี้"}
+          </p>
         </div>
         {!draft && (
           <button
@@ -113,7 +131,7 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr>
-                <th className="py-1 pr-3">นักศึกษา</th>
+                <th className="py-1 pr-3">{team ? "ทีม" : "นักศึกษา"}</th>
                 <th className="py-1 pr-3">กลุ่ม</th>
                 <th className="py-1 pr-3">เปิด</th>
                 <th className="py-1 pr-3">กำหนดส่ง</th>
@@ -125,8 +143,8 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.userId} className="border-t border-gray-100 align-top">
-                  <td className="py-1.5 pr-3">{label(r)}</td>
+                <tr key={r.id} className="border-t border-gray-100 align-top">
+                  <td className="py-1.5 pr-3">{r.who}</td>
                   <td className="py-1.5 pr-3">{r.groupLabel}</td>
                   <td className="py-1.5 pr-3">{formatInstant(r.opensAt)}</td>
                   <td className="py-1.5 pr-3">{r.dueAt ? formatInstant(r.dueAt) : "—"}</td>
@@ -134,13 +152,14 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
                   <td className="py-1.5 pr-3 whitespace-pre-wrap">{r.reason}</td>
                   <td className="py-1.5 pr-3">
                     <LabWindowStateBadge state={r.state} />
+                    {r.byTeam && <p className="mt-1 text-xs text-amber-700">ใช้ช่วงของทีมแทน</p>}
                   </td>
                   <td className="space-x-2 py-1.5 whitespace-nowrap">
                     <button
                       disabled={busy}
                       onClick={() =>
                         setDraft({
-                          userId: String(r.userId),
+                          id: String(r.id),
                           opensAt: toTimeDraft(r.opensAt),
                           dueAt: toTimeDraft(r.dueAt),
                           closesAt: toTimeDraft(r.closesAt),
@@ -165,12 +184,12 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
       {draft && (
         <div className="mt-4 space-y-3 rounded-lg border border-gray-200 bg-slate-50 p-3">
           <label className="block text-sm">
-            <span className="mb-1 block text-xs text-slate-500">นักศึกษา</span>
-            <select value={draft.userId} onChange={set("userId")} className={`${input} w-full bg-white`}>
+            <span className="mb-1 block text-xs text-slate-500">{team ? "ทีม" : "นักศึกษา"}</span>
+            <select value={draft.id} onChange={set("id")} className={`${input} w-full bg-white`}>
               <option value="">— เลือก —</option>
-              {students.map((s) => (
-                <option key={s.userId} value={s.userId}>
-                  {label(s)} · {s.groupLabel}
+              {options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.text}
                 </option>
               ))}
             </select>
@@ -222,7 +241,7 @@ export function LabExtensions({ courseSlug, labId }: { courseSlug: string; labId
       {removing && (
         <ConfirmDialog
           title="ยกเลิกการขยายเวลา"
-          message={`${label(removing)} จะกลับไปใช้ช่วงเวลาของ${removing.groupLabel}`}
+          message={`${removing.who} จะกลับไปใช้ช่วงเวลาของ${removing.groupLabel}${team ? " (หรือการขยายเวลารายคน)" : ""}`}
           confirmLabel="ยกเลิกการขยายเวลา"
           onConfirm={() => void remove(removing)}
           onCancel={() => setRemoving(null)}

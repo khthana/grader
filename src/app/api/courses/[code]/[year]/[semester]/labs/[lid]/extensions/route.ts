@@ -11,5 +11,5 @@ export const GET = courseRoute<Params>({ feature: "lab" }, async (_req, auth, { 
   const db = getDb()
   const lab = await resolveLabForManager(db, auth, lid)
   if (lab instanceof NextResponse) return lab
-  return extensionsResponse(db, auth.course, lab.id, new Date())
+  return extensionsResponse(db, auth.course, lab, new Date())
 })

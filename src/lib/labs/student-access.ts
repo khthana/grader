@@ -7,7 +7,7 @@ import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { studentGroupKey } from "@/lib/quizzes/quiz-access"
 import { currentVersionOf, listLabs, type LabDetail } from "./repository"
-import { getLabExtension, labWindowFor, listStudentExtensions } from "./extensions"
+import { getEffectiveExtension, labWindowFor, listStudentEffectiveExtensions } from "./extensions"
 import { findLabForCourse } from "./route-helpers"
 import { getTeamOf } from "@/lib/teams/repository"
 import { isGitHubPack } from "./pack"
@@ -45,7 +45,8 @@ export async function studentLabWindow(
   const lab = await findLabForCourse(db, course, lid)
   if (!lab) return null
   const groupWindow = (await listLabWindows(db, lab.id)).find((w) => w.groupKey === groupKey) ?? null
-  const { window } = labWindowFor(groupWindow, await getLabExtension(db, lab.id, userId), groupKey)
+  // Their Team's Extension (#218), else their own.
+  const { window } = labWindowFor(groupWindow, await getEffectiveExtension(db, course, lab, userId), groupKey)
   return { lab, window, state: labWindowState(window, now) }
 }
 
@@ -101,7 +102,7 @@ export async function listStudentLabs(db: Queryable, course: CourseKey, userId: 
   const labs = await listLabs(db, course)
   const labIds = labs.map((l) => l.id)
   const windows = await listGroupLabWindows(db, labIds, groupKey)
-  const extensions = await listStudentExtensions(db, labIds, userId)
+  const extensions = await listStudentEffectiveExtensions(db, course, labs, userId)
   const items: StudentLabItem[] = []
   for (const lab of labs) {
     const { window } = labWindowFor(windows.get(lab.id) ?? null, extensions.get(lab.id) ?? null, groupKey)
