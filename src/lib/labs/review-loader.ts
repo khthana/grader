@@ -55,7 +55,7 @@ export async function loadStudentReview(
   const submissions = await listLabSubmissions(db, lab.id, userId)
   const selectedId = sid ?? submissions[0]?.id ?? null
   if (sid !== null && !submissions.some((s) => s.id === sid)) return null
-  const record = selectedId === null ? null : await getLabSubmission(db, lab.id, selectedId)
+  const record = selectedId === null ? null : await getLabSubmission(db, lab.id, selectedId, userId)
   return studentReview({
     student,
     roster,

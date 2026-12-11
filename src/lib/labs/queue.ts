@@ -10,7 +10,7 @@ import { checkSubmission } from "./check"
 import { checkFixtures } from "./fixtures"
 import { isRecheck, queueRechecksFor, setRecheckResult } from "./recheck"
 import { applyRegrade, enqueueRegrades, regradeIfBehind } from "./regrade"
-import { filesToCheck } from "./repository-source"
+import { commitsToCount, filesToCheck } from "./repository-source"
 import { getVersionBundle, promoteVersion, setFixturesResult, type PromotedVersion } from "./repository"
 import { RunnerUnavailableError, type LabRunner } from "./runner"
 import { claimNextRun, finishRun, requeueRun, type ClaimedRun, type RunKind } from "./runs"
@@ -107,7 +107,8 @@ async function runSubmission(db: Queryable, runner: LabRunner, run: ClaimedRun, 
   if (!submission) throw new Error("ไม่พบงานที่ส่งนี้แล้ว")
   const bundle = await getVersionBundle(db, run.labVersionId)
   if (!bundle) throw new Error("ไม่พบ Lab Version นี้แล้ว")
-  const check = await checkSubmission(bundle, await filesToCheck(submission, bundle.pack), runner)
+  const files = await filesToCheck(submission, bundle.pack)
+  const check = await checkSubmission(bundle, files, runner, "lab", await commitsToCount(db, submission))
   await withTransaction(async (tx) => {
     if (!(await finishRun(tx, run, { status: "done", result: { auto_total: check.result.auto_total } }, now))) return
     await setSubmissionResult(tx, run.submissionId!, run.labVersionId, check, now)
@@ -121,7 +122,8 @@ async function runRegrade(db: Queryable, runner: LabRunner, run: ClaimedRun, now
   if (!submission) throw new Error("ไม่พบงานที่ส่งนี้แล้ว")
   const bundle = await getVersionBundle(db, run.labVersionId)
   if (!bundle) throw new Error("ไม่พบ Lab Version นี้แล้ว")
-  const check = await checkSubmission(bundle, await filesToCheck(submission, bundle.pack), runner, "regrade")
+  const files = await filesToCheck(submission, bundle.pack)
+  const check = await checkSubmission(bundle, files, runner, "regrade", await commitsToCount(db, submission))
   await withTransaction(async (tx) => {
     if (!(await finishRun(tx, run, { status: "done", result: { auto_total: check.result.auto_total } }, now))) return
     await applyRegrade(tx, run.submissionId!, run.labVersionId, check, now)

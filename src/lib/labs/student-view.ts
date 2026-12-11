@@ -98,6 +98,11 @@ export interface StudentLabResult {
   scoreAfterPenalties: number | null
   /** A GitHub send's required files its commit lacks (#215); empty otherwise. */
   missingFiles: string[]
+  /**
+   * A GitHub send's commits (#216): each member of the Team that sent it, and how
+   * many GitHub tied to no account (they count for no one); null for an upload.
+   */
+  commits: { members: { userId: number; name: string; count: number }[]; unknownAuthor: number } | null
 }
 
 /** A GitHub send's tag and the commit it pointed at when sent (#215); null for an upload. */
@@ -212,8 +217,13 @@ function stepView(step: LabStep, outcome: StepOutcome | undefined, pack: LabPack
   }
 }
 
-/** A checked result as a Student may see it. */
-export function studentLabResult(pack: LabPack, result: LabResult, logs: LabStepLog[] | null): StudentLabResult {
+/** A checked result as a Student may see it; `memberNames` names the Team's members in its commit counts. */
+export function studentLabResult(
+  pack: LabPack,
+  result: LabResult,
+  logs: LabStepLog[] | null,
+  memberNames: Record<number, string> = {}
+): StudentLabResult {
   const byId = new Map((logs ?? []).map((l) => [l.id, l]))
   const hintLabel = new Map(pack.hints.map((h) => [h.id, h.label]))
   return {
@@ -238,6 +248,16 @@ export function studentLabResult(pack: LabPack, result: LabResult, logs: LabStep
         ? labSubmissionScore({ status: "checked", autoTotal: result.auto_total, penalties: resultPenalties(result), pack, scores: {} }).earned
         : null,
     missingFiles: [...(result.missing_files ?? [])],
+    commits: result.commits
+      ? {
+          members: Object.entries(result.commits.by_member).map(([id, count]) => ({
+            userId: Number(id),
+            name: memberNames[Number(id)] ?? "",
+            count,
+          })),
+          unknownAuthor: result.commits.unknown_author,
+        }
+      : null,
   }
 }
 
@@ -288,7 +308,7 @@ export function labSubmissionFor(
     counted: sub.counted,
     commit: sub.commit,
     files: Object.keys(sub.files),
-    result: sub.result ? studentLabResult(pack, sub.result, sub.logs) : null,
+    result: sub.result ? studentLabResult(pack, sub.result, sub.logs, sub.memberNames) : null,
     manual: release ? manualView(pack, sub, release) : null,
     ...(viewer.staff ? { staff: { result: sub.result, logs: sub.logs, error: sub.error } } : {}),
   }

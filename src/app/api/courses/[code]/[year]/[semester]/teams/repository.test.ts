@@ -67,6 +67,7 @@ describe("Team repository registration (#212)", () => {
         repos.get(`${owner}/${name}`.toLowerCase())?.access.includes(login) ?? false,
       resolveTag: async () => null,
       downloadTarball: async () => null,
+      listCommitAuthors: async () => [],
     } satisfies GitHubClient)
   })
 
@@ -160,6 +161,7 @@ describe("Team repository registration (#212)", () => {
       hasRepositoryAccess: async () => false,
       resolveTag: async () => null,
       downloadTarball: async () => null,
+      listCommitAuthors: async () => [],
     })
     const down = await registerAs("66010001", "Cyber-OOP-69/team-1")
     expect(down.status).toBe(502)

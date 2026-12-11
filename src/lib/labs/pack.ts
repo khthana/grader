@@ -200,7 +200,7 @@ export function parseLabPackJson(input: unknown): LabPackJsonResult {
   const showTailComment = input.show_tail_comment ?? false
   if (typeof showTailComment !== "boolean") c.add("show_tail_comment", "show_tail_comment ต้องเป็น true หรือ false")
 
-  const rubric = parseRubric(input.rubric, steps, c)
+  const rubric = parseRubric(input.rubric, steps, !!github, c)
   const rubricIds = new Set(rubric.map((r) => r.id))
   if (Array.isArray(input.hints)) {
     input.hints.forEach((h, i) => {
@@ -480,7 +480,7 @@ function parseHints(raw: unknown, c: Collector): LabHint[] {
   return hints
 }
 
-function parseRubric(raw: unknown, steps: LabStep[], c: Collector): RubricItem[] {
+function parseRubric(raw: unknown, steps: LabStep[], github: boolean, c: Collector): RubricItem[] {
   if (!Array.isArray(raw) || raw.length === 0) {
     c.add("rubric", "rubric ต้องมีอย่างน้อย 1 ข้อ")
     return []
@@ -497,7 +497,7 @@ function parseRubric(raw: unknown, steps: LabStep[], c: Collector): RubricItem[]
     if (!label) c.add(`${path}.label`, "ต้องมี label")
     const max = isPositive(r.max) ? r.max : 0
     if (!max) c.add(`${path}.max`, "max ต้องเป็นจำนวนบวก")
-    const auto = r.auto === undefined ? null : parseAuto(r.auto, `${path}.auto`, steps, c)
+    const auto = r.auto === undefined ? null : parseAuto(r.auto, `${path}.auto`, steps, github, c)
     let manual: RubricItem["manual"] = null
     if (r.manual !== undefined) {
       if (isObject(r.manual) && isPositive(r.manual.points)) manual = { points: r.manual.points, label: text(r.manual.label) }
@@ -510,7 +510,7 @@ function parseRubric(raw: unknown, steps: LabStep[], c: Collector): RubricItem[]
   })
 }
 
-function parseAuto(raw: unknown, path: string, steps: LabStep[], c: Collector): RubricItem["auto"] {
+function parseAuto(raw: unknown, path: string, steps: LabStep[], github: boolean, c: Collector): RubricItem["auto"] {
   if (!isObject(raw)) {
     c.add(path, "auto ต้องเป็น object { points, all }")
     return null
@@ -520,7 +520,7 @@ function parseAuto(raw: unknown, path: string, steps: LabStep[], c: Collector): 
   const all = isStringList(raw.all) ? raw.all : []
   if (!all.length) c.add(`${path}.all`, "auto.all ต้องเป็นรายการเงื่อนไขอย่างน้อย 1 ข้อ")
   all.forEach((cond, k) => {
-    const err = conditionError(cond, steps)
+    const err = conditionError(cond, steps, { github })
     if (err) c.add(`${path}.all[${k}]`, err)
   })
   const mode = raw.mode ?? "all"
@@ -554,7 +554,7 @@ function parsePenalties(raw: unknown, steps: LabStep[], c: Collector): PackPenal
     const label = text(p.label)
     if (!label) c.add(`${path}.label`, "ต้องมี label")
     const when = typeof p.when === "string" ? p.when : ""
-    const err = when ? conditionError(when, steps) : "when ต้องเป็นเงื่อนไขแบบเดียวกับใน rubric"
+    const err = when ? conditionError(when, steps, { github: false, penalty: true }) : "when ต้องเป็นเงื่อนไขแบบเดียวกับใน rubric"
     if (err) c.add(`${path}.when`, err)
     const percent = p.percent
     if (!isPositive(percent) || percent > 100) c.add(`${path}.percent`, "percent ต้องมากกว่า 0 และไม่เกิน 100")

@@ -10,6 +10,8 @@ import type { LabCheck, LabResult, LabStepLog } from "./check"
 import type { RunStatus } from "./repository"
 import { enqueueSubmissionRun, queuePosition } from "./runs"
 import type { LabFile } from "./upload"
+import { fullName } from "@/lib/users/name"
+import { resultFor } from "./commits"
 import { resultPenalties } from "./penalty"
 
 /** Where a submission's check is: waiting / being checked / checked / couldn't be / replaced while waiting. */
@@ -47,6 +49,8 @@ export interface LabSubmissionRecord extends LabSubmissionSummary {
   userId: number
   /** Whose it is — every member sees it and is scored by it. */
   members: number[]
+  /** The members' names, by user id (#216: the commit counts name them). */
+  memberNames: Record<number, string>
   files: Record<string, LabFile>
   result: LabResult | null
   /** Each Runner step's full output — staff only. */
@@ -156,16 +160,28 @@ async function latestRuns(db: Queryable, ids: number[]): Promise<Map<number, { i
   return byId
 }
 
-async function summarize(db: Queryable, rows: SubmissionRow[], countedId: number | null): Promise<LabSubmissionSummary[]> {
+/** A row's result as it scores `forUser` (#216: their per-Student items); as stored without one. */
+function readResult(raw: LabResult | string | null, forUser?: number): LabResult | null {
+  if (raw === null) return null
+  const result = jsonColumn(raw)
+  return forUser === undefined ? result : resultFor(result, forUser)
+}
+
+async function summarize(
+  db: Queryable,
+  rows: SubmissionRow[],
+  countedId: number | null,
+  forUser?: (row: SubmissionRow, k: number) => number | undefined
+): Promise<LabSubmissionSummary[]> {
   const runs = await latestRuns(
     db,
     rows.map((r) => r.id)
   )
   return Promise.all(
-    rows.map(async (r) => {
+    rows.map(async (r, k) => {
       const run = runs.get(r.id)
       const status = run ? RUN_TO_STATUS[run.status] : "queued"
-      const result = r.result === null ? null : jsonColumn(r.result)
+      const result = readResult(r.result, forUser?.(r, k))
       return {
         id: r.id,
         versionId: r.lab_version_id,
@@ -197,7 +213,7 @@ export async function listLabSubmissions(db: Queryable, labId: number, userId: n
     `SELECT ${COLS} FROM lab_submissions WHERE lab_id = $1 AND ${MINE} ORDER BY submitted_at DESC, id DESC`,
     [labId, userId]
   )
-  return summarize(db, rows, rows[0]?.id ?? null)
+  return summarize(db, rows, rows[0]?.id ?? null, () => userId)
 }
 
 export interface CountedSubmission extends LabSubmissionSummary {
@@ -223,12 +239,13 @@ export async function listCountedSubmissions(db: Queryable, labId: number): Prom
   const summaries = await summarize(
     db,
     counted.map(([, r]) => r),
-    null
+    null,
+    (_r, k) => counted[k][0]
   )
   return new Map(
     counted.map(([memberId, r], k) => [
       memberId,
-      { ...summaries[k], counted: true, userId: memberId, result: r.result === null ? null : jsonColumn(r.result) },
+      { ...summaries[k], counted: true, userId: memberId, result: readResult(r.result, memberId) },
     ])
   )
 }
@@ -244,22 +261,34 @@ export async function listSubmissionResults(db: Queryable, labId: number, userId
     `SELECT id, result FROM lab_submissions WHERE lab_id = $1 AND ${MINE}`,
     [labId, userId]
   )
-  return new Map(rows.map((r) => [r.id, r.result === null ? null : jsonColumn(r.result)]))
+  return new Map(rows.map((r) => [r.id, readResult(r.result, userId)]))
 }
 
-/** One submission of this Lab, everything included; null when it is another Lab's or missing. */
-export async function getLabSubmission(db: Queryable, labId: number, id: number): Promise<LabSubmissionRecord | null> {
+/** Whose a submission is (#215): the uploader, or the Team's members when it was sent. */
+async function submissionMembers(db: Queryable, id: number): Promise<number[]> {
+  const { rows } = await db.query<{ user_id: number }>(
+    `SELECT user_id FROM lab_submission_members WHERE submission_id = $1 ORDER BY user_id`,
+    [id]
+  )
+  return rows.map((m) => m.user_id)
+}
+
+/**
+ * One submission of this Lab, everything included; null when it is another Lab's
+ * or missing. `forUser`: its result as it scores that member (#216).
+ */
+export async function getLabSubmission(db: Queryable, labId: number, id: number, forUser?: number): Promise<LabSubmissionRecord | null> {
   const { rows } = await db.query<
     SubmissionRow & { files: Record<string, LabFile> | string; logs: LabStepLog[] | string | null; error: string | null }
   >(`SELECT ${COLS}, files, logs, error FROM lab_submissions WHERE lab_id = $1 AND id = $2::int`, [labId, id])
   const row = rows[0]
   if (!row) return null
-  const members = (
-    await db.query<{ user_id: number }>(
-      `SELECT user_id FROM lab_submission_members WHERE submission_id = $1 ORDER BY user_id`,
-      [row.id]
-    )
-  ).rows.map((m) => m.user_id)
+  const names = await db.query<{ id: number; title: string | null; name: string }>(
+    `SELECT u.id, u.title_th AS title, u.name FROM users u JOIN lab_submission_members m ON m.user_id = u.id
+     WHERE m.submission_id = $1 ORDER BY u.id`,
+    [row.id]
+  )
+  const members = names.rows.map((u) => u.id)
   // Counted when it is any member's latest (a member who left the Team may have sent since).
   let counted: number | null = null
   for (const userId of members) {
@@ -268,13 +297,14 @@ export async function getLabSubmission(db: Queryable, labId: number, id: number)
       break
     }
   }
-  const [summary] = await summarize(db, [row], counted)
+  const [summary] = await summarize(db, [row], counted, () => forUser)
   return {
     ...summary,
     userId: row.user_id,
     members,
+    memberNames: Object.fromEntries(names.rows.map((u) => [u.id, fullName(u)])),
     files: jsonColumn(row.files),
-    result: row.result === null ? null : jsonColumn(row.result),
+    result: readResult(row.result, forUser),
     logs: row.logs === null ? null : jsonColumn(row.logs),
     error: row.error,
     checkedAt: row.checked_at === null ? null : iso(row.checked_at),
@@ -287,7 +317,7 @@ export async function getLabSubmission(db: Queryable, labId: number, id: number)
  */
 export type SubmissionToCheck =
   | { versionId: number; files: Record<string, Uint8Array>; commit: null }
-  | { versionId: number; files: null; commit: SubmissionCommit }
+  | { versionId: number; files: null; commit: SubmissionCommit; members: number[] }
 
 export async function getSubmissionToCheck(db: Queryable, id: number): Promise<SubmissionToCheck | null> {
   const { rows } = await db.query<{
@@ -306,6 +336,7 @@ export async function getSubmissionToCheck(db: Queryable, id: number): Promise<S
       versionId: r.lab_version_id,
       files: null,
       commit: { teamId: r.team_id, owner: r.repo_owner, name: r.repo_name, tag: r.tag_name ?? "", sha: r.commit_sha },
+      members: await submissionMembers(db, id),
     }
   }
   const files = jsonColumn(r.files)

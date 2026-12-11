@@ -144,6 +144,7 @@ export function LabResultView({ result }: { result: StudentLabResult }) {
           <p className="mt-1 text-xs">ระบบตรวจส่วนอื่นต่อตามปกติ — เพิ่มไฟล์แล้ว push และย้าย tag ก่อนกดส่งงานใหม่</p>
         </section>
       )}
+      {result.commits && <CommitCounts commits={result.commits} />}
       {result.steps.map((step) => (
         <section key={step.id} className="rounded-lg border border-gray-200 p-4">
           <h3 className="mb-2 text-sm font-medium text-slate-700">
@@ -205,5 +206,32 @@ export function LabResultView({ result }: { result: StudentLabResult }) {
         </section>
       )}
     </div>
+  )
+}
+
+/** A GitHub send's commits per member of the Team (#216), and the warning for commits no one is credited with. */
+function CommitCounts({ commits }: { commits: NonNullable<StudentLabResult["commits"]> }) {
+  return (
+    <section className="rounded-lg border border-gray-200 p-4 text-sm">
+      <h3 className="mb-2 font-medium text-slate-700">จำนวน commit ของสมาชิก</h3>
+      <ul className="flex flex-col gap-0.5">
+        {commits.members.map((m) => (
+          <li key={m.userId} className="flex gap-2">
+            <span className="text-slate-700">{m.name}</span>
+            <span className="ml-auto tabular-nums text-slate-500">{m.count} commit</span>
+          </li>
+        ))}
+      </ul>
+      {commits.unknownAuthor > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
+          <p className="font-medium">มี {commits.unknownAuthor} commit ที่ GitHub ไม่รู้ว่าเป็นของบัญชีใด — ไม่นับให้ใคร</p>
+          <p className="mt-1 text-xs">email ใน git config ของคนที่ commit ไม่ตรงกับบัญชี GitHub แก้ได้ 2 วิธี:</p>
+          <ol className="mt-1 list-decimal pl-5 text-xs">
+            <li>เพิ่ม email ที่ใช้ใน git config user.email ใน GitHub → Settings → Emails แล้วยืนยัน (verify) — commit เดิมจะนับให้เมื่อส่งงานใหม่หรือผู้สอนตรวจซ้ำ</li>
+            <li>ถ้าตั้งซ่อน email ไว้ ให้ตั้ง git config user.email เป็นอีเมล noreply ที่ GitHub แสดงในหน้านั้น — มีผลกับ commit ต่อจากนี้</li>
+          </ol>
+        </div>
+      )}
+    </section>
   )
 }

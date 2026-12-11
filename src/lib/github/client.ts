@@ -31,7 +31,16 @@ export interface GitHubClient {
    * change on a retry) and a `GitHubError` when GitHub can't be reached.
    */
   downloadTarball(owner: string, name: string, sha: string, maxBytes: number): Promise<Uint8Array | null>
+  /**
+   * The GitHub account id GitHub ties to each commit up to `sha` (#216), newest
+   * first — null for a commit it ties to no account. Read up to `COMMITS_MAX`
+   * commits; empty when the repository or commit is gone.
+   */
+  listCommitAuthors(owner: string, name: string, sha: string): Promise<(number | null)[]>
 }
+
+/** The most commits a check reads (100 a page): a course project never comes near it. */
+export const COMMITS_MAX = 5000
 
 export class GitHubError extends Error {
   constructor(cause: string) {
@@ -204,6 +213,19 @@ export const httpGitHub: GitHubClient = {
       if (err instanceof RepositoryTooLargeError) throw err
       throw new GitHubError(err instanceof Error ? err.message : String(err))
     }
+  },
+
+  async listCommitAuthors(owner, name, sha) {
+    const authors: (number | null)[] = []
+    for (let page = 1; authors.length < COMMITS_MAX; page++) {
+      const res = await appGet(`${repoPath(owner, name)}/commits?sha=${encodeURIComponent(sha)}&per_page=100&page=${page}`)
+      if (res.status === 404 || res.status === 409) return authors // gone, or an empty repository
+      const body = (await res.json().catch(() => null)) as { author?: { id?: unknown } | null }[] | null
+      if (!res.ok || !Array.isArray(body)) throw new GitHubError(`commits HTTP ${res.status}`)
+      for (const c of body) authors.push(typeof c?.author?.id === "number" ? c.author.id : null)
+      if (body.length < 100) break
+    }
+    return authors.slice(0, COMMITS_MAX)
   },
 
   async exchangeOAuthCode(code, redirectUri) {

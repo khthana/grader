@@ -114,8 +114,11 @@ Conditions (a skipped step makes every condition on it false):
 | `<step>.no_sanitizer_report` | no sanitizer report in the output | `run` with `pass-lines` |
 | `<step>.<field> == n` / `>= n` | compare a number | `build`: `warnings` (if counted), `errors`; `io`: `passed`, `total`; `run`: `exit` (+ `passed`, `total` with `pass-lines`) |
 | `<step>.pass(T1,T2)` | these cases passed | `io` (case ids must exist), `run` with `pass-lines` |
+| `commits.mine >= n` | **this Student** has at least n commits up to the sent one — counted by the GitHub account GitHub ties to each commit, never the git name or email | GitHub packs' rubric only (not `penalties`) |
 
 Examples: `"build.ok"`, `"build.warnings == 0"`, `"io.all_pass"`, `"io.passed >= 5"`, `"io.pass(T1,T2,T3)"`, `"san.clean"`, `"valgrind.clean"`, `"unit.all_pass"`.
+
+An item whose `auto.all` uses `commits.mine` is scored **per Student**: each member earns its automatic points from their own commits (the other conditions in `all` still apply), so a member who didn't commit costs their teammate nothing. Fixtures have no commits: such an item is absent from a fixture's `auto_score` — don't assert it.
 
 **`manual`** — `points` and a `label` that tells the reviewer exactly what to look at (and, when hints help, "ดู hint ใต้ข้อนี้"). The reviewer scores a manual part with three buttons: 0, half, full.
 

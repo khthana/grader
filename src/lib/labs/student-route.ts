@@ -74,7 +74,7 @@ export async function resolveSubmissionFor(
     : (await resolveStudentLab(db, auth.course, auth.user.id, params.lid, now))?.lab
   const id = parseId(params.sid)
   if (!lab || id === null) return labNotFound()
-  const submission = await getLabSubmission(db, lab.id, id)
+  const submission = await getLabSubmission(db, lab.id, id, viewer === "student" ? auth.user.id : undefined)
   if (!submission || (viewer === "student" && !submission.members.includes(auth.user.id))) return labNotFound()
   const version = lab.versions.find((v) => v.id === submission.versionId)
   return version ? { lab, pack: version.pack, submission } : labNotFound()

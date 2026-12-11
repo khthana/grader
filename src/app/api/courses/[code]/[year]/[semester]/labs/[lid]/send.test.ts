@@ -21,6 +21,7 @@ import { addTeamMember, createTeams, getTeamOf, removeTeamMember, setTeamReposit
 import { enqueueRegrades } from "@/lib/labs/regrade"
 import { fakeLabRunner, samplePackJson, zipPack } from "@/lib/test-support/lab"
 import { makeTarball } from "@/lib/test-support/tar"
+import { linkGitHubAccount } from "@/lib/github/links"
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
 
@@ -30,9 +31,16 @@ const later = (ms: number) => new Date(Date.now() + ms).toISOString()
 const SHA1 = "1".repeat(40)
 const SHA2 = "2".repeat(40)
 
-/** A GitHub pack (#215): tag m1, lab.cpp + README.md required; one repository-shaped fixture. */
+/**
+ * A GitHub pack (#215): tag m1, lab.cpp + README.md required; one repository-shaped
+ * fixture. R5 is scored per Student (#216): 1 point for 2+ commits of their own.
+ */
 function githubPackZip() {
-  const json = { ...samplePackJson(), source: "github", tag_name: "m1", required_files: ["lab.cpp", "README.md"], repo_max_mb: 1 }
+  const sample = samplePackJson()
+  const rubric = (sample.rubric as { id: string }[]).map((r) =>
+    r.id === "R5" ? { ...r, auto: { points: 1, all: ["commits.mine >= 2"] }, manual: { points: 1 } } : r
+  )
+  const json = { ...sample, rubric, source: "github", tag_name: "m1", required_files: ["lab.cpp", "README.md"], repo_max_mb: 1 }
   delete (json as Record<string, unknown>).files
   return zipPack({
     "pack.json": json,
@@ -56,6 +64,8 @@ describe("Sending a Project Milestone from GitHub (#215)", () => {
   let tarballs: Record<string, Uint8Array>
   let downloads: string[]
   let githubDown: boolean
+  /** GitHub's account id per commit up to each sha (#216); null = tied to no account. */
+  let authors: Record<string, (number | null)[]>
 
   const ctx = (extra: Record<string, string> = {}) => ({
     params: Promise.resolve({
@@ -110,6 +120,7 @@ describe("Sending a Project Milestone from GitHub (#215)", () => {
     }
     downloads = []
     githubDown = false
+    authors = {}
     setTestGitHub({
       getRepository: async () => null,
       hasRepositoryAccess: async () => true,
@@ -122,6 +133,10 @@ describe("Sending a Project Milestone from GitHub (#215)", () => {
         if (githubDown) throw new GitHubError("down")
         downloads.push(sha)
         return tarballs[sha] ?? null
+      },
+      listCommitAuthors: async (_o, _n, sha) => {
+        if (githubDown) throw new GitHubError("down")
+        return authors[sha] ?? []
       },
     } satisfies GitHubClient)
 
@@ -186,8 +201,8 @@ describe("Sending a Project Milestone from GitHub (#215)", () => {
     expect(bulk.status).toBe(200)
     const rows = (await call(REVIEW as Handler, f.ins.email)).body.rows as { userId: number; submissionId: number; manualTotal: number }[]
     const of = (email: string) => rows.find((r) => r.userId === ids[email])!
-    expect(of(ann)).toMatchObject({ submissionId: sid, manualTotal: 3 })
-    expect(of(ben)).toMatchObject({ submissionId: sid, manualTotal: 3 })
+    expect(of(ann)).toMatchObject({ submissionId: sid, manualTotal: 2 })
+    expect(of(ben)).toMatchObject({ submissionId: sid, manualTotal: 2 })
     expect(of(cat).submissionId).toBeNull()
   })
 
@@ -268,5 +283,59 @@ describe("Sending a Project Milestone from GitHub (#215)", () => {
       body: { windows: [{ groupKey: "1", opensAt: ago(3 * HOUR), dueAt: ago(2 * HOUR), closesAt: ago(HOUR) }] },
     })
     expect((await send(ann)).status).toBe(403)
+  })
+
+  // #216: commits counted per member by GitHub account; `commits.mine` scored per Student.
+  it("counts commits per member by GitHub account; a per-Student item scores each member by their own", async () => {
+    await linkGitHubAccount(f.db, ids[ann], { id: 501, login: "ann-gh" })
+    await linkGitHubAccount(f.db, ids[ben], { id: 502, login: "ben-gh" })
+    authors[SHA1] = [501, 501, 502, null, 777]
+    await send(ann)
+    await work()
+    const sid = (await call(MINE as Handler, ann)).body.submissions[0].id
+    const record = (await getLabSubmission(f.db, labId, sid))!
+    expect(record.result?.commits).toEqual({ by_member: { [ids[ann]]: 2, [ids[ben]]: 1 }, unknown_author: 1 })
+    expect(record.result?.member_score).toEqual({ [ids[ann]]: { R5: 1 }, [ids[ben]]: { R5: 0 } })
+    expect(record.result?.auto_score).not.toHaveProperty("R5")
+
+    // Each member sees the Team's counts, the unknown-author count, and their own R5.
+    const asAnn = (await call(ONE as Handler, ann, { params: { sid: String(sid) } })).body.submission.result
+    const asBen = (await call(ONE as Handler, ben, { params: { sid: String(sid) } })).body.submission.result
+    expect(asAnn.commits).toEqual({
+      members: [
+        { userId: ids[ann], name: ann, count: 2 },
+        { userId: ids[ben], name: ben, count: 1 },
+      ],
+      unknownAuthor: 1,
+    })
+    const r5 = (r: { rubric: { id: string; auto: { earned: number } | null }[] }) => r.rubric.find((i) => i.id === "R5")!.auto!.earned
+    expect(r5(asAnn)).toBe(1)
+    expect(r5(asBen)).toBe(0)
+    expect(asAnn.autoTotal - asBen.autoTotal).toBe(1)
+    // A member's score = the Team's items + their own; the lists agree.
+    const mine = async (email: string) => (await call(MINE as Handler, email)).body.submissions[0].autoTotal
+    expect(await mine(ann)).toBe(asAnn.autoTotal)
+    expect(await mine(ben)).toBe(asBen.autoTotal)
+    const counted = await listCountedSubmissions(f.db, labId)
+    expect(counted.get(ids[ann])!.autoTotal).toBe(asAnn.autoTotal)
+    expect(counted.get(ids[ben])!.autoTotal).toBe(asBen.autoTotal)
+    // A Student outside the Team sees none of it.
+    expect((await call(ONE as Handler, cat, { params: { sid: String(sid) } })).status).toBe(404)
+  })
+
+  it("a member with no GitHub Link is counted 0; a regrade counts again (a Link added since counts)", async () => {
+    authors[SHA1] = [501, 501]
+    await send(ann)
+    await work()
+    const sid = (await call(MINE as Handler, ann)).body.submissions[0].id
+    expect((await getLabSubmission(f.db, labId, sid))!.result?.commits?.by_member[ids[ann]]).toBe(0)
+    await linkGitHubAccount(f.db, ids[ann], { id: 501, login: "ann-gh" })
+    const lab = await f.db.query<{ current_version_id: number }>(`SELECT current_version_id FROM labs WHERE id = $1`, [labId])
+    await enqueueRegrades(f.db, labId, lab.rows[0].current_version_id, new Date())
+    await work()
+    expect((await getLabSubmission(f.db, labId, sid, ids[ann]))!.result).toMatchObject({
+      commits: { by_member: { [ids[ann]]: 2 } },
+      auto_score: { R5: 1 },
+    })
   })
 })

@@ -8,6 +8,7 @@
 import { normalizeOutput } from "@/lib/graded-quizzes/scoring"
 import { createHash } from "node:crypto"
 import { isGitHubPack, type Detect, type IoCase, type LabPack, type LabStep, type MatchMode } from "./pack"
+import type { CommitTally } from "./commits"
 import { appliedPenalties, packPenalties } from "./penalty"
 import { scoreRubric, type CheckCaseDetail, type IoCaseDetail, type StepOutcome } from "./rubric"
 import {
@@ -34,6 +35,10 @@ export interface LabResult {
   penalties?: string[]
   /** A GitHub pack's `required_files` the commit lacks (#215), in pack order; absent for an upload Lab. */
   missing_files?: string[]
+  /** A GitHub send's commits per member and with no known author (#216); absent for an upload. */
+  commits?: CommitTally
+  /** Per-Student rubric items' points by member user id (#216) — read through `commits.ts#resultFor`. */
+  member_score?: Record<string, Record<string, number>>
 }
 
 /** One Runner step's full output, for the log file (never in the result). */
@@ -92,6 +97,8 @@ export async function checkSubmission(
   files: Record<string, Uint8Array>,
   runner: LabRunner,
   priority: RunnerPriority = "lab",
+  /** A GitHub send's commit counts (#216): scores the per-Student items and is kept in the result. */
+  commits?: CommitTally,
 ): Promise<LabCheck> {
   const { pack, overlay } = bundle
   const plan = pack.steps.map((step) => ({ step, runs: runnerSteps(step, pack) }))
@@ -134,9 +141,10 @@ export async function checkSubmission(
       steps,
       hints: findHints(pack.hints, source),
       ...(pack.showTailComment ? { tail_comment: tailComment(source).slice(0, TAIL_COMMENT_MAX) } : {}),
-      ...scoreRubric(pack.rubric, steps),
+      ...scoreRubric(pack.rubric, steps, commits?.by_member),
       penalties: appliedPenalties(packPenalties(pack), steps),
       ...(missing ? { missing_files: missing } : {}),
+      ...(commits ? { commits } : {}),
     },
     logs,
     ...(missing ? { files: reviewFiles(code) } : {}),
