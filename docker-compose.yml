@@ -127,6 +127,10 @@ services:
       RUNNER_URL:             http://verifier:8080
       RUNNER_TOKEN:           ${RUNNER_TOKEN:?RUNNER_TOKEN is required — set it in .env}
       LAB_WORKER_CONCURRENCY: ${LAB_WORKER_CONCURRENCY:-2}
+      # A GitHub Lab's code is downloaded by the worker at the sent commit (#215).
+      GITHUB_APP_ID:          ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      GITHUB_ORG:             ${GITHUB_ORG:-}
 
   # ── Next.js app ──────────────────────────────────────────────────────────────
   app:
