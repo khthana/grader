@@ -4,6 +4,7 @@ import { courseRoute } from "@/lib/courses/route"
 import { safeLog } from "@/lib/logs"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
 import { kindRules, parseKind } from "@/lib/graded-quizzes/kind"
+import { readCheckMilestone } from "@/lib/graded-quizzes/milestone"
 import {
   createGradedQuiz,
   getGradedQuizForCourse,
@@ -47,6 +48,9 @@ export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async 
   const db = getDb()
   const weekError = await checkQuizWeek(db, auth.course, weekId)
   if (weekError) return weekError
+  // A Milestone Check is tied to one Project Milestone (#219).
+  const milestone = await readCheckMilestone(db, auth.course, parseKind(parsed.quiz.kind), body.milestoneLabId)
+  if (!milestone.ok) return NextResponse.json({ error: milestone.error }, { status: 400 })
   if (await isGradedQuizKeyTaken(db, auth.course, parsed.quiz.key)) {
     return NextResponse.json(
       { error: `มี Quiz key "${parsed.quiz.key}" ในรายวิชานี้แล้ว — นำเข้าทับที่ Quiz เดิมแทน` },
@@ -56,14 +60,22 @@ export const POST = courseRoute({ manage: true, feature: "graded-quiz" }, async 
 
   const verification = await verifyAndRemember(db, parsed.quiz)
   const id = await withTransaction((tx) =>
-    createGradedQuiz(tx, auth.course, { weekId, content: parsed.quiz, createdBy: auth.user.id, verification })
+    createGradedQuiz(tx, auth.course, {
+      weekId,
+      milestoneLabId: milestone.milestone?.id ?? null,
+      content: parsed.quiz,
+      createdBy: auth.user.id,
+      verification,
+    })
   )
   await safeLog(db, {
     actorId: auth.user.id,
     actorEmail: auth.user.email,
     action: "graded-quiz.create",
     targetId: id,
-    detail: `${kindRules(parseKind(parsed.quiz.kind)).label} ${parsed.quiz.key}`,
+    detail:
+      `${kindRules(parseKind(parsed.quiz.kind)).label} ${parsed.quiz.key}` +
+      (milestone.milestone ? ` (Milestone: ${milestone.milestone.title})` : ""),
   })
   const gradedQuiz = await getGradedQuizForCourse(db, auth.course, id)
   return NextResponse.json({ gradedQuiz, notices: parsed.notices }, { status: 201 })

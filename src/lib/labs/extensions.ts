@@ -4,6 +4,7 @@
 // which window a Student is judged by (like a Graded Quiz Make-up's
 // `sittingWindowFor`), so seeing the Lab, being let in or refused, and the late
 // mark can't disagree. The times read by the Lab Window rule (`labWindowState`).
+import { isProjectMilestone } from "./category"
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { getTeamOf, listTeams } from "@/lib/teams/repository"
@@ -211,7 +212,7 @@ export function extensionLogDetail(student: { idCode: string | null; name: strin
  * Only a Project Milestone takes a Team's Lab Extension — and only then is one
  * applied: a Lab switched back to หมวด Lab ignores the ones it kept.
  */
-export const takesTeamExtensions = (lab: { category: string }) => lab.category === "project"
+export const takesTeamExtensions = (lab: { category: string }) => isProjectMilestone(lab)
 
 /** A Lab as the Extension readers need it. */
 type ExtensionLab = { id: number; category: string }

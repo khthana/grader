@@ -21,6 +21,7 @@ import { copySyllabus } from "@/lib/syllabus/repository"
 import { copyMaterials } from "@/lib/materials/repository"
 import { copyGradedQuizzes } from "@/lib/graded-quizzes/repository"
 import { copyLabs } from "@/lib/labs/copy"
+import { copyCheckMilestones } from "@/lib/graded-quizzes/milestone"
 import type { RunnerIdentity } from "@/lib/labs/runner"
 
 export type DuplicateResult =
@@ -151,6 +152,8 @@ export async function duplicateCourseOffering(
   // Labs (#167, ADR 0017): each Lab's current Version as Version 1, Week by
   // number; its Fixtures queued unless the source passed on `runnerIdentity`.
   await copyLabs(db, source, course, { weekIds: weekIdMap, actorId, live: runnerIdentity })
+  // Milestone Checks (#219): tied again to the copied Labs, by week and title.
+  await copyCheckMilestones(db, source, course)
 
   return { ok: true, course }
 }

@@ -4,7 +4,7 @@ import { GET } from "./route"
 import { courseFixture, setDisabledFeatures, setTestDb, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { seedStudent } from "@/lib/test-support/quiz"
-import { seedAttempt, seedExitTicket, seedGradedQuiz } from "@/lib/test-support/graded-quiz"
+import { seedAttempt, seedExitTicket, seedGradedQuiz, seedMilestoneCheck } from "@/lib/test-support/graded-quiz"
 import { saveAttemptAnswers } from "@/lib/graded-quizzes/attempt-repository"
 import { saveShortReview } from "@/lib/graded-quizzes/grading-repository"
 import { setGradedQuizReleased } from "@/lib/graded-quizzes/repository"
@@ -80,6 +80,17 @@ describe("GET gradebook — sections per Feature (#146)", () => {
     await setGradedQuizReleased(f.db, exit, new Date())
     const after = (await read()).body.gradedQuiz
     expect(after).toEqual(before)
+    const course = (await getCourseByKey(f.db, f.course))!
+    const scorebook = await loadGradedQuizSection(f.db, course, new Date(), { userId: s1.id })
+    expect(scorebook.quizzes.map((q) => q.id)).toEqual([released])
+  })
+
+  it("X3: a released Milestone Check never reaches the Gradebook, the Scorebook or the Category Score (#219)", async () => {
+    const before = (await read()).body.gradedQuiz
+    const check = await seedMilestoneCheck(f.db, f.course, f.ins.id, null)
+    await sat(check, s1.id, { E1: "B", E2: "ตอบ" })
+    await setGradedQuizReleased(f.db, check, new Date())
+    expect((await read()).body.gradedQuiz).toEqual(before)
     const course = (await getCourseByKey(f.db, f.course))!
     const scorebook = await loadGradedQuizSection(f.db, course, new Date(), { userId: s1.id })
     expect(scorebook.quizzes.map((q) => q.id)).toEqual([released])

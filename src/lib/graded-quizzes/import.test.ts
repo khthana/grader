@@ -144,7 +144,7 @@ describe("parseGradedQuizImport — rejects, with a path per problem", () => {
       message: /"Pre\/Post-test"/,
     },
     { name: "a Post-test", change: (d) => (d.kind = "posttest"), path: "kind", message: /"Pre\/Post-test"/ },
-    { name: "an unknown kind", change: (d) => (d.kind = "survey"), path: "kind", message: /"quiz" หรือ "exit"/ },
+    { name: "an unknown kind", change: (d) => (d.kind = "survey"), path: "kind", message: /"check" \(Milestone Check\)/ },
     { name: "a Don't Know choice", change: (d) => (d.dontKnow = "ไม่ทราบ"), path: "dontKnow" },
     { name: "no time limit", change: (d) => delete d.timeLimitMin, path: "timeLimitMin" },
     { name: "no key", change: (d) => delete d.key, path: "key" },

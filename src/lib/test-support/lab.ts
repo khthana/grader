@@ -4,6 +4,11 @@
 // Runner step from a script.
 import { zipSync, strToU8 } from "fflate"
 import type { LabRunner, RunnerIdentity, RunnerReply, RunnerRequest, RunnerStepResult } from "@/lib/labs/runner"
+import type { Queryable } from "@/lib/db"
+import type { CourseKey } from "@/lib/courses/types"
+import type { LabCategory } from "@/lib/labs/category"
+import { parseLabPack } from "@/lib/labs/pack"
+import { createLab, setLabCategory } from "@/lib/labs/repository"
 
 export const TEST_IDENTITY: RunnerIdentity = {
   compiler: "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
@@ -132,4 +137,19 @@ export function samplePackZip(
     "fixtures/01.cpp": "int main() {}\n",
     "fixtures/expected.json": { "01.cpp": expected },
   })
+}
+
+/** A Lab marked as a Project Milestone (#213) from the sample pack, titled `title`. */
+export async function seedProjectMilestone(
+  db: Queryable,
+  course: CourseKey,
+  createdBy: number,
+  opts: { weekId?: number | null; title?: string; category?: LabCategory } = {}
+): Promise<number> {
+  const parsed = parseLabPack(samplePackZip())
+  if (!parsed.ok) throw new Error("sample pack does not parse")
+  const { labId } = await createLab(db, course, { weekId: opts.weekId ?? null, bundle: parsed, createdBy })
+  if (opts.title) await db.query(`UPDATE labs SET title = $2 WHERE id = $1::int`, [labId, opts.title])
+  await setLabCategory(db, course, labId, opts.category ?? "project")
+  return labId
 }

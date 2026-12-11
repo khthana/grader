@@ -3,6 +3,7 @@ import { NextRequest, type NextResponse } from "next/server"
 import { GET as LIST, POST as IMPORT } from "./route"
 import { POST as PREVIEW } from "./preview/route"
 import { GET as GET_ONE, PUT as PUT_ONE, DELETE as DELETE_ONE } from "./[gid]/route"
+import { PUT as SET_MILESTONE } from "./[gid]/milestone/route"
 import { courseFixture, setTestDb, setDisabledFeatures, sessionFor } from "@/lib/test-support/db"
 import type { CourseFixture } from "@/lib/test-support/db"
 import { updateCourse } from "@/lib/courses/repository"
@@ -16,6 +17,7 @@ import exitTicket from "@/lib/graded-quizzes/fixtures/exit-ticket.json"
 import { setTestVerifier } from "@/lib/graded-quizzes/verifier"
 import { parseGradedQuizImport } from "@/lib/graded-quizzes/import"
 import { fakeVerifierFor } from "@/lib/test-support/graded-quiz"
+import { seedProjectMilestone } from "@/lib/test-support/lab"
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
 
@@ -174,6 +176,58 @@ describe("/api/courses/[code]/[year]/[semester]/graded-quizzes (#135)", () => {
       const res = await call(PUT_ONE as Handler, "PUT", f.ins.email, { data: exitTicket }, { gid: String(exit.id) })
       expect(res.status).toBe(200)
       expect(res.body.gradedQuiz).toMatchObject({ kind: "exit", versionNo: 2 })
+    })
+  })
+
+  describe("Milestone Check — kind check (#219)", () => {
+    const check = () => ({ ...clone(exitTicket), kind: "check", key: "TEST-check" })
+
+    it("must choose one Project Milestone of the course", async () => {
+      const lab = await seedProjectMilestone(f.db, f.course, f.ins.id, { category: "lab" })
+      for (const milestoneLabId of [undefined, lab, 99999]) {
+        const res = await call(IMPORT as Handler, "POST", f.ins.email, { data: check(), milestoneLabId })
+        expect(res.status).toBe(400)
+        expect(res.body.error).toContain("Milestone")
+      }
+      expect((await call(LIST as Handler, "GET", f.ins.email)).body.gradedQuizzes).toEqual([])
+    })
+
+    it("imports tied to the Milestone, and a re-import keeps the tie", async () => {
+      const m1 = await seedProjectMilestone(f.db, f.course, f.ins.id, { title: "M1" })
+      const res = await call(IMPORT as Handler, "POST", f.ins.email, { data: check(), milestoneLabId: m1 })
+      expect(res.status).toBe(201)
+      expect(res.body.gradedQuiz).toMatchObject({ kind: "check", milestoneLabId: m1 })
+      const { logs } = await listLogs(f.db, { page: 1, pageSize: 50 })
+      expect(logs.find((l) => l.action === "graded-quiz.create")?.detail).toBe("Milestone Check TEST-check (Milestone: M1)")
+
+      const again = await call(PUT_ONE as Handler, "PUT", f.ins.email, { data: check() }, { gid: String(res.body.gradedQuiz.id) })
+      expect(again.status).toBe(200)
+      expect(again.body.gradedQuiz).toMatchObject({ kind: "check", versionNo: 2, milestoneLabId: m1 })
+    })
+
+    it("a manager ties an untied check again; a TA can't; a Quiz takes none", async () => {
+      const m1 = await seedProjectMilestone(f.db, f.course, f.ins.id, { title: "M1" })
+      const m2 = await seedProjectMilestone(f.db, f.course, f.ins.id, { title: "M2" })
+      const id = (await call(IMPORT as Handler, "POST", f.ins.email, { data: check(), milestoneLabId: m1 })).body.gradedQuiz.id
+      const gid = { gid: String(id) }
+
+      expect((await call(SET_MILESTONE as Handler, "PUT", f.ta.email, { milestoneLabId: m2 }, gid)).status).toBe(403)
+      expect((await call(SET_MILESTONE as Handler, "PUT", f.ins.email, { milestoneLabId: null }, gid)).status).toBe(400)
+      const res = await call(SET_MILESTONE as Handler, "PUT", f.ins.email, { milestoneLabId: m2 }, gid)
+      expect(res.status).toBe(200)
+      expect((await call(GET_ONE as Handler, "GET", f.ins.email, undefined, gid)).body.gradedQuiz.milestoneLabId).toBe(m2)
+      const { logs } = await listLogs(f.db, { page: 1, pageSize: 50 })
+      expect(logs.find((l) => l.action === "graded-quiz.milestone")?.detail).toBe("TEST-check → Milestone M2")
+
+      const quiz = await importW03()
+      const r = await call(SET_MILESTONE as Handler, "PUT", f.ins.email, { milestoneLabId: m2 }, { gid: String(quiz.id) })
+      expect(r.status).toBe(400)
+    })
+
+    it("a Quiz ignores a Milestone sent with it", async () => {
+      const m1 = await seedProjectMilestone(f.db, f.course, f.ins.id)
+      const res = await call(IMPORT as Handler, "POST", f.ins.email, { data: w03, milestoneLabId: m1 })
+      expect(res.body.gradedQuiz).toMatchObject({ kind: "quiz", milestoneLabId: null })
     })
   })
 

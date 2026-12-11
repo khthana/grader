@@ -18,8 +18,10 @@ export interface GradedQuizRecord {
   weekNo: number | null
   /** The file's `key` — one per course, kept by every re-import. */
   key: string
-  /** Quiz or Exit Ticket (#194) — fixed at first import; its rules are `kind.ts#kindRules`. */
+  /** Quiz, Exit Ticket or Milestone Check (#194, #219) — fixed at first import; its rules are `kind.ts#kindRules`. */
   kind: GradedQuizKind
+  /** A Milestone Check's Project Milestone (#219); null otherwise, or when that Lab was deleted. */
+  milestoneLabId: number | null
   title: string
   description: string
   /** The file's time limit. */
@@ -57,6 +59,7 @@ interface QuizRow {
   week_no: number | null
   quiz_key: string
   kind: GradedQuizKind
+  milestone_lab_id: number | null
   title: string
   description: string
   time_limit_min: number
@@ -82,7 +85,7 @@ const VERSION_COLS = `id, graded_quiz_id, version_no, max_score, verify_status, 
   verify_report->'toolchain'->>'valgrind' AS valgrind`
 
 const QUIZ_SELECT = `
-  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.kind, g.title, g.description, g.time_limit_min, g.time_limit_override_min,
+  SELECT g.id, g.week_id, w.week_no, g.quiz_key, g.kind, g.milestone_lab_id, g.title, g.description, g.time_limit_min, g.time_limit_override_min,
     g.released_at, g.created_at, g.updated_at
   FROM graded_quizzes g
   LEFT JOIN weeks w ON w.id = g.week_id`
@@ -100,6 +103,7 @@ function toRecord(row: QuizRow, version: VersionRow): GradedQuizRecord {
     weekNo: row.week_no,
     key: row.quiz_key,
     kind: row.kind,
+    milestoneLabId: row.milestone_lab_id,
     title: row.title,
     description: row.description,
     timeLimitMin: row.time_limit_min,
@@ -182,6 +186,8 @@ export async function getGradedQuizForCourse(
 
 export interface GradedQuizWrite {
   weekId: number | null
+  /** A Milestone Check's Project Milestone (#219) — only when created; a re-import keeps it. */
+  milestoneLabId?: number | null
   content: GradedQuizContent
   createdBy: number
   /** The file's verify report (`verify.ts#verifyContent`) — its status is the Version's. */
@@ -246,16 +252,18 @@ export async function releaseVerify(db: Queryable, versionId: number, claimedAt:
 
 type QuizRowWrite = Pick<
   GradedQuizRecord,
-  "weekId" | "key" | "kind" | "title" | "description" | "timeLimitMin" | "timeLimitOverrideMin"
+  "weekId" | "key" | "kind" | "milestoneLabId" | "title" | "description" | "timeLimitMin" | "timeLimitOverrideMin"
 >
 
 async function insertQuizRow(db: Queryable, course: CourseKey, q: QuizRowWrite): Promise<number> {
   const { rows } = await db.query<{ id: number }>(
     `INSERT INTO graded_quizzes
-       (course_code, course_year, course_semester, week_id, quiz_key, kind, title, description, time_limit_min, time_limit_override_min)
-     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7, $8, $9::int, $10::int)
+       (course_code, course_year, course_semester, week_id, quiz_key, kind, title, description, time_limit_min, time_limit_override_min,
+        milestone_lab_id)
+     VALUES ($1, $2::int, $3::int, $4::int, $5, $6, $7, $8, $9::int, $10::int, $11::int)
      RETURNING id`,
-    [course.code, course.year, course.semester, q.weekId, q.key, q.kind, q.title, q.description, q.timeLimitMin, q.timeLimitOverrideMin]
+    [course.code, course.year, course.semester, q.weekId, q.key, q.kind, q.title, q.description, q.timeLimitMin, q.timeLimitOverrideMin,
+      q.milestoneLabId]
   )
   return rows[0].id
 }
@@ -267,6 +275,7 @@ export async function createGradedQuiz(db: Queryable, key: CourseKey, data: Grad
     weekId: data.weekId,
     key: content.key,
     kind: parseKind(content.kind),
+    milestoneLabId: data.milestoneLabId ?? null,
     title: content.title,
     description: content.description,
     timeLimitMin: content.timeLimitMin,
@@ -308,6 +317,11 @@ export async function isGradedQuizKeyTaken(db: Queryable, key: CourseKey, quizKe
 
 export async function setGradedQuizWeek(db: Queryable, id: number, weekId: number | null): Promise<void> {
   await db.query(`UPDATE graded_quizzes SET week_id = $2::int, updated_at = now() WHERE id = $1::int`, [id, weekId])
+}
+
+/** A Milestone Check's Project Milestone (#219), set again by staff. */
+export async function setGradedQuizMilestone(db: Queryable, id: number, labId: number): Promise<void> {
+  await db.query(`UPDATE graded_quizzes SET milestone_lab_id = $2::int, updated_at = now() WHERE id = $1::int`, [id, labId])
 }
 
 export async function deleteGradedQuiz(db: Queryable, id: number): Promise<void> {
@@ -379,6 +393,8 @@ export async function copyGradedQuizzes(
     const id = await insertQuizRow(db, target, {
       ...record,
       weekId: record.weekId === null ? null : (weekIds.get(record.weekId) ?? null),
+      // The source's Lab is another course's: tied again once the Labs are copied (`milestone.ts#copyCheckMilestones`).
+      milestoneLabId: null,
     })
     // The Version row's own columns, so a report-less (pre-Verifier) Version keeps its status too.
     await db.query(

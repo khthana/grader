@@ -15,6 +15,7 @@ describe("kindRules — how a Graded Quiz kind differs (#193)", () => {
       extendWindowMin: null,
       homeCard: false,
       classReport: false,
+      milestone: false,
     })
   })
 
@@ -31,11 +32,13 @@ describe("kindRules — how a Graded Quiz kind differs (#193)", () => {
       extendWindowMin: 10,
       homeCard: true,
       classReport: true,
+      milestone: false,
     })
   })
 
-  it("knows exactly the two kinds", () => {
-    expect(GRADED_QUIZ_KINDS).toEqual(["quiz", "exit"])
+  it("knows exactly the three kinds", () => {
+    expect(GRADED_QUIZ_KINDS).toEqual(["quiz", "exit", "check"])
+    expect(isGradedQuizKind("check")).toBe(true)
     expect(isGradedQuizKind("exit")).toBe(true)
     expect(isGradedQuizKind("pretest")).toBe(false)
     expect(isGradedQuizKind(undefined)).toBe(false)

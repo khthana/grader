@@ -18,8 +18,8 @@ interface PageProps {
 }
 
 // Staff: every Graded Quiz. A Student: those whose Sitting Window has opened
-// for their Group, with their status (#136). Two tabs (#194), Quiz and Exit
-// Ticket: `?tab=exit`, Quiz by default.
+// for their Group, with their status (#136). A tab per kind (#194, #219) —
+// Quiz, Exit Ticket `?tab=exit`, Milestone Check `?tab=check` — Quiz by default.
 export default async function CourseGradedQuizzesPage({ params, searchParams }: PageProps) {
   const { code, year, semester } = await params
   const { tab } = await searchParams

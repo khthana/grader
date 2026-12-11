@@ -143,9 +143,9 @@ export function parseGradedQuizImport(
   if (input.format !== 2) c.add("format", "ต้องเป็น format 2 (ใส่ \"format\": 2)")
 
   if (input.kind === "pretest" || input.kind === "posttest") {
-    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"Pre/Post-test\" — หน้านี้รับ kind \"quiz\" หรือ \"exit\"")
+    c.add("kind", "Pre-test / Post-test ให้นำเข้าที่หน้า \"Pre/Post-test\" — หน้านี้รับ kind \"quiz\", \"exit\" หรือ \"check\"")
   } else if (!isGradedQuizKind(input.kind)) {
-    c.add("kind", "kind ต้องเป็น \"quiz\" หรือ \"exit\" (Exit Ticket)")
+    c.add("kind", "kind ต้องเป็น \"quiz\", \"exit\" (Exit Ticket) หรือ \"check\" (Milestone Check)")
   }
 
   const key = text(input.key)

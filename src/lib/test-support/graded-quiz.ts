@@ -37,6 +37,19 @@ export async function seedExitTicket(
 
 const NOT_NEEDED: VerifyReport = { status: "not-needed", message: null, toolchain: null, programs: [], verifiedAt: "2026-12-01T00:00:00.000Z" }
 
+/** A Milestone Check (#219): the Exit Ticket fixture as kind check, tied to `milestoneLabId`. */
+export async function seedMilestoneCheck(
+  db: Queryable,
+  key: CourseKey,
+  createdBy: number,
+  milestoneLabId: number | null,
+  quizKey = "TEST-check"
+): Promise<number> {
+  const parsed = parseGradedQuizImport({ ...exitTicket, kind: "check", key: quizKey }, { language: "cpp" })
+  if (!parsed.ok) throw new Error("Milestone Check fixture does not parse")
+  return createGradedQuiz(db, key, { weekId: null, milestoneLabId, content: parsed.quiz, createdBy, verification: NOT_NEEDED })
+}
+
 /** A Version's report with every program passed (seeding skips the Verifier). */
 export const PASSED: VerifyReport = {
   status: "passed",

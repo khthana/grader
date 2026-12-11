@@ -1,9 +1,11 @@
 // The one rule for how a Graded Quiz's kind changes it (#193): a Quiz is a
-// graded exam; an Exit Ticket is the ungraded end-of-class check (CONTEXT.md).
+// graded exam; an Exit Ticket is the ungraded end-of-class check; a Milestone
+// Check (#219) is sat like a Quiz but tied to one Project Milestone and kept
+// out of the Graded Quiz grade (CONTEXT.md).
 // Every place that differs by kind asks here — never `kind === "exit"` inline.
 // Pure and client-safe.
 
-export const GRADED_QUIZ_KINDS = ["quiz", "exit"] as const
+export const GRADED_QUIZ_KINDS = ["quiz", "exit", "check"] as const
 export type GradedQuizKind = (typeof GRADED_QUIZ_KINDS)[number]
 
 export const isGradedQuizKind = (v: unknown): v is GradedQuizKind =>
@@ -38,6 +40,8 @@ export interface KindRules {
   homeCard: boolean
   /** Its report is the class check (`exit-report.ts`, #198 — no names, a CSV) instead of the scored one (`report.ts`). */
   classReport: boolean
+  /** Tied to exactly one Project Milestone of the course, chosen when it is created (#219). */
+  milestone: boolean
 }
 
 const RULES: Record<GradedQuizKind, KindRules> = {
@@ -53,6 +57,7 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     extendWindowMin: null,
     homeCard: false,
     classReport: false,
+    milestone: false,
   },
   exit: {
     label: "Exit Ticket",
@@ -66,6 +71,21 @@ const RULES: Record<GradedQuizKind, KindRules> = {
     extendWindowMin: 10,
     homeCard: true,
     classReport: true,
+    milestone: false,
+  },
+  check: {
+    label: "Milestone Check",
+    listHeading: "Milestone Check (ตรวจความเข้าใจ Milestone · ไม่นับในคะแนน Quiz)",
+    countsTowardGrade: false,
+    scoresShortAnswers: false,
+    makeUps: true,
+    antiCheat: true,
+    toolchainChangeRefuses: true,
+    defaultWindowMin: null,
+    extendWindowMin: null,
+    homeCard: false,
+    classReport: false,
+    milestone: true,
   },
 }
 
