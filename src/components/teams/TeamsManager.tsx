@@ -5,6 +5,7 @@ import { FaGithub, FaUsers } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
 import { fullName } from "@/lib/users/name"
 import type { Team } from "@/lib/teams/repository"
+import type { MilestoneSends } from "@/lib/labs/milestone-sends"
 import { TeamRepositoryCell } from "./TeamRepositoryCell"
 
 interface PasteResult {
@@ -14,9 +15,20 @@ interface PasteResult {
 
 // The Teams page's body (#211): paste Student ids to create Teams, and a table
 // of Teams whose members can be moved to another Team or taken out.
-export function TeamsManager({ courseSlug, initialTeams }: { courseSlug: string; initialTeams: Team[] }) {
+export function TeamsManager({
+  courseSlug,
+  initialTeams,
+  milestones = [],
+}: {
+  courseSlug: string
+  initialTeams: Team[]
+  /** GitHub Milestones and the Teams that have sent each (#217) — the "ยังไม่ส่ง" filter. */
+  milestones?: MilestoneSends[]
+}) {
   const { notify } = useToast()
   const [teams, setTeams] = useState(initialTeams)
+  /** The Milestone whose unsent Teams are shown; "" = every Team. */
+  const [notSent, setNotSent] = useState("")
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<PasteResult | null>(null)
@@ -66,6 +78,8 @@ export function TeamsManager({ courseSlug, initialTeams }: { courseSlug: string;
   }
 
   const memberCount = teams.reduce((n, t) => n + t.members.length, 0)
+  const filter = milestones.find((m) => String(m.labId) === notSent)
+  const shown = filter ? teams.filter((t) => !filter.sentTeamIds.includes(t.id)) : teams
 
   return (
     <div className="flex flex-col gap-6">
@@ -108,10 +122,32 @@ export function TeamsManager({ courseSlug, initialTeams }: { courseSlug: string;
       </section>
 
       <section>
-        <p className="mb-2 text-sm text-slate-500">
-          {teams.length} ทีม · นักศึกษาในทีม {memberCount} คน
-        </p>
-        {teams.length === 0 ? (
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+          <span>
+            {teams.length} ทีม · นักศึกษาในทีม {memberCount} คน
+            {filter && ` · ยังไม่ส่ง ${filter.title} ${shown.length} ทีม`}
+          </span>
+          {milestones.length > 0 && (
+            <select
+              value={notSent}
+              onChange={(e) => setNotSent(e.target.value)}
+              aria-label="กรองทีมที่ยังไม่ส่ง"
+              className="ml-auto rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-slate-600"
+            >
+              <option value="">ทุกทีม</option>
+              {milestones.map((m) => (
+                <option key={m.labId} value={m.labId}>
+                  ยังไม่ส่ง {m.title} (tag {m.tagName})
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        {filter && shown.length === 0 && teams.length > 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
+            ทุกทีมส่ง {filter.title} แล้ว
+          </div>
+        ) : teams.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white py-16 text-center text-sm text-slate-400">
             <FaUsers className="mx-auto mb-2 h-6 w-6" />
             ยังไม่มีทีม
@@ -131,7 +167,7 @@ export function TeamsManager({ courseSlug, initialTeams }: { courseSlug: string;
                 </tr>
               </thead>
               <tbody>
-                {teams.map((team) =>
+                {shown.map((team) =>
                   team.members.map((m, i) => (
                     <tr key={m.userId} className={i === 0 ? "border-t border-gray-200" : ""}>
                       {i === 0 && (

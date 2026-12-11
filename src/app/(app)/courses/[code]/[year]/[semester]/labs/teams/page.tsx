@@ -5,6 +5,7 @@ import { formatTerm } from "@/lib/courses/term"
 import { getDb } from "@/lib/db"
 import { labViewer } from "@/lib/labs/student-access"
 import { listTeams } from "@/lib/teams/repository"
+import { listMilestoneSends } from "@/lib/labs/milestone-sends"
 import { TeamsManager } from "@/components/teams/TeamsManager"
 
 interface PageProps {
@@ -20,7 +21,9 @@ export default async function CourseTeamsPage({ params }: PageProps) {
   const access = await getFeatureAccess(slug, "lab")
   if (!access || labViewer(access) !== "manager") notFound()
 
-  const teams = await listTeams(getDb(), slug)
+  const db = getDb()
+  const teams = await listTeams(db, slug)
+  const milestones = await listMilestoneSends(db, slug)
   return (
     <div className="font-thai">
       <div className="mb-6">
@@ -29,7 +32,7 @@ export default async function CourseTeamsPage({ params }: PageProps) {
           {code} · {formatTerm(slug)} · ทีมละ 1–3 คน สมาชิกต้องอยู่กลุ่มเรียนเดียวกัน
         </p>
       </div>
-      <TeamsManager courseSlug={courseSlugString(slug)} initialTeams={teams} />
+      <TeamsManager courseSlug={courseSlugString(slug)} initialTeams={teams} milestones={milestones} />
     </div>
   )
 }

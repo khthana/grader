@@ -22,7 +22,7 @@ import { LabExtensions } from "@/components/labs/LabExtensions"
 import { takesTeamExtensions } from "@/lib/labs/extensions"
 import { LabStudentPanel } from "@/components/labs/LabStudentPanel"
 import { LabUploadForm } from "@/components/labs/LabUploadForm"
-import { labViewer, resolveStudentLab, studentLabPage } from "@/lib/labs/student-access"
+import { labViewer, resolveStudentLab, studentLabPage, studentTagBanner } from "@/lib/labs/student-access"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; lid: string }>
@@ -44,7 +44,11 @@ export default async function LabPage({ params }: PageProps) {
   if (viewer === "student") {
     const student = await resolveStudentLab(db, slug, access.user.id, lid, new Date())
     if (!student) notFound()
-    const page = await studentLabPage(db, slug, student, access.user.id)
+    // The tag lookup (#217) waits on GitHub: run it alongside the page's own reads.
+    const [page, tagBanner] = await Promise.all([
+      studentLabPage(db, slug, student, access.user.id),
+      studentTagBanner(db, slug, student, access.user.id),
+    ])
     return (
       <div className="font-thai">
         <CrumbLabels names={{ "[lid]": page.title }} />
@@ -55,7 +59,7 @@ export default async function LabPage({ params }: PageProps) {
             {page.weekNo ? ` · สัปดาห์ที่ ${page.weekNo}` : ""}
           </p>
         </div>
-        <LabStudentPanel courseSlug={courseSlugString(slug)} initial={page} />
+        <LabStudentPanel courseSlug={courseSlugString(slug)} initial={page} tagBanner={tagBanner} />
       </div>
     )
   }

@@ -10,6 +10,8 @@ import { currentVersionOf, listLabs, type LabDetail } from "./repository"
 import { getEffectiveExtension, labWindowFor, listStudentEffectiveExtensions } from "./extensions"
 import { findLabForCourse } from "./route-helpers"
 import { getTeamOf } from "@/lib/teams/repository"
+import { getGitHub } from "@/lib/github/client"
+import { tagBanner, type TagBanner } from "./tag-banner"
 import { isGitHubPack } from "./pack"
 import { listLabSubmissions } from "./submissions"
 import { labPageForStudent, type StudentLabPage } from "./student-view"
@@ -81,6 +83,33 @@ export async function studentLabPage(
     await listLabSubmissions(db, lab.id, userId),
     team && { teamNo: team.teamNo, repository: team.repository }
   )
+}
+
+/**
+ * The tag banner on a GitHub Milestone's page (#217): the Team's tag looked up
+ * once, when the page loads — never polled, no background job. Only while the
+ * Student can send, their Team has a repository and GitHub answers: a GitHub
+ * error hides it and the page loads as usual.
+ */
+export async function studentTagBanner(
+  db: Queryable,
+  course: CourseKey,
+  student: StudentLab,
+  userId: number
+): Promise<TagBanner | null> {
+  const { lab, state } = student
+  const pack = currentVersionOf(lab).pack
+  if (!isGitHubPack(pack) || (state !== "open" && state !== "late")) return null
+  const repository = (await getTeamOf(db, course, userId))?.repository
+  if (!repository) return null
+  let tagSha: string | null
+  try {
+    tagSha = await getGitHub().resolveTag(repository.owner, repository.name, pack.github.tagName)
+  } catch {
+    return null
+  }
+  const [counted] = await listLabSubmissions(db, lab.id, userId)
+  return tagBanner(pack.github.tagName, tagSha, counted?.commit?.sha ?? null)
 }
 
 export interface StudentLabItem {

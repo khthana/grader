@@ -22,6 +22,8 @@ import { enqueueRegrades } from "@/lib/labs/regrade"
 import { fakeLabRunner, samplePackJson, zipPack } from "@/lib/test-support/lab"
 import { makeTarball } from "@/lib/test-support/tar"
 import { linkGitHubAccount } from "@/lib/github/links"
+import { resolveStudentLab, studentTagBanner } from "@/lib/labs/student-access"
+import { listMilestoneSends } from "@/lib/labs/milestone-sends"
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>
 
@@ -337,5 +339,39 @@ describe("Sending a Project Milestone from GitHub (#215)", () => {
       commits: { by_member: { [ids[ann]]: 2 } },
       auto_score: { R5: 1 },
     })
+  })
+
+  // #217: the tag banner, looked up once on page load, and the staff filter.
+  const bannerFor = async (email: string) => {
+    const student = (await resolveStudentLab(f.db, f.course, ids[email], String(labId), new Date()))!
+    return studentTagBanner(f.db, f.course, student, ids[email])
+  }
+
+  it("tag banner: tag but no send → not-sent; tag moved past the counted commit → moved; matching or no tag → none", async () => {
+    expect(await bannerFor(ann)).toEqual({ kind: "not-sent", tag: "m1" })
+    await send(ann)
+    expect(await bannerFor(ben)).toBeNull()
+    tags["Cyber-OOP-69/team-1"] = SHA2
+    expect(await bannerFor(ben)).toEqual({ kind: "moved", tag: "m1" })
+    delete tags["Cyber-OOP-69/team-1"]
+    expect(await bannerFor(ann)).toBeNull()
+    expect(await bannerFor(cat)).toBeNull() // no Team
+  })
+
+  it("a GitHub error hides the banner; a closed window shows none", async () => {
+    githubDown = true
+    expect(await bannerFor(ann)).toBeNull()
+    githubDown = false
+    const closed = { opensAt: ago(3 * HOUR), dueAt: ago(2 * HOUR), closesAt: ago(HOUR) }
+    await call(SET_WINDOWS as Handler, f.ins.email, { method: "PUT", body: { windows: [{ groupKey: "1", ...closed }] } })
+    expect(await bannerFor(ann)).toBeNull()
+  })
+
+  it("staff see which Teams have sent each GitHub Milestone (the ยังไม่ส่ง filter)", async () => {
+    await createTeams(f.db, f.course, [[ids[cat]]])
+    const team1 = (await getTeamOf(f.db, f.course, ids[ann]))!.id
+    expect(await listMilestoneSends(f.db, f.course)).toEqual([{ labId, title: expect.any(String), tagName: "m1", sentTeamIds: [] }])
+    await send(ben)
+    expect((await listMilestoneSends(f.db, f.course))[0].sentTeamIds).toEqual([team1])
   })
 })

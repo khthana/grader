@@ -12,6 +12,7 @@ import type {
 import type { LabSubmissionStatus } from "@/lib/labs/submissions"
 import { LabResultView } from "./LabResultView"
 import { LabWindowStateBadge } from "./LabWindowStateBadge"
+import { tagBannerText, type TagBanner } from "@/lib/labs/tag-banner"
 
 const POLL_MS = 3000
 
@@ -35,9 +36,19 @@ function statusText(s: { status: LabSubmissionStatus; queuePosition: number | nu
  * (newest first — the newest counts) and the selected one's result. Polls
  * while a check is queued or running.
  */
-export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; initial: StudentLabPage }) {
+export function LabStudentPanel({
+  courseSlug,
+  initial,
+  tagBanner = null,
+}: {
+  courseSlug: string
+  initial: StudentLabPage
+  /** A GitHub Milestone's tag banner (#217), looked up once when the page loaded. */
+  tagBanner?: TagBanner | null
+}) {
   const { notify } = useToast()
   const [page, setPage] = useState(initial)
+  const [banner, setBanner] = useState(tagBanner)
   const [selected, setSelected] = useState<number | null>(initial.submissions[0]?.id ?? null)
   const [detail, setDetail] = useState<LabSubmissionView | null>(null)
   const [files, setFiles] = useState<Record<string, File | null>>({})
@@ -72,7 +83,7 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
     }
   }, [api, selected, selectedStatus])
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.SyntheticEvent) {
     e.preventDefault()
     const form = new FormData()
     for (const f of page.files) {
@@ -91,6 +102,7 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
       return notify("error", body.error ?? "ส่งงานไม่สำเร็จ")
     }
     setErrors([])
+    setBanner(null) // the tag's commit is the counted one now
     setPage(body)
     setSelected(body.submissions[0]?.id ?? null)
     setDetail(null)
@@ -108,6 +120,19 @@ export function LabStudentPanel({ courseSlug, initial }: { courseSlug: string; i
           {page.window.closesAt && <span>ปิดรับ {formatInstant(page.window.closesAt)}</span>}
           <span>คะแนนเต็ม {page.maxPoints}</span>
         </div>
+        {banner && takes && (
+          <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            <span className="font-medium">{tagBannerText(banner)}</span>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={busy}
+              className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-sm text-white transition hover:bg-primary-hover disabled:opacity-50"
+            >
+              {busy ? "กำลังส่ง..." : "ส่งงานตอนนี้"}
+            </button>
+          </div>
+        )}
         {page.github && <GitHubSendInfo github={page.github} />}
         {takes && page.github?.team?.repository && (
           <form onSubmit={submit} className="mt-4">
