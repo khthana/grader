@@ -780,3 +780,15 @@ CREATE TABLE IF NOT EXISTS lab_team_extensions (
 -- A Milestone Check's Project Milestone (#219, `graded-quizzes/milestone.ts`):
 -- set when it is created; a deleted Lab leaves it unset.
 ALTER TABLE graded_quizzes ADD COLUMN IF NOT EXISTS milestone_lab_id INTEGER REFERENCES labs(id) ON DELETE SET NULL;
+
+-- Staff lowering a Student's 30% Milestone Deduction (#220, `labs/deduction.ts`):
+-- to 20, 10 or 0% with a reason. No row = the rule's own deduction.
+CREATE TABLE IF NOT EXISTS lab_milestone_deductions (
+  lab_id      INTEGER NOT NULL REFERENCES labs(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  percent     INTEGER NOT NULL CHECK (percent IN (0, 10, 20)),
+  reason      TEXT NOT NULL CHECK (reason <> ''),
+  set_by      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  set_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (lab_id, user_id)
+);

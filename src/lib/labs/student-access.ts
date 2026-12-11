@@ -13,8 +13,11 @@ import { getTeamOf } from "@/lib/teams/repository"
 import { getGitHub } from "@/lib/github/client"
 import { tagBanner, type TagBanner } from "./tag-banner"
 import { isGitHubPack } from "./pack"
-import { listLabSubmissions } from "./submissions"
-import { labPageForStudent, type StudentLabPage } from "./student-view"
+import { listLabSubmissions, type LabSubmissionSummary } from "./submissions"
+import { deductionForStudent, labPageForStudent, type StudentLabPage } from "./student-view"
+import { milestoneDeductions, versionPack } from "./review-loader"
+import { listManualReviews } from "./manual-repository"
+import { labSubmissionScore } from "./scores"
 import { labWindowState, listGroupLabWindows, listLabWindows, type LabWindow, type LabWindowState } from "./windows"
 
 /**
@@ -75,13 +78,17 @@ export async function studentLabPage(
   const pack = currentVersionOf(lab).pack
   // A GitHub Lab shows the Student's Team and its repository (#215).
   const team = isGitHubPack(pack) ? await getTeamOf(db, course, userId) : null
+  const submissions = await listLabSubmissions(db, lab.id, userId)
+  // A Milestone's deduction is read only once its results are released (#220).
+  const deductions = lab.releasedAt === null ? null : await milestoneDeductions(db, course, lab, { userId })
   return labPageForStudent(
     lab,
     pack,
     window,
     state,
-    await listLabSubmissions(db, lab.id, userId),
-    team && { teamNo: team.teamNo, repository: team.repository }
+    submissions,
+    team && { teamNo: team.teamNo, repository: team.repository },
+    deductions && deductionForStudent(lab.releasedAt, deductions.of(userId), await countedScore(db, lab, submissions[0]))
   )
 }
 
@@ -150,4 +157,12 @@ export async function listStudentLabs(db: Queryable, course: CourseKey, userId: 
     })
   }
   return items
+}
+
+/** The Counted Lab Submission's points after its Pack Penalties (null: none, or not checked). */
+async function countedScore(db: Queryable, lab: LabDetail, counted: LabSubmissionSummary | undefined): Promise<number | null> {
+  if (!counted) return null
+  const scores = (await listManualReviews(db, [counted.id])).get(counted.id)?.scores ?? {}
+  const pack = versionPack(lab, counted.versionId)
+  return labSubmissionScore({ status: counted.status, autoTotal: counted.autoTotal, penalties: counted.penalties, pack, scores }).earned
 }

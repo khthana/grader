@@ -9,6 +9,7 @@ import { listManualReviews } from "./manual-repository"
 import { listLabPacks, listLabs, type LabCategory } from "./repository"
 import { buildLabSection, type LabScoreInput, type LabSection } from "./scores"
 import { listCountedSubmissions } from "./submissions"
+import { loadDeductions } from "./deduction-loader"
 
 type ScoreCourse = Pick<CourseRecord, "code" | "year" | "semester" | "labCategory" | "projectCategory">
 
@@ -19,7 +20,7 @@ type ScoreCourse = Pick<CourseRecord, "code" | "year" | "semester" | "labCategor
 export async function loadLabSection(
   db: Queryable,
   course: ScoreCourse,
-  opts: { userId?: number; category?: LabCategory } = {}
+  opts: { userId?: number; category?: LabCategory; now?: Date } = {}
 ): Promise<LabSection> {
   return (await loadLabSections(db, course, opts))[opts.category ?? "lab"]
 }
@@ -32,8 +33,9 @@ export async function loadLabSection(
 export async function loadLabSections(
   db: Queryable,
   course: ScoreCourse,
-  opts: { userId?: number } = {}
+  opts: { userId?: number; now?: Date } = {}
 ): Promise<Record<LabCategory, LabSection>> {
+  const now = opts.now ?? new Date()
   const released = (await listLabs(db, course)).filter((l) => l.releasedAt !== null)
   const packs = await listLabPacks(
     db,
@@ -55,6 +57,8 @@ export async function loadLabSections(
       releasedAt: lab.releasedAt,
       category: lab.category,
       pack: versions.current,
+      // A Project Milestone's score is after each Student's Milestone Deduction (#220).
+      deductions: await loadDeductions(db, course, lab, now, { userId: opts.userId }),
       counted: new Map(
         [...counted].map(([userId, s]) => [
           userId,

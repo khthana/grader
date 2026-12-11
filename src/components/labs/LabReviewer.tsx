@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { MilestoneDeductionPanel } from "./MilestoneDeductionPanel"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/components/shell/ToastProvider"
@@ -150,6 +151,17 @@ export function LabReviewer({
           </label>
         )}
       </div>
+
+      {review.deduction && (
+        <MilestoneDeductionPanel
+          key={review.student.userId}
+          api={api}
+          userId={review.student.userId}
+          deduction={review.deduction}
+          total={review.milestoneTotal}
+          onChanged={reload}
+        />
+      )}
 
       {!sub ? (
         <p className="rounded-xl border border-gray-200 bg-white p-6 text-center text-slate-400">ยังไม่ส่งงาน</p>

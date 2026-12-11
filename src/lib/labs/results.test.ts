@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { samplePackJson } from "@/lib/test-support/lab"
 import { parseLabPackJson } from "./pack"
 import { labResultsCsv, type LabResultRow } from "./results"
+import { milestoneDeduction } from "./deduction"
 
 const pack = (() => {
   const p = parseLabPackJson(samplePackJson())
@@ -16,6 +17,7 @@ const row = (over: Partial<LabResultRow> = {}): LabResultRow => ({
   name: "สมชาย",
   groupKey: "",
   submission: null,
+  deduction: null,
   ...over,
 })
 
@@ -46,5 +48,30 @@ describe("labResultsCsv", () => {
     const cols = data.split(",")
     const at = (name: string) => cols[header.split(",").indexOf(name)]
     expect([at("อัตโนมัติ"), at("ผู้สอน"), at("รวม")]).toEqual(["", "", ""])
+  })
+
+  it("a Project Milestone adds the Check score and deduction; รวม is after it (#220)", () => {
+    const sub = {
+      submittedAt: "2026-12-02T10:00:00.000Z",
+      isLate: false,
+      status: "checked" as const,
+      autoTotal: 10,
+      penalties: [],
+      autoScores: {},
+      scores: {},
+      comment: "",
+      pack,
+    }
+    const failed = milestoneDeduction({ kind: "taken", earned: 1, max: 3 }, null)
+    const sick = milestoneDeduction({ kind: "absent" }, { percent: 0, reason: "ลาป่วย" })
+    const [header, a, b] = lines(labResultsCsv(pack, [row({ submission: sub, deduction: failed }), row({ submission: sub, deduction: sick })]))
+    const at = (line: string, name: string) => line.split(",")[header.split(",").indexOf(name)]
+    expect([at(a, "Milestone Check"), at(a, "หักรายบุคคล"), at(a, "รวม")]).toEqual(["Milestone Check 1/3", "หัก 30%", "7"])
+    expect([at(b, "Milestone Check"), at(b, "หักรายบุคคล"), at(b, "รวม")]).toEqual(["ไม่ได้สอบ Milestone Check", "หัก 0% — ลาป่วย", "10"])
+  })
+
+  it("any other Lab has no deduction columns", () => {
+    const [header] = lines(labResultsCsv(pack, [row()]))
+    expect(header).not.toContain("หักรายบุคคล")
   })
 })

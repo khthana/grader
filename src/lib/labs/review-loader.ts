@@ -11,6 +11,18 @@ import { currentVersionOf, type LabDetail } from "./repository"
 import { listEffectiveExtensions } from "./extensions"
 import { reviewRows, studentReview, type ReviewRow, type StudentReview } from "./review"
 import { getLabSubmission, listCountedSubmissions, listLabSubmissions, listSubmissionResults } from "./submissions"
+import { isProjectMilestone } from "./category"
+import { loadDeductions } from "./deduction-loader"
+import type { Deductions } from "./deduction"
+
+/** A Project Milestone's Milestone Deductions (#220); null for any other Lab (the screens show none). */
+export const milestoneDeductions = (
+  db: Queryable,
+  course: CourseKey,
+  lab: LabDetail,
+  opts: { userId?: number; now?: Date } = {}
+): Promise<Deductions | null> =>
+  isProjectMilestone(lab) ? loadDeductions(db, course, lab, opts.now ?? new Date(), opts) : Promise.resolve(null)
 
 /** The pack of one of the Lab's Versions — a submission's Version always exists (FK). */
 export function versionPack(lab: LabDetail, versionId: number): LabPack {
@@ -34,7 +46,14 @@ export async function loadLabReview(db: Queryable, course: CourseKey, lab: LabDe
   )
   return {
     items: manualItems(currentVersionOf(lab).pack),
-    rows: reviewRows(roster, counted, (id) => versionPack(lab, id), reviews, new Set((await listEffectiveExtensions(db, course, lab)).keys())),
+    rows: reviewRows(
+      roster,
+      counted,
+      (id) => versionPack(lab, id),
+      reviews,
+      new Set((await listEffectiveExtensions(db, course, lab)).keys()),
+      await milestoneDeductions(db, course, lab)
+    ),
   }
 }
 
@@ -68,5 +87,6 @@ export async function loadStudentReview(
     ),
     results: await listSubmissionResults(db, lab.id, userId),
     history: record ? await listManualHistory(db, record.id) : [],
+    deduction: (await milestoneDeductions(db, course, lab, { userId }))?.of(userId) ?? null,
   })
 }

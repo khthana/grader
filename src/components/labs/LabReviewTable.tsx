@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { deductionText } from "@/lib/labs/deduction"
 import Link from "next/link"
 import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { useToast } from "@/components/shell/ToastProvider"
@@ -168,6 +169,20 @@ export function LabReviewTable({
                   {r.penalties.length > 0 && (
                     <span title={r.penalties.join("\n")} className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">
                       หักคะแนน
+                    </span>
+                  )}
+                  {r.deduction && (r.deduction.status === "failed" || r.deduction.status === "waiting") && (
+                    <span
+                      className={`ml-2 rounded px-1.5 py-0.5 text-xs ${
+                        r.deduction.status === "failed" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {deductionText(r.deduction)}
+                    </span>
+                  )}
+                  {r.milestoneTotal !== null && (
+                    <span className="ml-2 text-xs text-slate-500" title="คะแนนรวมหลังหักทั้งหมด">
+                      รวม {r.milestoneTotal}
                     </span>
                   )}
                 </td>

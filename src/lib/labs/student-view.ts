@@ -13,6 +13,7 @@
 //   — before that "รอผู้สอนตรวจ"; never who scored it or when.
 // Staff get the same view plus the raw result, logs and error. Pure.
 import { caseRunId, casesOf, stepTimeoutS, type LabResult, type LabStepLog } from "./check"
+import { afterDeduction, type DeductionStatus, type MilestoneDeduction } from "./deduction"
 import { canScore, manualItems } from "./manual"
 import { penaltiesApplied, resultPenalties } from "./penalty"
 import { labSubmissionScore } from "./scores"
@@ -348,6 +349,34 @@ export interface StudentLabPage {
   window: { opensAt: string | null; dueAt: string | null; closesAt: string | null; state: LabWindowState }
   maxPoints: number
   submissions: StudentSubmissionItem[]
+  /** Their Milestone Deduction (#220) — only once the Milestone's results are released; null otherwise. */
+  deduction: StudentMilestoneDeduction | null
+}
+
+/** What a Student sees of their Milestone Deduction: their Check score, the deduction and staff's reason. */
+export interface StudentMilestoneDeduction {
+  status: DeductionStatus
+  percent: number
+  reason: string | null
+  check: { earned: number; max: number } | null
+  /** Their Counted Lab Submission's points after its Pack Penalties and the deduction; null when none is scored. */
+  total: number | null
+}
+
+/** Their deduction as they may see it: nothing before the Lab's Result Release (#220). */
+export function deductionForStudent(
+  releasedAt: string | null,
+  d: MilestoneDeduction | null,
+  scored: number | null
+): StudentMilestoneDeduction | null {
+  if (releasedAt === null || d === null) return null
+  return {
+    status: d.status,
+    percent: d.percent,
+    reason: d.reason,
+    check: d.check,
+    total: scored === null ? null : afterDeduction(scored, d),
+  }
 }
 
 const toIso = (d: Date | null) => d?.toISOString() ?? null
@@ -369,7 +398,8 @@ export function labPageForStudent(
   window: LabWindow | null,
   state: LabWindowState,
   submissions: LabSubmissionSummary[],
-  team: StudentGitHubLab["team"] = null
+  team: StudentGitHubLab["team"] = null,
+  deduction: StudentMilestoneDeduction | null = null
 ): StudentLabPage {
   return {
     id: lab.id,
@@ -382,5 +412,6 @@ export function labPageForStudent(
     window: { opensAt: toIso(window?.opensAt ?? null), dueAt: toIso(window?.dueAt ?? null), closesAt: toIso(window?.closesAt ?? null), state },
     maxPoints: pack.maxPoints,
     submissions: submissions.map(studentSubmissionItem),
+    deduction,
   }
 }

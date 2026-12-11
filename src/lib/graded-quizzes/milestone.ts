@@ -8,6 +8,7 @@ import type { CourseKey } from "@/lib/courses/types"
 import { getLabForCourse, listLabs } from "@/lib/labs/repository"
 import { isProjectMilestone } from "@/lib/labs/category"
 import { kindRules, type GradedQuizKind } from "./kind"
+import { listGradedQuizzes } from "./repository"
 
 /** A Project Milestone staff may tie a check to. */
 export interface MilestoneOption {
@@ -41,6 +42,18 @@ export async function readCheckMilestone(
   const lab = await getLabForCourse(db, course, id)
   if (!lab || !isProjectMilestone(lab)) return { ok: false, error: "ไม่พบ Milestone ของโปรเจกต์นี้ในรายวิชา" }
   return { ok: true, milestone: { id: lab.id, title: lab.title, weekNo: lab.weekNo } }
+}
+
+/** The Milestone Checks tied to a Lab, first created first (#220: the first decides its Milestone Deduction). */
+export async function listCheckQuizzes(
+  db: Queryable,
+  course: CourseKey,
+  labId: number
+): Promise<{ id: number; maxScore: number }[]> {
+  return (await listGradedQuizzes(db, course))
+    .filter((q) => kindRules(q.kind).milestone && q.milestoneLabId === labId)
+    .sort((a, b) => a.id - b.id)
+    .map((q) => ({ id: q.id, maxScore: q.maxScore }))
 }
 
 /**

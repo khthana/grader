@@ -14,10 +14,11 @@ import { listManualReviews } from "./manual-repository"
 import type { LabPack } from "./pack"
 import { penaltiesApplied, penaltyText } from "./penalty"
 import type { LabDetail } from "./repository"
-import { versionPack } from "./review-loader"
+import { milestoneDeductions, versionPack } from "./review-loader"
 import type { RosterStudent } from "./review"
 import { labSubmissionScore } from "./scores"
 import { listCountedSubmissions, type LabSubmissionStatus } from "./submissions"
+import { afterDeduction, checkText, deductionText, type MilestoneDeduction } from "./deduction"
 
 export interface LabResultRow extends RosterStudent {
   /** Null = not submitted. */
@@ -33,6 +34,8 @@ export interface LabResultRow extends RosterStudent {
     comment: string
     pack: LabPack
   } | null
+  /** Their Milestone Deduction (#220); null for a Lab that isn't a Project Milestone. */
+  deduction: MilestoneDeduction | null
 }
 
 const STATE_LABEL: Record<ReviewState, string> = {
@@ -43,8 +46,13 @@ const STATE_LABEL: Record<ReviewState, string> = {
 
 const num = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v))
 
-/** The CSV text (with a UTF-8 BOM so Excel reads the Thai), columns by the current Version's rubric. */
+/**
+ * The CSV text (with a UTF-8 BOM so Excel reads the Thai), columns by the
+ * current Version's rubric. A Project Milestone adds its Milestone Check
+ * score and deduction (#220); its รวม is after the deduction.
+ */
 export function labResultsCsv(pack: LabPack, rows: LabResultRow[]): string {
+  const milestone = rows.some((r) => r.deduction !== null)
   const header = [
     "ลำดับ",
     "รหัส",
@@ -57,6 +65,7 @@ export function labResultsCsv(pack: LabPack, rows: LabResultRow[]): string {
     "อัตโนมัติ",
     "ผู้สอน",
     "หักคะแนน",
+    ...(milestone ? ["Milestone Check", "หักรายบุคคล"] : []),
     "รวม",
     "เต็ม",
     "สถานะ",
@@ -82,13 +91,25 @@ export function labResultsCsv(pack: LabPack, rows: LabResultRow[]): string {
       num(s && checked ? s.autoTotal : null),
       num(s ? manualTotal(s.pack, s.scores) : null),
       s ? penaltiesApplied(s.pack, s.penalties).map(penaltyText).join("; ") : "",
-      num(s ? labSubmissionScore(s).earned : null),
+      ...(milestone ? deductionCells(row.deduction) : []),
+      num(total(row)),
       String(pack.maxPoints),
       STATE_LABEL[s ? reviewState(s.pack, s, s.scores) : "not-submitted"],
       s?.comment ?? "",
     ]
   })
   return csvText([header, ...lines])
+}
+
+function deductionCells(d: MilestoneDeduction | null): string[] {
+  if (!d) return ["", ""]
+  return [checkText(d) ?? "", deductionText(d)]
+}
+
+/** The submission's points after its Pack Penalties and the Student's Milestone Deduction. */
+function total(row: LabResultRow): number | null {
+  const earned = row.submission ? labSubmissionScore(row.submission).earned : null
+  return earned === null || !row.deduction ? earned : afterDeduction(earned, row.deduction)
 }
 
 export async function loadLabResults(db: Queryable, course: CourseKey, lab: LabDetail): Promise<LabResultRow[]> {
@@ -98,6 +119,7 @@ export async function loadLabResults(db: Queryable, course: CourseKey, lab: LabD
     db,
     [...counted.values()].map((s) => s.id)
   )
+  const deductions = await milestoneDeductions(db, course, lab)
   return roster.map(({ userId, idCode, title, name, groupKey }) => {
     const sub = counted.get(userId)
     const review = sub ? reviews.get(sub.id) : undefined
@@ -120,6 +142,7 @@ export async function loadLabResults(db: Queryable, course: CourseKey, lab: LabD
             pack: versionPack(lab, sub.versionId),
           }
         : null,
+      deduction: deductions?.of(userId) ?? null,
     }
   })
 }

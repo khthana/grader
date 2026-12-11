@@ -13,6 +13,7 @@ import type { LabSubmissionStatus } from "@/lib/labs/submissions"
 import { LabResultView } from "./LabResultView"
 import { LabWindowStateBadge } from "./LabWindowStateBadge"
 import { tagBannerText, type TagBanner } from "@/lib/labs/tag-banner"
+import { checkText, deductionText } from "@/lib/labs/deduction"
 
 const POLL_MS = 3000
 
@@ -120,6 +121,7 @@ export function LabStudentPanel({
           {page.window.closesAt && <span>ปิดรับ {formatInstant(page.window.closesAt)}</span>}
           <span>คะแนนเต็ม {page.maxPoints}</span>
         </div>
+        {page.deduction && <DeductionNote deduction={page.deduction} />}
         {banner && takes && (
           <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             <span className="font-medium">{tagBannerText(banner)}</span>
@@ -292,5 +294,18 @@ function ManualReviewView({ manual }: { manual: StudentManualView }) {
       {manual.comment && <p className="whitespace-pre-wrap text-sm text-slate-700">{manual.comment}</p>}
       <p className="text-sm font-medium text-slate-800">รวม {manual.total} คะแนน</p>
     </div>
+  )
+}
+
+/** Their Milestone Deduction once the results are released (#220): the Check score, the deduction and staff's reason. */
+function DeductionNote({ deduction: d }: { deduction: NonNullable<StudentLabPage["deduction"]> }) {
+  if (d.status === "none") return null
+  const check = checkText(d)
+  return (
+    <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+      {check && <span className="mr-3">{check}</span>}
+      <span className="font-medium">คะแนนรายบุคคล: {deductionText(d)}</span>
+      {d.total !== null && <span className="ml-3">คะแนน Milestone ของคุณ {d.total}</span>}
+    </p>
   )
 }

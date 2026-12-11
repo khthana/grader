@@ -44,6 +44,7 @@ export type LogAction =
   | "lab.window"
   | "lab.score"
   | "lab.extension"
+  | "lab.deduction"
   | "lab.release"
   | "lab.reset"
   | "syllabus.update"

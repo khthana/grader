@@ -11,6 +11,7 @@ import { buildGradedQuizSection, type GradedQuizSection } from "@/lib/graded-qui
 import { canScore, manualItems, manualTotal, type ManualScores } from "./manual"
 import type { LabPack } from "./pack"
 import { afterPenalties } from "./penalty"
+import { afterDeduction, Deductions } from "./deduction"
 import type { LabSubmissionStatus } from "./submissions"
 
 /** What a Counted Lab Submission's points are read from. */
@@ -41,6 +42,8 @@ export interface LabScoreInput {
   pack: LabPack
   /** userId → their Counted Lab Submission, checked against the pack of its Version. */
   counted: Map<number, ScoredLabSubmission>
+  /** Each Student's Milestone Deduction (#220); none for a Lab that isn't a Project Milestone. */
+  deductions?: Deductions
 }
 
 /**
@@ -70,10 +73,13 @@ export function buildLabSection(input: {
     quizzes: input.labs.map((lab) => {
       const earned = new Map<number, number | null>()
       const pending = new Map<number, number>()
+      const deductions = lab.deductions ?? new Deductions()
       for (const [userId, sub] of lab.counted) {
         const score = labSubmissionScore(sub)
-        earned.set(userId, score.earned)
-        pending.set(userId, score.pending)
+        const deduction = deductions.of(userId)
+        // Taken off after the Pack Penalties (#220); waiting for the Check marks the score not final.
+        earned.set(userId, score.earned === null ? null : afterDeduction(score.earned, deduction))
+        pending.set(userId, score.pending + (deduction.status === "waiting" ? 1 : 0))
       }
       return { id: lab.id, title: lab.title, weekNo: lab.weekNo, max: lab.pack.maxPoints, releasedAt: lab.releasedAt, earned, pending }
     }),

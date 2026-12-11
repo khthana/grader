@@ -2,6 +2,8 @@
 // one Student's review page, built from what the loader read. Pure — the
 // loader (`review-loader.ts`) does the reading; the filter is client-safe.
 import type { LabResult, LabStepLog } from "./check"
+import { afterDeduction, type Deductions, type MilestoneDeduction } from "./deduction"
+import { labSubmissionScore } from "./scores"
 import { canReuseScores, isReviewed, manualItems, manualTotal, reviewState, type ManualItem, type ReviewState } from "./manual"
 import type { ManualReview } from "./manual-repository"
 import type { LabPack } from "./pack"
@@ -36,6 +38,10 @@ export interface ReviewRow extends RosterStudent {
   state: ReviewState
   /** They have a Lab Extension (#164). */
   extended: boolean
+  /** Their Milestone Deduction (#220); null for a Lab that isn't a Project Milestone. */
+  deduction: MilestoneDeduction | null
+  /** A Milestone's Counted Lab Submission's points after its Pack Penalties and the deduction; null otherwise or until checked. */
+  milestoneTotal: number | null
 }
 
 export type ReviewFilter = "all" | "hints" | "no-hints" | "build-failed" | "pending"
@@ -74,7 +80,8 @@ export function reviewRows(
   counted: Map<number, LabSubmissionSummary & { result: LabResult | null }>,
   packOf: (versionId: number) => LabPack,
   reviews: Map<number, ManualReview>,
-  extended: ReadonlySet<number> = new Set()
+  extended: ReadonlySet<number> = new Set(),
+  deductions: Deductions | null = null
 ): ReviewRow[] {
   return roster.map((student) => {
     const sub = counted.get(student.userId) ?? null
@@ -94,6 +101,8 @@ export function reviewRows(
       penalties: pack && sub ? penaltiesApplied(pack, sub.penalties).map(penaltyText) : [],
       state: pack ? reviewState(pack, sub, scores) : "not-submitted",
       extended: extended.has(student.userId),
+      deduction: deductions?.of(student.userId) ?? null,
+      milestoneTotal: deductions && pack && sub ? milestoneTotal(pack, sub, scores, deductions.of(student.userId)) : null,
     }
   })
 }
@@ -145,6 +154,10 @@ export interface StudentReview {
   reviewed: boolean
   /** The latest earlier submission with manual points — shown for reference. */
   earlier: ReviewEarlier | null
+  /** Their Milestone Deduction (#220); null for a Lab that isn't a Project Milestone. */
+  deduction: MilestoneDeduction | null
+  /** The shown submission's points after its Pack Penalties and the deduction — only for a Milestone's Counted one. */
+  milestoneTotal: number | null
   /** Neighbours in roster order (j / k). */
   prevUserId: number | null
   nextUserId: number | null
@@ -162,12 +175,17 @@ export function studentReview(input: {
   results: Map<number, LabResult | null>
   /** The shown submission's cleared manual scores. */
   history?: ManualHistoryEntry[]
+  deduction?: MilestoneDeduction | null
 }): StudentReview {
-  const { student, roster, submissions, record, pack, reviews, results, history = [] } = input
+  const { student, roster, submissions, record, pack, reviews, results, history = [], deduction = null } = input
   const at = roster.findIndex((r) => r.userId === student.userId)
   const nav = {
     prevUserId: at > 0 ? roster[at - 1].userId : null,
     nextUserId: at >= 0 && at < roster.length - 1 ? roster[at + 1].userId : null,
+  }
+  const extra = {
+    deduction,
+    milestoneTotal: deduction && record?.counted && pack ? milestoneTotal(pack, record, reviews.get(record.id)?.scores ?? {}, deduction) : null,
   }
   const empty: ManualReview = { scores: {}, comment: "", given: {} }
   if (!record || !pack) {
@@ -186,6 +204,7 @@ export function studentReview(input: {
       reviewed: false,
       earlier: null,
       ...nav,
+    ...extra,
     }
   }
 
@@ -237,5 +256,17 @@ export function studentReview(input: {
           }
         : null,
     ...nav,
+    ...extra,
   }
+}
+
+/** A Milestone submission's points after its Pack Penalties and the Student's deduction (#220); null until checked. */
+function milestoneTotal(
+  pack: LabPack,
+  sub: Pick<LabSubmissionSummary, "status" | "autoTotal" | "penalties">,
+  scores: Record<string, number>,
+  deduction: MilestoneDeduction
+): number | null {
+  const { earned } = labSubmissionScore({ status: sub.status, autoTotal: sub.autoTotal, penalties: sub.penalties, pack, scores })
+  return earned === null ? null : afterDeduction(earned, deduction)
 }

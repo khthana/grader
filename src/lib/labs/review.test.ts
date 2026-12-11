@@ -18,6 +18,8 @@ const row = (over: Partial<ReviewRow>): ReviewRow => ({
   penalties: [],
   state: "pending",
   extended: false,
+  deduction: null,
+  milestoneTotal: null,
   ...over,
 })
 
