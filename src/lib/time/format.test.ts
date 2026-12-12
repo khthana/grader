@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatClock, formatInstant, formatInstantWithYear, formatTimes } from "./format"
+import { formatCalendarDate, formatClock, formatInstant, formatInstantWithYear, formatTimes } from "./format"
 
 // #201: the one date-time format every schedule reads — Bangkok time, weekday,
 // 24-hour, the year (พ.ศ.) only when it is not the current one.
@@ -57,5 +57,16 @@ describe("formatClock (#203)", () => {
     const now = new Date("2026-12-03T11:00:00Z")
     expect(formatClock("2026-12-03T11:49:00Z", now)).toBe("18:49")
     expect(formatClock("2026-12-03T17:30:00Z", now)).toBe("ศ. 4 ธ.ค. 00:30")
+  })
+})
+
+describe("formatCalendarDate — a picked date (no time) in Thai", () => {
+  it("is the weekday, day, Thai month and พ.ศ. year", () => {
+    expect(formatCalendarDate("2026-12-17")).toBe("พฤ. 17 ธ.ค. 2569")
+    expect(formatCalendarDate("2027-01-04")).toBe("จ. 4 ม.ค. 2570")
+  })
+  it("is null for no date or a malformed one", () => {
+    expect(formatCalendarDate("")).toBeNull()
+    expect(formatCalendarDate("2026--17")).toBeNull()
   })
 })

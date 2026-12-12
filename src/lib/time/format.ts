@@ -61,3 +61,24 @@ export function formatTimes(times: readonly (string | Date | null)[], now: Date 
   }
   return times.map((t) => (t === null ? "—" : formatInstant(t, now))).join(" – ")
 }
+
+const CALENDAR_DATE = new Intl.DateTimeFormat("th-TH", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
+
+/**
+ * A form's picked date "YYYY-MM-DD" (no time, no zone) in Thai — "พฤ. 17 ธ.ค.
+ * 2569" — shown over the browser's date picker, which reads 17/12/2026 in the
+ * machine's locale. Null for none or a malformed date.
+ */
+export function formatCalendarDate(date: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!m) return null
+  const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  const p = Object.fromEntries(CALENDAR_DATE.formatToParts(at).map((x) => [x.type, x.value]))
+  return `${p.weekday} ${p.day} ${p.month} ${p.year}`
+}
