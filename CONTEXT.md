@@ -283,7 +283,8 @@ total points are equal for all Groups. The default is **Shared** (รวม): on
 Cases for everyone. A Student runs and is graded against their **current** Group's cases
 only; a Student whose Group has no cases (a Group added later, or no Group) cannot run or
 submit — they never fall back to another Group's set. The Problem's **Submission Window**
-stays one for all Groups. Not for **Unit Test Mode**.
+stays one for all Groups. Going back to Shared keeps one chosen Group's cases as the
+shared set and drops the rest. Not for **Unit Test Mode**.
 _Avoid_: section test cases, per-sec tests
 
 ### Reference Solution (เฉลยอ้างอิง)

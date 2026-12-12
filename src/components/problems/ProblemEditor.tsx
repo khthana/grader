@@ -14,6 +14,7 @@ import {
   FaMagic,
 } from "react-icons/fa"
 import { useToast } from "@/components/shell/ToastProvider"
+import { ConfirmDialog } from "@/components/shell/ConfirmDialog"
 import { MarkdownField } from "@/components/ui/MarkdownField"
 import { MarkdownContent } from "@/components/ui/MarkdownContent"
 import { SolutionEditor } from "@/components/editor/SolutionEditor"
@@ -38,7 +39,10 @@ import { problemsListPath } from "@/lib/problems/list-path"
 import {
   SHARED,
   groupTotal,
+  rosterDrift,
+  sharedFrom,
   splitAcross,
+  withoutGroup,
   testSetError,
   testSetGroupLabel,
   testSetGroups,
@@ -144,6 +148,10 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
   // each case's index in `cases`.
   const byCaseIndex = <V,>(values: readonly V[]) => new Map(shown.map(({ idx }, i) => [idx, values[i]]))
   const [copyFrom, setCopyFrom] = useState("")
+  // Split → Shared (#226) waits on this confirm: it drops every other Group's cases.
+  const [confirmingMerge, setConfirmingMerge] = useState(false)
+  // Roster drift (#226): Roster Groups with no cases, tabs off the Roster.
+  const drift = rosterDrift(cases, rosterGroups)
   const [problemType, setProblemType] = useState<ProblemType>(
     unitTestsAvailable ? toProblemType(problem?.problemType) : "io"
   )
@@ -205,6 +213,20 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
     if (rosterGroups.length === 0) return
     setCases((prev) => splitAcross(prev, rosterGroups) as TestCaseForm[])
     setOpenTab(rosterGroups[0])
+    setRefResults(null)
+  }
+
+  // Split → Shared (#226): the open tab's set becomes the one Shared set.
+  function mergeOpenTab() {
+    setCases((prev) => sharedFrom(prev, activeTab))
+    setConfirmingMerge(false)
+    setRefResults(null)
+    notify("success", `ใช้ชุดของ${testSetGroupLabel(activeTab)}ร่วมกันทุกกลุ่มแล้ว — กดบันทึกเพื่อยืนยัน`)
+  }
+
+  // A tab whose Group left the Roster (#226): drop its cases.
+  function removeOpenTab() {
+    setCases((prev) => withoutGroup(prev, activeTab))
     setRefResults(null)
   }
 
@@ -681,8 +703,21 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             <div className="mb-3 rounded-lg border border-gray-200 bg-slate-50 p-3">
               <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
                 <span className="font-medium">ชุด test case:</span>
-                <label className={`flex items-center gap-1.5 ${readOnly || isSplit ? "" : "cursor-pointer"}`}>
-                  <input type="radio" checked={!isSplit} disabled={readOnly || isSplit} readOnly />
+                <label className={`flex items-center gap-1.5 ${readOnly ? "" : "cursor-pointer"}`}>
+                  <input
+                    type="radio"
+                    checked={!isSplit}
+                    disabled={readOnly}
+                    onChange={() => {
+                      if (!isSplit) return
+                      // An empty tab would leave no cases at all (#226).
+                      if (shown.length === 0) {
+                        notify("error", `${testSetGroupLabel(activeTab)} ยังไม่มี test case — เปิดแท็บของกลุ่มที่จะใช้ชุดนั้นร่วมกันก่อน`)
+                        return
+                      }
+                      setConfirmingMerge(true)
+                    }}
+                  />
                   ใช้ร่วมกันทุกกลุ่ม
                 </label>
                 <label
@@ -751,7 +786,40 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   )}
                 </div>
               )}
+              {(drift.missing.length > 0 || drift.offRoster.length > 0) && (
+                <div className="mt-3 space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                  {drift.missing.length > 0 && (
+                    <p>
+                      {drift.missing.map(testSetGroupLabel).join(", ")} อยู่ในรายชื่อนักศึกษาแต่ยังไม่มี test case —
+                      นักศึกษากลุ่มนี้จะรันและส่งไม่ได้ (เพิ่มหรือคัดลอกจากกลุ่มอื่นก่อนบันทึก)
+                    </p>
+                  )}
+                  {drift.offRoster.length > 0 && (
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span>{drift.offRoster.map(testSetGroupLabel).join(", ")} ไม่อยู่ในรายชื่อนักศึกษาแล้ว</span>
+                      {!readOnly && drift.offRoster.includes(activeTab) && withoutGroup(cases, activeTab).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={removeOpenTab}
+                          className="rounded border border-amber-300 bg-white px-2 py-0.5 text-amber-700 hover:bg-amber-100"
+                        >
+                          ลบชุดของ{testSetGroupLabel(activeTab)}
+                        </button>
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
+            {confirmingMerge && (
+              <ConfirmDialog
+                title="ใช้ test case ร่วมกันทุกกลุ่ม"
+                message={`เก็บชุดของ${testSetGroupLabel(activeTab)} (แท็บที่เปิดอยู่) เป็นชุดเดียวที่ทุกกลุ่มใช้ร่วมกัน\ntest case ของ${tabs.filter((g) => g !== activeTab).map(testSetGroupLabel).join(", ")} จะถูกลบเมื่อกดบันทึก\n\nถ้าต้องการเก็บชุดของกลุ่มอื่น ให้ยกเลิกแล้วเปิดแท็บกลุ่มนั้นก่อน`}
+                confirmLabel={`เก็บชุดของ${testSetGroupLabel(activeTab)}`}
+                onConfirm={mergeOpenTab}
+                onCancel={() => setConfirmingMerge(false)}
+              />
+            )}
 
             {errors.testCases && (
               <p className="mb-3 text-xs text-red-500">{errors.testCases}</p>

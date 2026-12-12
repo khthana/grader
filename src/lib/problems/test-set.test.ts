@@ -10,6 +10,9 @@ import {
   staffTestGroup,
   testSetLogDetail,
   rosterTestGroups,
+  sharedFrom,
+  rosterDrift,
+  withoutGroup,
 } from "./test-set"
 
 // #225 — Split Test Set: one rule for which Test Cases a Group runs.
@@ -147,12 +150,60 @@ describe("testSetLogDetail", () => {
     expect(testSetLogDetail([tc("17", "a")], [tc("17", "a")])).toBeNull()
   })
   it("says when a set goes back to Shared", () => {
-    expect(testSetLogDetail([tc("17", "a")], [tc(SHARED, "a")])).toBe("test case: เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน")
+    expect(testSetLogDetail([tc("17", "a")], [tc(SHARED, "b")])).toBe("test case: เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน")
+    expect(testSetLogDetail([tc("17", "a"), tc("18", "b")], [tc(SHARED, "b")])).toBe(
+      "test case: เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน (ใช้ชุดของกลุ่ม 18)"
+    )
   })
 })
 
 describe("rosterTestGroups", () => {
   it("keeps the named Groups, trimmed, in numeric order", () => {
     expect(rosterTestGroups(["18", " 17 ", null, "", "9"])).toEqual(["9", "17", "18"])
+  })
+})
+
+// #226 — Split → Shared and Roster drift.
+
+describe("sharedFrom", () => {
+  it("keeps only the chosen Group's cases, as Shared, in order", () => {
+    const split = [
+      { ...c("17", 1, { id: 1 }), input: "a", sortOrder: 0 },
+      { ...c("18", 1, { id: 2 }), input: "x", sortOrder: 1 },
+      { ...c("17", 2, { id: 3, isHidden: true }), input: "b", sortOrder: 2 },
+    ]
+    const shared = sharedFrom(split, "17")
+    expect(shared.map((x) => [x.groupKey, x.input, x.score, x.isHidden, x.sortOrder])).toEqual([
+      [SHARED, "a", 1, false, 0],
+      [SHARED, "b", 2, true, 1],
+    ])
+    expect(testSetMode(shared)).toBe("shared")
+  })
+
+  it("keeps the ids of the kept cases (they are the same cases)", () => {
+    const shared = sharedFrom([c("17", 1, { id: 7 }), c("18", 1, { id: 8 })], "17")
+    expect(shared.map((x) => x.id)).toEqual([7])
+  })
+})
+
+describe("rosterDrift", () => {
+  it("names Roster Groups with no cases and case Groups off the Roster", () => {
+    const cases = [c("17"), c("18")]
+    expect(rosterDrift(cases, ["17", "19"])).toEqual({ missing: ["19"], offRoster: ["18"] })
+  })
+
+  it("is empty when the tabs match the Roster", () => {
+    expect(rosterDrift([c("18"), c("17")], ["17", "18"])).toEqual({ missing: [], offRoster: [] })
+  })
+
+  it("never drifts for a Shared set", () => {
+    expect(rosterDrift([c(SHARED)], ["17", "18"])).toEqual({ missing: [], offRoster: [] })
+  })
+})
+
+describe("withoutGroup", () => {
+  it("drops one Group's cases and renumbers the rest", () => {
+    const left = withoutGroup([{ ...c("17"), sortOrder: 0 }, { ...c("20"), sortOrder: 1 }, { ...c("18"), sortOrder: 2 }], "20")
+    expect(left.map((x) => [x.groupKey, x.sortOrder])).toEqual([["17", 0], ["18", 1]])
   })
 })

@@ -328,4 +328,15 @@ describe("PUT /api/courses/[code]/[year]/[semester]/problems/[pid] — Split Tes
     const stored = await getProblemById(f.db, problemId)
     expect(stored?.testCases.map((c) => c.groupKey)).toEqual([""])
   })
+  it("Split → Shared keeps only the chosen Group's cases; logged (#226)", async () => {
+    await put({ testCases: [tc("17", 1, 0), tc("18", 1, 1)] })
+    const res = await put({ testCases: [{ ...tc("", 1, 0), input: "17", expectedOutput: "17" }] })
+    expect(res.status).toBe(200)
+    const stored = await getProblemById(f.db, problemId)
+    expect(stored?.testCases.map((c) => [c.input, c.groupKey])).toEqual([["17", ""]])
+    const { rows } = await f.db.query<{ detail: string }>(
+      `SELECT detail FROM user_logs WHERE action = 'problem.update' ORDER BY id DESC LIMIT 1`
+    )
+    expect(rows[0].detail).toContain("เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน")
+  })
 })

@@ -77,9 +77,8 @@ export function testSetError(
   if (cases.some((tc) => groupOf(tc) === SHARED)) {
     return "ทุก test case ต้องระบุกลุ่มเมื่อแยกตามกลุ่ม"
   }
-  for (const tab of tabs ?? []) {
-    if (!cases.some((tc) => groupOf(tc) === tab)) return `${testSetGroupLabel(tab)} ยังไม่มี test case`
-  }
+  const [empty] = groupsWithoutCases(cases, tabs ?? [])
+  if (empty !== undefined) return `${testSetGroupLabel(empty)} ยังไม่มี test case`
   const totals = testSetGroups(cases).map((g) => ({ g, total: groupTotal(cases, g) }))
   if (new Set(totals.map((t) => t.total)).size > 1) {
     const list = totals.map((t) => `${testSetGroupLabel(t.g)} = ${t.total}`).join(", ")
@@ -112,6 +111,44 @@ export function splitAcross<C extends Grouped & { sortOrder: number; id?: number
   ).map((tc, sortOrder) => ({ ...tc, sortOrder }))
 }
 
+/**
+ * Split → Shared (#226): the chosen Group's cases become the one Shared set;
+ * every other Group's cases are dropped. The kept cases keep their ids.
+ */
+export function sharedFrom<C extends Grouped & { sortOrder: number }>(cases: readonly C[], keep: string): C[] {
+  return cases
+    .filter((tc) => groupOf(tc) === keep)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((tc, sortOrder) => ({ ...tc, groupKey: SHARED, sortOrder }))
+}
+
+/** The cases of every Group but `group` (a tab whose Group left the Roster, #226). */
+export function withoutGroup<C extends Grouped & { sortOrder: number }>(cases: readonly C[], group: string): C[] {
+  return cases.filter((tc) => groupOf(tc) !== group).map((tc, sortOrder) => ({ ...tc, sortOrder }))
+}
+
+/** The Groups among `groups` with no case — an empty tab. */
+function groupsWithoutCases(cases: readonly Grouped[], groups: readonly string[]): string[] {
+  return groups.filter((g) => !cases.some((tc) => groupOf(tc) === g))
+}
+
+/**
+ * Roster drift (#226): Roster Groups a Split set has no cases for (a Group
+ * added later, or a duplicated course whose Groups changed), and Groups the
+ * set has cases for that are no longer on the Roster. Shared never drifts.
+ */
+export function rosterDrift(
+  cases: readonly Grouped[],
+  rosterGroups: readonly string[]
+): { missing: string[]; offRoster: string[] } {
+  if (testSetMode(cases) === "shared") return { missing: [], offRoster: [] }
+  const groups = testSetGroups(cases)
+  return {
+    missing: groupsWithoutCases(cases, rosterGroups).sort(compareGroupKeys),
+    offRoster: groups.filter((g) => !rosterGroups.includes(g)),
+  }
+}
+
 type LoggedCase = Grouped & { input: string; expectedOutput: string; isHidden: boolean; score?: number | null }
 
 /**
@@ -120,13 +157,18 @@ type LoggedCase = Grouped & { input: string; expectedOutput: string; isHidden: b
  */
 export function testSetLogDetail(before: readonly LoggedCase[], after: readonly LoggedCase[]): string | null {
   const wasSplit = testSetMode(before) === "split"
-  if (testSetMode(after) === "shared") return wasSplit ? "test case: เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน" : null
-  const groups = testSetGroups(after)
-  if (!wasSplit) return `test case: เปลี่ยนเป็นแยกตามกลุ่ม (${groups.map(groupLabel).join(", ")})`
   const key = (cases: readonly LoggedCase[], g: string) =>
     JSON.stringify(
       casesForGroup(cases, g).map((tc) => [tc.input, tc.expectedOutput, tc.isHidden, testCaseScore(tc.score)])
     )
+  if (testSetMode(after) === "shared") {
+    if (!wasSplit) return null
+    // Split → Shared (#226): name the Group whose set was kept, when one was kept as-is.
+    const kept = testSetGroups(before).find((g) => key(before, g) === key(after, SHARED))
+    return `test case: เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน${kept ? ` (ใช้ชุดของ${groupLabel(kept)})` : ""}`
+  }
+  const groups = testSetGroups(after)
+  if (!wasSplit) return `test case: เปลี่ยนเป็นแยกตามกลุ่ม (${groups.map(groupLabel).join(", ")})`
   const changed = testSetGroups([...before, ...after]).filter((g) => key(before, g) !== key(after, g))
   return changed.length ? `test case แยกตามกลุ่ม: แก้${changed.map(groupLabel).join(", ")}` : null
 }

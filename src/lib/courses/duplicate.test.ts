@@ -368,4 +368,30 @@ describe("duplicateCourseOffering", () => {
     const total = detail!.testCases.reduce((sum, tc) => sum + tc.score!, 0)
     expect(total).toBe(100)
   })
+
+  it("keeps a Split Test Set's Group on every case (#226)", async () => {
+    const { db, course, ins } = await courseFixture()
+    const week1 = await getWeekByNo(db, course, 1)
+    const src = await createProblem(db, {
+      courseCode: course.code,
+      courseYear: course.year,
+      courseSemester: course.semester,
+      weekId: week1!.id,
+      title: "Split",
+    })
+    await setTestCases(db, src.id, [
+      { input: "a", expectedOutput: "a", isHidden: false, score: 1, sortOrder: 0, groupKey: "17" },
+      { input: "b", expectedOutput: "b", isHidden: true, score: 1, sortOrder: 1, groupKey: "18" },
+    ])
+
+    await duplicateCourseOffering(db, course, { year: course.year, semester: 2 }, ins.id)
+
+    const target = { code: course.code, year: course.year, semester: 2 }
+    const [copied] = await listProblems(db, target)
+    const detail = await getProblemById(db, copied.id)
+    expect(detail?.testCases.map((tc) => [tc.input, tc.groupKey])).toEqual([
+      ["a", "17"],
+      ["b", "18"],
+    ])
+  })
 })
