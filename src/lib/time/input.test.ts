@@ -1,6 +1,15 @@
 // A schedule form's date + 24-hour time, read and written in Bangkok time (#202).
 import { describe, expect, it } from "vitest"
-import { fromTimeDraft, joinTimeDraft, splitTimeDraft, timeDraftError, toTimeDraft } from "./input"
+import {
+  fromTimeDraft,
+  joinDateDraft,
+  joinTimeDraft,
+  splitDateDraft,
+  splitTimeDraft,
+  thaiYearOptions,
+  timeDraftError,
+  toTimeDraft,
+} from "./input"
 
 describe("toTimeDraft — an instant as the form shows it, in Bangkok", () => {
   it("is Bangkok's date and 24-hour time, whatever the machine's zone", () => {
@@ -64,5 +73,34 @@ describe("splitTimeDraft / joinTimeDraft — the two inputs of one field", () =>
     expect(splitTimeDraft("")).toEqual({ date: "", time: "" })
     expect(joinTimeDraft("2026-12-03", "18:3")).toBe("2026-12-03T18:3")
     expect(joinTimeDraft("", "")).toBe("")
+  })
+})
+
+describe("splitDateDraft / joinDateDraft — the day, month and พ.ศ. year pickers", () => {
+  it("splits a date into day, month and the Buddhist-era year", () => {
+    expect(splitDateDraft("2026-12-17")).toEqual({ day: "17", month: "12", year: "2569" })
+    expect(splitDateDraft("")).toEqual({ day: "", month: "", year: "" })
+  })
+
+  it("joins them back to a CE date; a partly picked date keeps what was picked", () => {
+    expect(joinDateDraft({ day: "7", month: "1", year: "2570" })).toBe("2027-01-07")
+    expect(joinDateDraft({ day: "", month: "", year: "" })).toBe("")
+    const partial = joinDateDraft({ day: "17", month: "", year: "2569" })
+    expect(splitDateDraft(partial)).toEqual({ day: "17", month: "", year: "2569" })
+    expect(timeDraftError(joinTimeDraft(partial, "23:59"))).toBe("ใส่วันที่ด้วย")
+  })
+})
+
+describe("timeDraftError — a date that does not exist", () => {
+  it("refuses 31 ก.พ.", () => {
+    expect(timeDraftError("2026-02-31T10:00")).toBe("ไม่มีวันที่นี้ในปฏิทิน")
+    expect(timeDraftError("2028-02-29T10:00")).toBeNull()
+  })
+})
+
+describe("thaiYearOptions — the พ.ศ. years a picker offers", () => {
+  it("is last year to two years ahead, plus the picked year when outside", () => {
+    expect(thaiYearOptions(new Date("2026-12-12T00:00:00Z"), "")).toEqual(["2568", "2569", "2570", "2571"])
+    expect(thaiYearOptions(new Date("2026-12-12T00:00:00Z"), "2565")).toEqual(["2565", "2568", "2569", "2570", "2571"])
   })
 })

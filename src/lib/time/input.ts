@@ -31,7 +31,55 @@ export function timeDraftError(draft: string): string | null {
   if (!t) return "ใส่เวลาด้วย"
   if (!TIME.test(t)) return "เวลาต้องเป็นแบบ 24 ชั่วโมง เช่น 18:30"
   if (!DATE.test(date)) return "ใส่วันที่ด้วย"
+  if (!isCalendarDate(date)) return "ไม่มีวันที่นี้ในปฏิทิน"
   return null
+}
+
+/** "2026-02-31" is not a day; Date would roll it into March. */
+function isCalendarDate(date: string): boolean {
+  const [y, m, d] = date.split("-").map(Number)
+  const at = new Date(Date.UTC(y, m - 1, d))
+  return at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d
+}
+
+// The date part as three pickers — day, month, and the พ.ศ. year (#229): a
+// browser's own date input shows the machine's locale (17/12/2026), never Thai.
+// A partly picked date stays in the draft ("2026--17"), so `timeDraftError`
+// says "ใส่วันที่ด้วย" until all three are picked.
+
+const BUDDHIST_ERA_OFFSET = 543
+
+export interface DateParts {
+  /** "1"–"31", or "" */
+  day: string
+  /** "1"–"12", or "" */
+  month: string
+  /** The พ.ศ. year, "2569", or "" */
+  year: string
+}
+
+const unpad = (part: string | undefined) => (part ? String(Number(part)) : "")
+
+/** A draft's date as its three pickers. */
+export function splitDateDraft(date: string): DateParts {
+  if (!date) return { day: "", month: "", year: "" }
+  const [y, m, d] = date.split("-")
+  return { day: unpad(d), month: unpad(m), year: y ? String(Number(y) + BUDDHIST_ERA_OFFSET) : "" }
+}
+
+/** The three pickers back to the draft's CE date; "" when none is picked. */
+export function joinDateDraft({ day, month, year }: DateParts): string {
+  if (!day && !month && !year) return ""
+  const y = year ? String(Number(year) - BUDDHIST_ERA_OFFSET) : ""
+  return `${y}-${month.padStart(month ? 2 : 0, "0")}-${day.padStart(day ? 2 : 0, "0")}`
+}
+
+/** The พ.ศ. years a picker offers: Bangkok's last year to two years ahead, and the picked one. */
+export function thaiYearOptions(now: Date, picked: string): string[] {
+  const current = new Date(now.getTime() + BANGKOK_OFFSET_MS).getUTCFullYear() + BUDDHIST_ERA_OFFSET
+  const years = new Set([current - 1, current, current + 1, current + 2].map(String))
+  if (picked) years.add(picked)
+  return [...years].sort()
 }
 
 /** Whether every draft of a form can be saved. */
