@@ -36,6 +36,7 @@ import { DEFAULT_TEST_CASE_SCORE, problemMaxScore, testCaseScore } from "@/lib/p
 import { parsePolicyTerms } from "@/lib/code-policy"
 import { aiKeyBadgeLabel, type AiKeyBadge } from "@/lib/llm/ai-key-badge"
 import { problemsListPath } from "@/lib/problems/list-path"
+import { taPayload, taScoreError, type EditorAccess } from "@/lib/problems/ta-edit"
 import {
   SHARED,
   groupTotal,
@@ -76,10 +77,11 @@ interface Props {
   // The named Groups on the Roster — the tabs of a Split Test Set (#225).
   rosterGroups: string[]
   mode: "create" | "edit"
-  // A TA's view of the whole Problem (#221): every field shown, nothing
-  // editable, no save / delete / รันเฉลย / AI controls. Writes stay manage-only
-  // on the server either way.
-  readOnly?: boolean
+  // What the viewer may change (`problems/ta-edit.ts#editorAccess`): a manager
+  // all of it; a TA of an I/O Problem the Test Case card only (#228 — the save
+  // sends just the cases); otherwise the whole Problem read-only (#221). The
+  // server enforces the same rule.
+  access?: EditorAccess
   initialWeekId?: number
   referenceSolution?: string
   problem?: {
@@ -110,7 +112,7 @@ function emptyCase(sortOrder: number, groupKey: string = SHARED): TestCaseForm {
 // Renumber after an edit so the saved order is the shown order.
 const renumber = (cases: TestCaseForm[]) => cases.map((c, i) => ({ ...c, sortOrder: i }))
 
-export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, weeks, rosterGroups, mode, readOnly = false, initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
+export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, weeks, rosterGroups, mode, access = "manage", initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
   const router = useRouter()
   const { notify } = useToast()
 
@@ -119,6 +121,10 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
   // mode + AI generation are Python-only (#64) — the same capability rules the
   // server enforces (#86).
   const language = courseLanguage
+  // Everything but the Test Case card is read-only unless the viewer manages;
+  // the Test Case card too only for a view-only viewer.
+  const readOnly = access !== "manage"
+  const viewOnly = access === "view"
   const unitTestsAvailable = isProblemTypeAllowed("unit", courseLanguage)
 
   const defaultWeekId = problem?.weekId ?? initialWeekId ?? weeks[0]?.id
@@ -348,12 +354,15 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (readOnly) return
+    if (viewOnly) return
     // A malformed time is already said under its field.
     if (!timeDraftsValid([dueAt, closeAt])) return
     // Every tab has a case and every Group the same total (#225) — the server
     // checks the totals again.
-    const splitError = problemType === "io" ? testSetError(cases, tabs) : null
+    const splitError =
+      problemType === "io"
+        ? testSetError(cases, tabs) ?? (access === "testCases" ? taScoreError(problem?.score ?? 0, maxScore) : null)
+        : null
     if (splitError) {
       setErrors({ testCases: splitError })
       return
@@ -401,7 +410,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
     const res = await fetch(url, {
       method,
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
+      // A TA sends the Test Cases only (#228) — the server refuses anything more.
+      body: JSON.stringify(readOnly ? taPayload(payload) : payload),
     })
 
     setSaving(false)
@@ -430,20 +440,22 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
           กลับ
         </Link>
         <h1 className="text-2xl font-semibold text-primary">
-          {readOnly ? "ดูโจทย์" : mode === "create" ? "สร้างโจทย์ใหม่" : "แก้ไขโจทย์"}
+          {access === "view" ? "ดูโจทย์" : access === "testCases" ? "แก้ไข test case" : mode === "create" ? "สร้างโจทย์ใหม่" : "แก้ไขโจทย์"}
         </h1>
         {readOnly && (
           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
-            อ่านอย่างเดียว
+            {access === "view" ? "อ่านอย่างเดียว" : "แก้ได้เฉพาะ test case"}
           </span>
         )}
       </div>
 
       {/* Two-column grid — a disabled fieldset makes every native control read-only. */}
-      <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
+      <fieldset disabled={viewOnly} className="m-0 min-w-0 border-0 p-0">
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         {/* Left column */}
         <div className="flex flex-col gap-6">
+          {/* Everything but the Test Cases stays read-only for a TA (#228). */}
+          <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
           {/* Problem info card */}
           <div className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="mb-4 text-base font-semibold text-slate-700">ข้อมูลโจทย์</h2>
@@ -553,6 +565,8 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             )}
           </div>
 
+          </fieldset>
+
           {/* Test cases card */}
           <div className="rounded-xl border border-gray-200 bg-white p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -564,6 +578,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                     <button
                       key={t}
                       type="button"
+                      disabled={readOnly}
                       onClick={() => {
                         setProblemType(t)
                         setUnitReport(null)
@@ -604,7 +619,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   </button>
                 </span>
               )}
-              {!readOnly && (
+              {!viewOnly && (
               <button
                 type="button"
                 onClick={handleRunReference}
@@ -624,7 +639,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   ใช้ค่าจากเฉลยทั้งหมด
                 </button>
               )}
-              {!readOnly && problemType === "io" && (
+              {!viewOnly && problemType === "io" && (
                 <button
                   type="button"
                   onClick={addCase}
@@ -676,7 +691,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                     setUnitReport(null)
                   }}
                   label="Unit Test Code"
-                  readOnly={readOnly}
+                  readOnly={viewOnly}
                   placeholder={"# เช่น\nassert add(1, 2) == 3\nassert add(0, 0) == 0"}
                 />
                 {unitReport && (
@@ -703,11 +718,11 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             <div className="mb-3 rounded-lg border border-gray-200 bg-slate-50 p-3">
               <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
                 <span className="font-medium">ชุด test case:</span>
-                <label className={`flex items-center gap-1.5 ${readOnly ? "" : "cursor-pointer"}`}>
+                <label className={`flex items-center gap-1.5 ${viewOnly ? "" : "cursor-pointer"}`}>
                   <input
                     type="radio"
                     checked={!isSplit}
-                    disabled={readOnly}
+                    disabled={viewOnly}
                     onChange={() => {
                       if (!isSplit) return
                       // An empty tab would leave no cases at all (#226).
@@ -721,12 +736,12 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   ใช้ร่วมกันทุกกลุ่ม
                 </label>
                 <label
-                  className={`flex items-center gap-1.5 ${readOnly || isSplit || rosterGroups.length === 0 ? "" : "cursor-pointer"}`}
+                  className={`flex items-center gap-1.5 ${viewOnly || isSplit || rosterGroups.length === 0 ? "" : "cursor-pointer"}`}
                 >
                   <input
                     type="radio"
                     checked={isSplit}
-                    disabled={readOnly || isSplit || rosterGroups.length === 0}
+                    disabled={viewOnly || isSplit || rosterGroups.length === 0}
                     onChange={splitByGroup}
                   />
                   แยกตามกลุ่มเรียน
@@ -760,7 +775,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                       </button>
                     )
                   })}
-                  {!readOnly && tabs.length > 1 && (
+                  {!viewOnly && tabs.length > 1 && (
                     <span className="ml-auto inline-flex items-center gap-1.5">
                       <select
                         value={copyFrom}
@@ -797,7 +812,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                   {drift.offRoster.length > 0 && (
                     <p className="flex flex-wrap items-center gap-2">
                       <span>{drift.offRoster.map(testSetGroupLabel).join(", ")} ไม่อยู่ในรายชื่อนักศึกษาแล้ว</span>
-                      {!readOnly && drift.offRoster.includes(activeTab) && withoutGroup(cases, activeTab).length > 0 && (
+                      {!viewOnly && drift.offRoster.includes(activeTab) && withoutGroup(cases, activeTab).length > 0 && (
                         <button
                           type="button"
                           onClick={removeOpenTab}
@@ -824,13 +839,18 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             {errors.testCases && (
               <p className="mb-3 text-xs text-red-500">{errors.testCases}</p>
             )}
+            {access === "testCases" && (
+              <p className={`mb-3 text-xs ${maxScore === (problem?.score ?? 0) ? "text-slate-500" : "text-amber-600"}`}>
+                คะแนนเต็มของโจทย์ต้องเท่าเดิม = {problem?.score ?? 0} คะแนน (ตอนนี้ {maxScore})
+              </p>
+            )}
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-500">
                 {isSplit && `${testSetGroupLabel(activeTab)}: `}
                 {shown.length} ชุด · รวม {groupTotal(cases, activeTab)} คะแนน · นักศึกษาเห็น {visibleCaseCount(shownCases)} / {shown.length} ชุด
               </p>
-              {!readOnly && shown.length > 0 && (
+              {!viewOnly && shown.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
@@ -880,7 +900,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                         />
                         คะแนน
                       </label>
-                      <label className={`flex items-center gap-1.5 text-xs text-slate-500 ${readOnly ? "" : "cursor-pointer"}`}>
+                      <label className={`flex items-center gap-1.5 text-xs text-slate-500 ${viewOnly ? "" : "cursor-pointer"}`}>
                         <input
                           type="checkbox"
                           checked={tc.isHidden}
@@ -893,7 +913,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                           <><FaEye className="h-3 w-3" /> แสดง</>
                         )}
                       </label>
-                      {!readOnly && shown.length > 1 && (
+                      {!viewOnly && shown.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeCase(idx)}
@@ -974,6 +994,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
 
         {/* Right sidebar */}
         <div className="flex flex-col gap-4">
+          <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
           <div className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="mb-4 text-base font-semibold text-slate-700">ตั้งค่าโจทย์</h2>
             <div className="flex flex-col gap-4">
@@ -1025,7 +1046,9 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             </div>
           </div>
 
-          {!readOnly && (
+          </fieldset>
+
+          {!viewOnly && (
           <button
             type="submit"
             disabled={saving}
@@ -1037,6 +1060,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
           )}
 
           {/* Code Policy card */}
+          <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
           <div className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="mb-1 text-base font-semibold text-slate-700">นโยบาย Code</h2>
             <p className="mb-4 text-xs text-slate-400">
@@ -1073,6 +1097,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
               </div>
             </div>
           </div>
+          </fieldset>
         </div>
       </div>
       </fieldset>

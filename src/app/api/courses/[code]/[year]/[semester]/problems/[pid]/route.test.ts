@@ -64,6 +64,69 @@ describe("PUT /api/courses/[code]/[year]/[semester]/problems/[pid] — unit mode
     expect((await getProblemById(f.db, problemId))?.title).toBe("P1")
   })
 
+  it("a TA may save an I/O Problem's Test Cases only; logged as the TA (#228)", async () => {
+    await setTestCases(f.db, problemId, [{ input: "0", expectedOutput: "0", isHidden: false, score: 1, sortOrder: 0 }])
+    await f.db.query(`UPDATE problems SET score = 1 WHERE id = $1::int`, [problemId])
+    const res = await PUT(
+      req({ testCases: [{ input: "1", expectedOutput: "2", isHidden: true, score: 1, sortOrder: 0 }] }, sessionFor(f.ta.email)),
+      ctx()
+    )
+    expect(res.status).toBe(200)
+    const stored = await getProblemById(f.db, problemId)
+    expect(stored?.title).toBe("P1")
+    expect(stored?.testCases.map((c) => [c.input, c.expectedOutput, c.isHidden, c.score])).toEqual([["1", "2", true, 1]])
+    expect(stored?.score).toBe(1)
+    const { rows } = await f.db.query<{ actor_id: number; detail: string }>(
+      `SELECT actor_id, detail FROM user_logs WHERE action = 'problem.update' ORDER BY id DESC LIMIT 1`
+    )
+    expect(rows[0].actor_id).toBe(f.ta.id)
+    expect(rows[0].detail).toBe("test case: แก้ชุดที่ใช้ร่วมกัน (1 ชุด)")
+  })
+
+  it("a TA may not change the Problem's max score (400) and nothing changes (#228)", async () => {
+    await setTestCases(f.db, problemId, [{ input: "a", expectedOutput: "a", isHidden: false, score: 2, sortOrder: 0 }])
+    await f.db.query(`UPDATE problems SET score = 2 WHERE id = $1::int`, [problemId])
+    const res = await PUT(
+      req({ testCases: [{ input: "b", expectedOutput: "b", isHidden: false, score: 3, sortOrder: 0 }] }, sessionFor(f.ta.email)),
+      ctx()
+    )
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.testCases).toContain("ต้องเท่ากับ 2")
+    expect((await getProblemById(f.db, problemId))?.testCases.map((c) => c.input)).toEqual(["a"])
+  })
+
+  it("a TA's save with any other field is refused (403) and changes nothing (#228)", async () => {
+    await setTestCases(f.db, problemId, [{ input: "a", expectedOutput: "a", isHidden: false, score: 1, sortOrder: 0 }])
+    const res = await PUT(req({ testCases: [], title: "changed" }, sessionFor(f.ta.email)), ctx())
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toBe("ผู้ช่วยสอนแก้ได้เฉพาะ test case")
+    const stored = await getProblemById(f.db, problemId)
+    expect(stored?.title).toBe("P1")
+    expect(stored?.testCases.map((c) => c.input)).toEqual(["a"])
+  })
+
+  it("a TA of another course may not save this course's Test Cases (403, #228)", async () => {
+    const other = await createUser(f.db, { email: "ta2@kmitl.ac.th", name: "TA2" })
+    await assignRole(f.db, other.id, "TA")
+    const res = await PUT(req({ testCases: [] }, sessionFor(other.email)), ctx())
+    expect(res.status).toBe(403)
+  })
+
+  it("a TA may not save a Unit Test Mode Problem (403, #228)", async () => {
+    await f.db.query(`UPDATE problems SET problem_type = 'unit' WHERE id = $1::int`, [problemId])
+    const res = await PUT(req({ testCases: [] }, sessionFor(f.ta.email)), ctx())
+    expect(res.status).toBe(403)
+  })
+
+  it("a Student may not save Test Cases (403)", async () => {
+    const stu = await createUser(f.db, { email: "stu228@kmitl.ac.th", name: "S" })
+    await createEnrollment(f.db, {
+      courseCode: f.course.code, courseYear: f.course.year, courseSemester: f.course.semester, userId: stu.id,
+    })
+    const res = await PUT(req({ testCases: [] }, sessionFor(stu.email)), ctx())
+    expect(res.status).toBe(403)
+  })
+
   it("rejects switching a problem to unit mode in a non-Python course (400)", async () => {
     await updateCourse(f.db, f.course, { nameTh: "ก", nameEn: "A", program: null, language: "c" })
     const res = await PUT(

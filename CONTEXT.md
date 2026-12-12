@@ -274,6 +274,8 @@ Piston rather than typed by hand. (**Unit Test Mode** problems do not use Test C
 they use a single **Unit Test Code** block instead.)
 In a **Split Test Set** Problem each Test Case belongs to one **Group**, and "the Problem's
 Test Cases" for a Student means their current Group's.
+A **TA** may edit an I/O Problem's Test Cases (and run the Reference Solution to fill
+their outputs) but nothing else on the Problem, and the Problem's total points stay as they were.
 
 ### Split Test Set (แยก Test Case ตามกลุ่ม)
 An **I/O Problem** whose **Test Cases** are split by **Group**: every case belongs to exactly
@@ -297,7 +299,7 @@ The reference solution is **never** exposed to Students or included in any
 student-reachable API response. Request/page paths read it only through the staff-gated
 reader `getReferenceSolutionForStaff` (the Problem edit page); the raw column read is
 reserved for already-authorized server-side work (course duplication). The "รันเฉลย"
-run-reference endpoint runs the Instructor-supplied code from the request body and does
+run-reference endpoint (open to Course staff, so a TA can fill Test Case outputs) runs the staff-supplied code from the request body and does
 **not** read the stored reference solution. Stored in `problems.reference_solution`
 (empty string when not set).
 

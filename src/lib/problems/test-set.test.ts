@@ -135,8 +135,10 @@ describe("splitAcross", () => {
 
 describe("testSetLogDetail", () => {
   const tc = (groupKey: string, input: string) => ({ input, expectedOutput: "o", isHidden: false, score: 1, groupKey })
-  it("is null for a Shared set before and after", () => {
-    expect(testSetLogDetail([tc(SHARED, "a")], [tc(SHARED, "b")])).toBeNull()
+  it("says a Shared set was edited, and is null when nothing changed or on create (#228)", () => {
+    expect(testSetLogDetail([tc(SHARED, "a")], [tc(SHARED, "b")])).toBe("test case: แก้ชุดที่ใช้ร่วมกัน (1 ชุด)")
+    expect(testSetLogDetail([tc(SHARED, "a")], [tc(SHARED, "a")])).toBeNull()
+    expect(testSetLogDetail([], [tc(SHARED, "a")])).toBeNull()
   })
   it("names the Groups when the set is split", () => {
     expect(testSetLogDetail([tc(SHARED, "a")], [tc("17", "a"), tc("18", "a")])).toBe(

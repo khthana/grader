@@ -131,6 +131,12 @@ describe("POST /api/courses/[code]/[year]/[semester]/problems/run-reference", ()
     expect((await res.json()).outputs).toEqual([])
   })
 
+  it("a TA of the course may run it, to fill Test Case outputs (#228)", async () => {
+    setTestRunner(fakeRunner().runner)
+    const res = await POST(req({ code: "print(1)", inputs: [] }, sessionFor(f.ta.email)), ctx())
+    expect(res.status).toBe(200)
+  })
+
   it("student enrolled in course gets 403", async () => {
     const student = await createUser(f.db, { email: "stu@kmitl.ac.th", name: "Stu" })
     await assignRole(f.db, student.id, "Student")

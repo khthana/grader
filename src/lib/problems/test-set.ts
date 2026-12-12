@@ -162,7 +162,12 @@ export function testSetLogDetail(before: readonly LoggedCase[], after: readonly 
       casesForGroup(cases, g).map((tc) => [tc.input, tc.expectedOutput, tc.isHidden, testCaseScore(tc.score)])
     )
   if (testSetMode(after) === "shared") {
-    if (!wasSplit) return null
+    // Shared → Shared: a plain edit — said, so a TA's save (#228) is never logged blank.
+    if (!wasSplit) {
+      return before.length > 0 && key(before, SHARED) !== key(after, SHARED)
+        ? `test case: แก้ชุดที่ใช้ร่วมกัน (${after.length} ชุด)`
+        : null
+    }
     // Split → Shared (#226): name the Group whose set was kept, when one was kept as-is.
     const kept = testSetGroups(before).find((g) => key(before, g) === key(after, SHARED))
     return `test case: เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน${kept ? ` (ใช้ชุดของ${groupLabel(kept)})` : ""}`

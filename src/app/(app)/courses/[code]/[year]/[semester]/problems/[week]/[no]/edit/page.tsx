@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation"
+import { editorAccess } from "@/lib/problems/ta-edit"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
 import { getDb } from "@/lib/db"
@@ -21,12 +22,12 @@ export default async function EditProblemPage({ params }: PageProps) {
   if (!slug) notFound()
 
   // Staff of *this* course (#73) — a global role alone is not enough. A manager
-  // edits; a TA sees the whole Problem read-only (#221).
+  // edits; a TA sees the whole Problem read-only (#221) but edits an I/O
+  // Problem's Test Cases (#228).
   const access = await getFeatureAccess(slug, "programming")
   if (!access) notFound()
   if (!access.staff) redirect(buildCoursePath(slug) + "/problems")
   const { course, user } = access
-  const readOnly = !access.manager
 
   const weekNo = Number.parseInt(week, 10)
   const problemNo = Number.parseInt(no, 10)
@@ -50,7 +51,7 @@ export default async function EditProblemPage({ params }: PageProps) {
   const courseSlug = courseSlugString(slug)
 
   // Which key "สร้างด้วย AI" will use — the generate route's own rule (#175).
-  const aiKey = readOnly
+  const aiKey = !access.manager
     ? null
     : aiKeyBadgeOf(await resolveAiKeyForUser(db, user.id, await isImpersonating()))
 
@@ -63,7 +64,7 @@ export default async function EditProblemPage({ params }: PageProps) {
       weeks={weeks}
       rosterGroups={rosterGroups}
       mode="edit"
-      readOnly={readOnly}
+      access={editorAccess(access.manager, problem.problemType)}
       problem={problem}
       referenceSolution={referenceSolution}
     />

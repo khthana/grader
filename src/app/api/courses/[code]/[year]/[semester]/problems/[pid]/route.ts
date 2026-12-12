@@ -12,6 +12,7 @@ import { problemFor } from "@/lib/problems/student-view"
 import { canSeeWeek } from "@/lib/problems/problem-access"
 import { getWeekForCourse } from "@/lib/weeks/repository"
 import { safeLog } from "@/lib/logs"
+import { taEditError, taScoreError } from "@/lib/problems/ta-edit"
 import { rosterTestGroups, testSetLogDetail } from "@/lib/problems/test-set"
 import { listGroups } from "@/lib/enrollments/repository"
 import { studentGroupKey } from "@/lib/quizzes/quiz-access"
@@ -41,8 +42,10 @@ export const GET = courseRoute<{ code: string; year: string; semester: string; p
   }
 )
 
+// A manager edits the whole Problem; a TA (staff) only an I/O Problem's Test
+// Cases (#228, `ta-edit.ts`).
 export const PUT = courseRoute<{ code: string; year: string; semester: string; pid: string }>(
-  { manage: true, feature: "programming" },
+  { staff: true, feature: "programming" },
   async (request, auth, { pid }) => {
     const problemId = Number.parseInt(pid, 10)
     if (!Number.isFinite(problemId)) {
@@ -55,12 +58,20 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; p
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
+    if (!auth.manager) {
+      const refused = taEditError(body, existing.problemType)
+      if (refused) return NextResponse.json({ error: refused }, { status: 403 })
+    }
 
     // The body is merged over the stored Problem, and that merged Problem is
     // both what's validated and what's written (#83).
     const groups = rosterTestGroups(await listGroups(db, auth.course))
     const result = buildProblemDraft(body, { language: auth.course.language, existing, groups })
     if (!result.ok) return NextResponse.json({ errors: result.errors }, { status: 400 })
+    if (!auth.manager) {
+      const scoreError = taScoreError(existing.score, result.draft.score)
+      if (scoreError) return NextResponse.json({ errors: { testCases: scoreError } }, { status: 400 })
+    }
     const { testCases: draftCases, ...draft } = result.draft
 
     // The draft keeps the stored weekId (updateProblem writes none anyway).

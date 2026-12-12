@@ -216,12 +216,12 @@ export function ProblemsTable({
                         >
                           <FaEye className="h-3.5 w-3.5" />
                         </Link>
-                        {/* A TA opens the whole Problem read-only (#221). */}
+                        {/* A TA opens the whole Problem read-only (#221), an I/O Problem's Test Cases editable (#228). */}
                         {!canManage && (
                           <Link
                             href={`${coursePath}/problems/${p.weekNo}/${p.problemNo}/edit`}
                             className="rounded p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-secondary"
-                            title="ดูโจทย์"
+                            title="ดูโจทย์ / แก้ test case"
                           >
                             <FaFileAlt className="h-3.5 w-3.5" />
                           </Link>
