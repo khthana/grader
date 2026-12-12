@@ -42,7 +42,7 @@ function isCalendarDate(date: string): boolean {
   return at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d
 }
 
-// The date part as three pickers — day, month, and the พ.ศ. year (#229): a
+// The date part as three pickers — day, month, and the พ.ศ. year: a
 // browser's own date input shows the machine's locale (17/12/2026), never Thai.
 // A partly picked date stays in the draft ("2026--17"), so `timeDraftError`
 // says "ใส่วันที่ด้วย" until all three are picked.
