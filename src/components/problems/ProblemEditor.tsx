@@ -35,6 +35,15 @@ import { DEFAULT_TEST_CASE_SCORE, problemMaxScore, testCaseScore } from "@/lib/p
 import { parsePolicyTerms } from "@/lib/code-policy"
 import { aiKeyBadgeLabel, type AiKeyBadge } from "@/lib/llm/ai-key-badge"
 import { problemsListPath } from "@/lib/problems/list-path"
+import {
+  SHARED,
+  groupTotal,
+  splitAcross,
+  testSetError,
+  testSetGroupLabel,
+  testSetGroups,
+  testSetMode,
+} from "@/lib/problems/test-set"
 
 interface TestCaseForm {
   id?: number
@@ -43,6 +52,8 @@ interface TestCaseForm {
   isHidden: boolean
   score: number
   sortOrder: number
+  // Split Test Set (#225): the Group this case belongs to; "" = Shared.
+  groupKey: string
 }
 
 interface WeekOption {
@@ -58,6 +69,8 @@ interface Props {
   // Which key "สร้างด้วย AI" will use (#175); null = none, the button hides.
   aiKey: AiKeyBadge | null
   weeks: WeekOption[]
+  // The named Groups on the Roster — the tabs of a Split Test Set (#225).
+  rosterGroups: string[]
   mode: "create" | "edit"
   // A TA's view of the whole Problem (#221): every field shown, nothing
   // editable, no save / delete / รันเฉลย / AI controls. Writes stay manage-only
@@ -82,15 +95,18 @@ interface Props {
     unitTestCode: string
     blacklist: string[]
     whitelist: string[]
-    testCases: Array<Omit<TestCaseForm, "score"> & { score?: number }>
+    testCases: Array<Omit<TestCaseForm, "score" | "groupKey"> & { score?: number; groupKey?: string }>
   }
 }
 
-function emptyCase(sortOrder: number): TestCaseForm {
-  return { input: "", expectedOutput: "", isHidden: false, score: DEFAULT_TEST_CASE_SCORE, sortOrder }
+function emptyCase(sortOrder: number, groupKey: string = SHARED): TestCaseForm {
+  return { input: "", expectedOutput: "", isHidden: false, score: DEFAULT_TEST_CASE_SCORE, sortOrder, groupKey }
 }
 
-export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, weeks, mode, readOnly = false, initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
+// Renumber after an edit so the saved order is the shown order.
+const renumber = (cases: TestCaseForm[]) => cases.map((c, i) => ({ ...c, sortOrder: i }))
+
+export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, weeks, rosterGroups, mode, readOnly = false, initialWeekId, referenceSolution: initialRefSolution, problem }: Props) {
   const router = useRouter()
   const { notify } = useToast()
 
@@ -112,9 +128,22 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
   const [closeAt, setCloseAt] = useState(toTimeDraft(problem?.closeAt))
   const [cases, setCases] = useState<TestCaseForm[]>(
     problem?.testCases.length
-      ? problem.testCases.map((tc) => ({ ...tc, score: testCaseScore(tc.score) }))
+      ? problem.testCases.map((tc) => ({ ...tc, score: testCaseScore(tc.score), groupKey: tc.groupKey ?? SHARED }))
       : [emptyCase(0)]
   )
+  // Split Test Set (#225): one tab per Group — the Roster's and any the cases
+  // already name. The open tab's cases are the ones shown, run and generated.
+  const isSplit = testSetMode(cases) === "split"
+  const tabs = isSplit ? testSetGroups([...cases, ...rosterGroups.map((groupKey) => ({ groupKey }))]) : []
+  const [openTab, setOpenTab] = useState<string>(SHARED)
+  const activeTab = isSplit ? (tabs.includes(openTab) ? openTab : tabs[0]) : SHARED
+  // Each shown case with its index in `cases`.
+  const shown = cases.map((tc, idx) => ({ tc, idx })).filter(({ tc }) => tc.groupKey === activeTab)
+  const shownCases = shown.map(({ tc }) => tc)
+  // Per-position values for the shown cases (run results, toggles), keyed by
+  // each case's index in `cases`.
+  const byCaseIndex = <V,>(values: readonly V[]) => new Map(shown.map(({ idx }, i) => [idx, values[i]]))
+  const [copyFrom, setCopyFrom] = useState("")
   const [problemType, setProblemType] = useState<ProblemType>(
     unitTestsAvailable ? toProblemType(problem?.problemType) : "io"
   )
@@ -146,11 +175,45 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
   const activeWeek = weeks.find((w) => w.id === weekId)
 
   function addCase() {
-    setCases((prev) => [...prev, emptyCase(prev.length)])
+    setCases((prev) => [...prev, emptyCase(prev.length, activeTab)])
   }
 
   function removeCase(idx: number) {
-    setCases((prev) => prev.filter((_, i) => i !== idx).map((c, i) => ({ ...c, sortOrder: i })))
+    setCases((prev) => renumber(prev.filter((_, i) => i !== idx)))
+  }
+
+  // Replace the open tab's cases (Shared: all of them), keeping the others.
+  function replaceTab(next: Array<Omit<TestCaseForm, "sortOrder" | "groupKey">>) {
+    setCases((prev) =>
+      renumber([
+        ...prev.filter((c) => c.groupKey !== activeTab),
+        ...next.map((c) => ({ ...c, sortOrder: 0, groupKey: activeTab })),
+      ])
+    )
+    setRefResults(null)
+  }
+
+  function openGroupTab(group: string) {
+    setOpenTab(group)
+    setRefResults(null)
+    setCopyFrom("")
+  }
+
+  // Shared → Split: every Roster Group starts from a copy of the Shared set,
+  // so the Group that already sat it keeps the cases it was graded with.
+  function splitByGroup() {
+    if (rosterGroups.length === 0) return
+    setCases((prev) => splitAcross(prev, rosterGroups) as TestCaseForm[])
+    setOpenTab(rosterGroups[0])
+    setRefResults(null)
+  }
+
+  function copyTabFrom(group: string) {
+    const source = cases.filter((c) => c.groupKey === group)
+    if (source.length === 0) return
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    replaceTab(source.map(({ id, sortOrder, groupKey, ...rest }) => rest))
+    notify("success", `คัดลอก test case จาก${testSetGroupLabel(group)}แล้ว`)
   }
 
   function updateCase(idx: number, patch: Partial<TestCaseForm>) {
@@ -169,7 +232,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
       const body =
         problemType === "unit"
           ? { code: refSolution, problemType, unitTestCode }
-          : { code: refSolution, inputs: cases.map((c) => c.input) }
+          : { code: refSolution, inputs: shownCases.map((c) => c.input) }
       const res = await fetch(`/api/courses/${courseSlug}/problems/run-reference`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -187,9 +250,11 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
         return
       }
       const outputs = data.outputs as RefResult[]
+      // Outputs follow the open tab's cases, in order.
+      const outputAt = byCaseIndex(outputs)
       setCases((prev) =>
         prev.map((c, i) => {
-          const r = outputs[i]
+          const r = outputAt.get(i)
           if (!r || !r.ok || c.expectedOutput.trim()) return c
           return { ...c, expectedOutput: r.stdout }
         })
@@ -237,8 +302,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
         setUnitReport(null)
         notify("success", "AI สร้าง Unit Test Code เรียบร้อย — กด 'รันเฉลย' เพื่อตรวจสอบ")
       } else {
-        setCases(data.inputs.map((input, i) => ({ ...emptyCase(i), input })))
-        setRefResults(null)
+        replaceTab(data.inputs.map((input, i) => ({ ...emptyCase(i), input })))
         notify("success", "AI สร้าง test cases เรียบร้อย — กด 'รันเฉลย' เพื่อเติม output")
       }
     } catch {
@@ -250,9 +314,10 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
 
   function handleApplyAllFromRef() {
     if (!refResults) return
+    const resultAt = byCaseIndex(refResults)
     setCases((prev) =>
       prev.map((c, i) => {
-        const r = refResults[i]
+        const r = resultAt.get(i)
         if (!r || !r.ok) return c
         return { ...c, expectedOutput: r.stdout }
       })
@@ -264,6 +329,13 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
     if (readOnly) return
     // A malformed time is already said under its field.
     if (!timeDraftsValid([dueAt, closeAt])) return
+    // Every tab has a case and every Group the same total (#225) — the server
+    // checks the totals again.
+    const splitError = problemType === "io" ? testSetError(cases, tabs) : null
+    if (splitError) {
+      setErrors({ testCases: splitError })
+      return
+    }
     setErrors({})
     setSaving(true)
 
@@ -294,6 +366,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
               isHidden: c.isHidden,
               score: c.score,
               sortOrder: i,
+              groupKey: c.groupKey,
             })),
     }
 
@@ -604,22 +677,103 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
               </>
             ) : (
             <>
+            {/* Split Test Set (#225): one set for every Group, or one per Group. */}
+            <div className="mb-3 rounded-lg border border-gray-200 bg-slate-50 p-3">
+              <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                <span className="font-medium">ชุด test case:</span>
+                <label className={`flex items-center gap-1.5 ${readOnly || isSplit ? "" : "cursor-pointer"}`}>
+                  <input type="radio" checked={!isSplit} disabled={readOnly || isSplit} readOnly />
+                  ใช้ร่วมกันทุกกลุ่ม
+                </label>
+                <label
+                  className={`flex items-center gap-1.5 ${readOnly || isSplit || rosterGroups.length === 0 ? "" : "cursor-pointer"}`}
+                >
+                  <input
+                    type="radio"
+                    checked={isSplit}
+                    disabled={readOnly || isSplit || rosterGroups.length === 0}
+                    onChange={splitByGroup}
+                  />
+                  แยกตามกลุ่มเรียน
+                </label>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                {isSplit
+                  ? "แต่ละกลุ่มเห็นและถูกตรวจด้วยชุดของกลุ่มตัวเองเท่านั้น · คะแนนรวมของทุกกลุ่มต้องเท่ากัน"
+                  : rosterGroups.length === 0
+                    ? "ยังไม่มีกลุ่มเรียนในรายชื่อนักศึกษา — แยกตามกลุ่มไม่ได้"
+                    : "แยกตามกลุ่ม: คัดลอกชุดปัจจุบันให้ทุกกลุ่ม แล้วแก้ชุดของกลุ่มที่เรียนทีหลัง"}
+              </p>
+              {isSplit && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {tabs.map((g) => {
+                    const count = cases.filter((c) => c.groupKey === g).length
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => openGroupTab(g)}
+                        className={`rounded-lg border px-3 py-1 text-sm font-medium transition ${
+                          g === activeTab
+                            ? "border-primary bg-primary text-white"
+                            : count === 0
+                              ? "border-red-200 bg-red-50 text-red-600"
+                              : "border-gray-200 bg-white text-slate-500 hover:border-primary hover:text-primary"
+                        }`}
+                      >
+                        {testSetGroupLabel(g)} ({count})
+                      </button>
+                    )
+                  })}
+                  {!readOnly && tabs.length > 1 && (
+                    <span className="ml-auto inline-flex items-center gap-1.5">
+                      <select
+                        value={copyFrom}
+                        onChange={(e) => setCopyFrom(e.target.value)}
+                        className="input-base py-1 text-xs"
+                        aria-label="คัดลอกจากกลุ่ม"
+                      >
+                        <option value="">คัดลอกจากกลุ่ม…</option>
+                        {tabs.filter((g) => g !== activeTab).map((g) => (
+                          <option key={g} value={g}>{testSetGroupLabel(g)}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!copyFrom}
+                        onClick={() => copyTabFrom(copyFrom)}
+                        title={`แทนที่ test case ของ${testSetGroupLabel(activeTab)}ด้วยสำเนาจากกลุ่มที่เลือก`}
+                        className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        คัดลอกมาแทนชุดนี้
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
             {errors.testCases && (
               <p className="mb-3 text-xs text-red-500">{errors.testCases}</p>
             )}
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-500">
-                {cases.length} ชุด · รวม {maxScore} คะแนน · นักศึกษาเห็น {visibleCaseCount(cases)} / {cases.length} ชุด
+                {isSplit && `${testSetGroupLabel(activeTab)}: `}
+                {shown.length} ชุด · รวม {groupTotal(cases, activeTab)} คะแนน · นักศึกษาเห็น {visibleCaseCount(shownCases)} / {shown.length} ชุด
               </p>
-              {!readOnly && (
+              {!readOnly && shown.length > 0 && (
               <button
                 type="button"
-                onClick={() => setCases((prev) => setAllHidden(prev))}
+                onClick={() => {
+                  // The open tab only (the whole set when Shared).
+                  const toggled = byCaseIndex(setAllHidden(shownCases))
+                  setCases((prev) => prev.map((c, i) => toggled.get(i) ?? c))
+                }}
                 title="ชุดที่ซ่อน: นักศึกษาไม่เห็น input / output แต่ยังรันทดสอบและเห็นว่าผ่านหรือไม่"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50"
               >
-                {visibleCaseCount(cases) > 0 ? (
+                {visibleCaseCount(shownCases) > 0 ? (
                   <><FaEyeSlash className="h-3 w-3" /> ซ่อนทั้งหมด</>
                 ) : (
                   <><FaEye className="h-3 w-3" /> แสดงทั้งหมด</>
@@ -629,14 +783,19 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
             </div>
 
             <div className="flex flex-col gap-3">
-              {cases.map((tc, idx) => (
+              {shown.length === 0 && (
+                <p className="rounded-lg border border-dashed border-red-200 p-4 text-center text-sm text-red-500">
+                  {testSetGroupLabel(activeTab)} ยังไม่มี test case — เพิ่มหรือคัดลอกจากกลุ่มอื่น
+                </p>
+              )}
+              {shown.map(({ tc, idx }, pos) => (
                 <div
                   key={idx}
                   className="rounded-lg border border-gray-200 bg-slate-50 p-4"
                 >
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-500">
-                      Test Case {idx + 1}
+                      Test Case {pos + 1}
                     </span>
                     <div className="flex items-center gap-3">
                       <label className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -649,7 +808,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                             updateCase(idx, { score: Math.max(0, Math.trunc(Number(e.target.value) || 0)) })
                           }
                           className="input-base w-16 py-0.5 text-right text-xs"
-                          aria-label={`คะแนน Test Case ${idx + 1}`}
+                          aria-label={`คะแนน Test Case ${pos + 1}`}
                         />
                         คะแนน
                       </label>
@@ -666,7 +825,7 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                           <><FaEye className="h-3 w-3" /> แสดง</>
                         )}
                       </label>
-                      {!readOnly && cases.length > 1 && (
+                      {!readOnly && shown.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeCase(idx)}
@@ -698,10 +857,10 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                         className="input-base w-full resize-y font-mono text-xs"
                         placeholder="ผลลัพธ์ที่คาดหวัง"
                       />
-                      {refResults && refResults[idx] && (
+                      {refResults && refResults[pos] && (
                         <div className="mt-1">
                           {(() => {
-                            const r = refResults[idx]
+                            const r = refResults[pos]
                             if (!r.ok) {
                               return (
                                 <p className="text-[11px] text-red-500">
@@ -774,7 +933,9 @@ export function ProblemEditor({ courseSlug, coursePath, courseLanguage, aiKey, w
                     <div className="input-base w-24 bg-slate-50 text-right text-slate-500">
                       {maxScore}
                     </div>
-                    <p className="mt-1 text-xs text-slate-400">รวมจากคะแนนของแต่ละ test case</p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {isSplit ? "รวมจากคะแนน test case ของแต่ละกลุ่ม (เท่ากันทุกกลุ่ม)" : "รวมจากคะแนนของแต่ละ test case"}
+                    </p>
                   </>
                 )}
               </Field>

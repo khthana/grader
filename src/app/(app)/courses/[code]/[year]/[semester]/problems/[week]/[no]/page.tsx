@@ -16,13 +16,18 @@ import { getFeatureAccess } from "@/lib/courses/server"
 import { getLastSubmission } from "@/lib/submissions/repository"
 import { formatInstant } from "@/lib/time/format"
 import { problemsListPath } from "@/lib/problems/list-path"
+import { staffTestGroup, testSetFor, testSetGroupLabel, testSetGroups } from "@/lib/problems/test-set"
+import { studentGroupKey } from "@/lib/quizzes/quiz-access"
 
 interface PageProps {
   params: Promise<{ code: string; year: string; semester: string; week: string; no: string }>
+  // Staff only (#225): which Group's Split Test Set the page shows and runs.
+  searchParams: Promise<{ group?: string }>
 }
 
-export default async function CourseProblemPage({ params }: PageProps) {
+export default async function CourseProblemPage({ params, searchParams }: PageProps) {
   const { code, year, semester, week, no } = await params
+  const { group: requestedGroup } = await searchParams
   const slug = parseCourseSlug(code, year, semester)
   if (!slug) notFound()
 
@@ -71,7 +76,15 @@ export default async function CourseProblemPage({ params }: PageProps) {
   const lastSubmission =
     !isPrivileged ? await getLastSubmission(db, problem.id, user.id) : null
 
-  const visibleCases = sampleTestCases(problem)
+  // Split Test Set (#225): a Student sees their own Group's cases only; staff
+  // pick a Group (the first by default). Null = no cases for this Group, so
+  // the Student can neither run nor submit (the grade route refuses too).
+  const group = isPrivileged
+    ? staffTestGroup(problem.testCases, requestedGroup)
+    : await studentGroupKey(db, slug, user.id)
+  const groupSet = testSetFor(problem, group)
+  const visibleCases = groupSet ? sampleTestCases(groupSet) : []
+  const staffGroups = isPrivileged ? testSetGroups(problem.testCases) : []
   const dueDate = problem.dueAt ? formatInstant(problem.dueAt) : null
   // Same rule as the grade route (ADR 0002, #87).
   const deadlineState = submissionWindow(problem, new Date())
@@ -134,6 +147,29 @@ export default async function CourseProblemPage({ params }: PageProps) {
         </div>
       )}
 
+      {staffGroups.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+          <span>test case แยกตามกลุ่ม · ดูและรันทดสอบในฐานะ:</span>
+          {staffGroups.map((g) => (
+            <Link
+              key={g}
+              href={`?group=${encodeURIComponent(g)}`}
+              className={`rounded-lg border px-2.5 py-0.5 ${
+                g === group ? "border-primary bg-primary text-white" : "border-gray-200 hover:border-primary hover:text-primary"
+              }`}
+            >
+              {testSetGroupLabel(g)}
+            </Link>
+          ))}
+        </div>
+      )}
+      {!groupSet && (
+        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <FaExclamationTriangle className="h-4 w-4 shrink-0" />
+          โจทย์นี้ยังไม่มีชุดทดสอบสำหรับกลุ่มของคุณ — ยังรันทดสอบหรือส่งไม่ได้ กรุณาแจ้งผู้สอน
+        </div>
+      )}
+
       <div className="rounded-xl border border-gray-200 bg-white p-6">
         {problem.description && (
           <MarkdownContent content={problem.description} />
@@ -180,6 +216,8 @@ export default async function CourseProblemPage({ params }: PageProps) {
           problemId={problem.id}
           draftKey={`editor-code-${code}/${year}/${semester}/${weekNo}/${problemNo}`}
           isClosed={isClosed}
+          blockedMessage={groupSet ? null : "โจทย์นี้ยังไม่มีชุดทดสอบสำหรับกลุ่มของคุณ"}
+          testGroup={isPrivileged ? group : null}
           starterCode={problem.starterCode || ""}
           problemType={problem.problemType}
           language={problem.language}

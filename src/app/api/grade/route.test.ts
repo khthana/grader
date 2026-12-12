@@ -557,3 +557,107 @@ describe("POST /api/grade — hidden test cases are redacted for students (#71)"
     expect(JSON.stringify(await res.json())).toContain("SECRET-OUT")
   })
 })
+
+// #225 — a Split Test Set: each Student runs and is graded with their own
+// Group's cases only; a Group with none can neither run nor submit.
+describe("POST /api/grade — Split Test Set", () => {
+  let db: Queryable
+  let problemId: number
+
+  async function student(email: string, studyGroup: string | null, course: { code: string; year: number; semester: number }) {
+    const u = await createUser(db, { email, name: email, idCode: email.slice(0, 8) })
+    await assignRole(db, u.id, "Student")
+    await createEnrollment(db, {
+      courseCode: course.code,
+      courseYear: course.year,
+      courseSemester: course.semester,
+      userId: u.id,
+      studyGroup,
+    })
+  }
+
+  beforeEach(async () => {
+    db = freshDb()
+    setTestDb(db)
+    mockRun.mockReset()
+    mockRun.mockImplementation(async (_code, cases) =>
+      cases.map((tc) => ({
+        testCaseId: tc.id,
+        passed: true,
+        actualOutput: tc.expectedOutput,
+        expectedOutput: tc.expectedOutput,
+        executionTime: 1,
+      }))
+    )
+
+    const ins = await createUser(db, { email: "ins@kmitl.ac.th", name: "Ins" })
+    await assignRole(db, ins.id, "Instructor")
+    const course = await createCourse(db, { code: "C01", year: 2567, semester: 1, nameTh: "ก", nameEn: "A" })
+    await assignInstructor(db, course, ins.id)
+    await student("s17@kmitl.ac.th", "17", course)
+    await student("s18@kmitl.ac.th", "18", course)
+    await student("s19@kmitl.ac.th", "19", course)
+
+    await seedWeeks(db, course)
+    const weeks = await listWeeks(db, course)
+    await setWeekReleased(db, weeks[0].id, true)
+    const problem = await createProblem(db, {
+      courseCode: course.code,
+      courseYear: course.year,
+      courseSemester: course.semester,
+      weekId: weeks[0].id,
+      title: "Split",
+      score: 2,
+    })
+    problemId = problem.id
+    await setTestCases(db, problemId, [
+      { input: "", expectedOutput: "A17", isHidden: false, score: 1, sortOrder: 0, groupKey: "17" },
+      { input: "", expectedOutput: "B17", isHidden: true, score: 1, sortOrder: 1, groupKey: "17" },
+      { input: "", expectedOutput: "A18", isHidden: false, score: 2, sortOrder: 2, groupKey: "18" },
+    ])
+  })
+
+  afterEach(() => setTestDb(null))
+
+  const ran = () => mockRun.mock.calls[0][1].map((tc) => tc.expectedOutput)
+
+  it("runs a Student's own Group's cases only", async () => {
+    const res = await POST(gradeReq({ problemId, code: "x", mode: "run" }, sessionFor("s18@kmitl.ac.th")))
+    expect(res.status).toBe(200)
+    expect(ran()).toEqual(["A18"])
+    const body = await res.json()
+    expect(body).toMatchObject({ pointsEarned: 2, pointsMax: 2, totalTests: 1 })
+    expect(JSON.stringify(body)).not.toContain("17")
+  })
+
+  it("grades and stores a submit against the Student's Group", async () => {
+    const res = await POST(gradeReq({ problemId, code: "x", mode: "submit" }, sessionFor("s17@kmitl.ac.th")))
+    expect(res.status).toBe(200)
+    expect(ran()).toEqual(["A17", "B17"])
+    const [sub] = await listSubmissions(db, problemId)
+    expect(sub).toMatchObject({ pointsEarned: 2, pointsMax: 2 })
+  })
+
+  it("refuses a Student whose Group has no cases — no fallback", async () => {
+    for (const mode of ["run", "submit"]) {
+      const res = await POST(gradeReq({ problemId, code: "x", mode }, sessionFor("s19@kmitl.ac.th")))
+      expect(res.status).toBe(403)
+      expect((await res.json()).error).toBe("โจทย์นี้ยังไม่มีชุดทดสอบสำหรับกลุ่มของคุณ")
+    }
+    expect(mockRun).not.toHaveBeenCalled()
+    expect(await listSubmissions(db, problemId)).toHaveLength(0)
+  })
+
+  it("a Student can't pick another Group's cases", async () => {
+    await POST(gradeReq({ problemId, code: "x", mode: "run", group: "17" }, sessionFor("s18@kmitl.ac.th")))
+    expect(ran()).toEqual(["A18"])
+  })
+
+  it("staff run the Group they ask for, else the first", async () => {
+    await POST(gradeReq({ problemId, code: "x", mode: "run", group: "18" }, sessionFor("ins@kmitl.ac.th")))
+    expect(ran()).toEqual(["A18"])
+    mockRun.mockClear()
+    await POST(gradeReq({ problemId, code: "x", mode: "run" }, sessionFor("ins@kmitl.ac.th")))
+    expect(ran()).toEqual(["A17", "B17"])
+  })
+})

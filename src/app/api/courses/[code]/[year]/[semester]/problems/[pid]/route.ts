@@ -12,6 +12,9 @@ import { problemFor } from "@/lib/problems/student-view"
 import { canSeeWeek } from "@/lib/problems/problem-access"
 import { getWeekForCourse } from "@/lib/weeks/repository"
 import { safeLog } from "@/lib/logs"
+import { rosterTestGroups, testSetLogDetail } from "@/lib/problems/test-set"
+import { listGroups } from "@/lib/enrollments/repository"
+import { studentGroupKey } from "@/lib/quizzes/quiz-access"
 
 export const GET = courseRoute<{ code: string; year: string; semester: string; pid: string }>(
   { feature: "programming" },
@@ -31,8 +34,10 @@ export const GET = courseRoute<{ code: string; year: string; semester: string; p
     if (!week || !canSeeWeek(auth, week)) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
-    // Students never receive hidden test cases or the unit-test block (#71, #84).
-    return NextResponse.json({ problem: problemFor(auth, problem) })
+    // Students never receive hidden test cases or the unit-test block (#71, #84),
+    // nor another Group's cases of a Split Test Set (#225).
+    const group = auth.staff ? null : await studentGroupKey(db, auth.course, auth.user.id)
+    return NextResponse.json({ problem: problemFor({ staff: auth.staff, group }, problem) })
   }
 )
 
@@ -53,7 +58,8 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; p
 
     // The body is merged over the stored Problem, and that merged Problem is
     // both what's validated and what's written (#83).
-    const result = buildProblemDraft(body, { language: auth.course.language, existing })
+    const groups = rosterTestGroups(await listGroups(db, auth.course))
+    const result = buildProblemDraft(body, { language: auth.course.language, existing, groups })
     if (!result.ok) return NextResponse.json({ errors: result.errors }, { status: 400 })
     const { testCases: draftCases, ...draft } = result.draft
 
@@ -66,6 +72,7 @@ export const PUT = courseRoute<{ code: string; year: string; semester: string; p
       actorEmail: auth.user.email,
       action: "problem.update",
       targetId: problemId,
+      detail: testSetLogDetail(existing.testCases, draftCases),
     })
 
     return NextResponse.json({ problem: { ...updated, testCases } })

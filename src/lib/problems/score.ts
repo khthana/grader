@@ -1,4 +1,5 @@
 import type { ProblemType } from "./problem-type"
+import { groupTotal, testSetGroups } from "./test-set"
 
 // The single rule for a Problem's max score (#66). io mode: the sum of every
 // Test Case's score (PRD-unit-test-blacklist #26). Unit mode is all-or-nothing,
@@ -16,8 +17,11 @@ export function testCaseScore(score?: number | null): number {
 export function problemMaxScore(problem: {
   problemType: ProblemType
   score: number
-  testCases: Array<{ score?: number | null }>
+  testCases: Array<{ score?: number | null; groupKey?: string }>
 }): number {
   if (problem.problemType === "unit") return problem.score
+  // A Split Test Set (#225) is worth one Group's total — every Group's is equal.
+  const [group] = testSetGroups(problem.testCases)
+  if (group !== undefined) return groupTotal(problem.testCases, group)
   return problem.testCases.reduce((sum, tc) => sum + testCaseScore(tc.score), 0)
 }

@@ -168,3 +168,46 @@ describe("buildProblemDraft — edit merges over the stored Problem (#83)", () =
     expect(r.ok && r.draft.language).toBe("python")
   })
 })
+
+describe("buildProblemDraft — Split Test Set (#225)", () => {
+  const split = (g17: number, g18: number) => [
+    { input: "1", expectedOutput: "1", isHidden: false, score: g17, sortOrder: 0, groupKey: "17" },
+    { input: "2", expectedOutput: "2", isHidden: false, score: g18, sortOrder: 1, groupKey: "18" },
+  ]
+
+  it("keeps each case's Group and derives the max score from one Group", () => {
+    const result = buildProblemDraft({ testCases: split(2, 2) }, { language: "python", existing: stored() })
+    if (!result.ok) throw new Error(JSON.stringify(result.errors))
+    expect(result.draft.testCases.map((tc) => tc.groupKey)).toEqual(["17", "18"])
+    expect(result.draft.score).toBe(2)
+  })
+
+  it("keeps the stored Groups when the body leaves the cases out", () => {
+    const existing = stored({
+      testCases: split(1, 1).map((tc, i) => ({ ...tc, id: i + 1, problemId: 7 })),
+    })
+    const result = buildProblemDraft({ title: "New" }, { language: "python", existing })
+    if (!result.ok) throw new Error(JSON.stringify(result.errors))
+    expect(result.draft.testCases.map((tc) => tc.groupKey)).toEqual(["17", "18"])
+  })
+
+  it("refuses Groups whose totals differ", () => {
+    const result = buildProblemDraft({ testCases: split(2, 1) }, { language: "python", existing: stored() })
+    expect(result).toEqual({
+      ok: false,
+      errors: { testCases: "คะแนนรวมของแต่ละกลุ่มต้องเท่ากัน (กลุ่ม 17 = 2, กลุ่ม 18 = 1)" },
+    })
+  })
+
+  it("refuses a Shared case among Group cases", () => {
+    const cases = [...split(1, 1), { input: "3", expectedOutput: "3", isHidden: false, score: 1, sortOrder: 2 }]
+    const result = buildProblemDraft({ testCases: cases }, { language: "python", existing: stored() })
+    expect(result.ok).toBe(false)
+  })
+
+  it("refuses a Group that isn't text", () => {
+    const cases = [{ input: "1", expectedOutput: "1", isHidden: false, sortOrder: 0, groupKey: 17 }]
+    const result = buildProblemDraft({ testCases: cases }, { language: "python", existing: stored() })
+    expect(result.ok).toBe(false)
+  })
+})

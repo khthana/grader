@@ -3,6 +3,8 @@
 import type { Queryable } from "@/lib/db"
 import type { CourseKey } from "@/lib/courses/types"
 import { listRosterGroupValues } from "@/lib/enrollments/repository"
+// Students with no Group share one window (NO_GROUP).
+import { NO_GROUP, compareGroupKeys, groupKeyOf, groupLabel } from "@/lib/enrollments/group"
 import {
   QUIZ_ROUNDS,
   QUIZ_ROUND_LABEL,
@@ -14,13 +16,7 @@ import {
   type WindowTimes,
 } from "./round-window"
 
-/** The Group key for students with no Group — they share one window. */
-export const NO_GROUP = ""
-
-/** An Enrollment's study group as a window key — blank or missing = ไม่ระบุกลุ่ม. */
-export const groupKeyOf = (studyGroup: string | null | undefined) => studyGroup?.trim() || NO_GROUP
-
-export const groupLabel = (groupKey: string) => (groupKey === NO_GROUP ? "ไม่ระบุกลุ่ม" : `กลุ่ม ${groupKey}`)
+export { NO_GROUP, groupKeyOf, groupLabel }
 
 export interface RoundWindow extends WindowTimes {
   round: QuizRound
@@ -119,7 +115,7 @@ export async function quizGroups(db: Queryable, key: CourseKey, stored: { groupK
   const roster = (await listRosterGroupValues(db, key)).map(groupKeyOf)
   const named = new Set(roster.filter((g) => g !== NO_GROUP))
   for (const w of stored) if (w.groupKey !== NO_GROUP) named.add(w.groupKey)
-  const sorted = [...named].sort((a, b) => a.localeCompare(b, "th", { numeric: true }))
+  const sorted = [...named].sort(compareGroupKeys)
   const ungrouped = roster.length === 0 || roster.includes(NO_GROUP)
   return ungrouped ? [...sorted, NO_GROUP] : sorted
 }

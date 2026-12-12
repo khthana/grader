@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db"
 import { getProblemByWeekAndNo, getReferenceSolutionForStaff } from "@/lib/problems/repository"
 import { getWeekByNo, listWeeks } from "@/lib/weeks/repository"
 import { ProblemEditor } from "@/components/problems/ProblemEditor"
+import { listGroups } from "@/lib/enrollments/repository"
+import { rosterTestGroups } from "@/lib/problems/test-set"
 import { isImpersonating } from "@/lib/session"
 import { resolveAiKeyForUser } from "@/lib/llm/resolve-for-user"
 import { aiKeyBadgeOf } from "@/lib/llm/ai-key-badge"
@@ -43,6 +45,8 @@ export default async function EditProblemPage({ params }: PageProps) {
   const referenceSolution = refResult.ok ? refResult.solution : ""
 
   const coursePath = buildCoursePath(slug)
+  // The tabs of a Split Test Set (#225): the named Groups on the Roster.
+  const rosterGroups = rosterTestGroups(await listGroups(db, slug))
   const courseSlug = courseSlugString(slug)
 
   // Which key "สร้างด้วย AI" will use — the generate route's own rule (#175).
@@ -57,6 +61,7 @@ export default async function EditProblemPage({ params }: PageProps) {
       courseLanguage={course.language}
       aiKey={aiKey}
       weeks={weeks}
+      rosterGroups={rosterGroups}
       mode="edit"
       readOnly={readOnly}
       problem={problem}

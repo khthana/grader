@@ -1,5 +1,6 @@
 import { PROGRAM_RESULT_ID, type GradeResult, type TestResult, type UnitFailure } from "@/types"
 import type { ProblemType } from "./problem-type"
+import { casesForGroup } from "./test-set"
 
 // Student View (#84): the one place that decides what a viewer may see of a
 // Problem or a GradeResult. Staff (of this course) see everything raw; a
@@ -10,12 +11,15 @@ import type { ProblemType } from "./problem-type"
 
 export interface Viewer {
   staff: boolean
+  // A Student's current Group, for a Split Test Set (#225). Missing = no Group:
+  // a Student then sees none of a Split Problem's cases (fails closed).
+  group?: string | null
 }
 
 interface ViewableProblem {
   problemType: ProblemType
   unitTestCode: string
-  testCases: Array<{ id: number; isHidden: boolean }>
+  testCases: Array<{ id: number; isHidden: boolean; groupKey?: string }>
 }
 
 // `unitTestCode` is present for staff only.
@@ -32,7 +36,9 @@ export function problemFor<T extends ViewableProblem>(viewer: Viewer, problem: T
   if (viewer.staff) return problem
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { unitTestCode, ...rest } = problem
-  return { ...rest, testCases: sampleTestCases(problem) }
+  // Only the Student's own Group's cases of a Split Test Set (#225).
+  const own = casesForGroup(problem.testCases, viewer.group ?? null)
+  return { ...rest, testCases: sampleTestCases({ testCases: own }) }
 }
 
 // A Student's GradeResult keeps scores, feedback and every pass/fail; what a
@@ -53,7 +59,8 @@ export function gradeResultFor(
 ): GradeResult {
   if (viewer.staff) return result
   const isUnit = problem.problemType === "unit"
-  const shown = new Set(isUnit ? [] : sampleTestCases(problem).map((tc) => tc.id))
+  const own = { testCases: casesForGroup(problem.testCases, viewer.group ?? null) }
+  const shown = new Set(isUnit ? [] : sampleTestCases(own).map((tc) => tc.id))
   const view = (r: TestResult): TestResult => {
     if (isUnit) return unitItemFor(r)
     if (shown.has(r.testCaseId)) return r

@@ -6,6 +6,8 @@ import { buildProblemDraft, type ProblemBody } from "@/lib/problems/draft"
 import { getWeekForCourse } from "@/lib/weeks/repository"
 import { countSubmitted, countPending } from "@/lib/submissions/repository"
 import { safeLog } from "@/lib/logs"
+import { listGroups } from "@/lib/enrollments/repository"
+import { rosterTestGroups, testSetLogDetail } from "@/lib/problems/test-set"
 
 export const GET = courseRoute({ feature: "programming" }, async (request, auth) => {
   const url = new URL(request.url)
@@ -38,11 +40,12 @@ export const GET = courseRoute({ feature: "programming" }, async (request, auth)
 
 export const POST = courseRoute({ manage: true, feature: "programming" }, async (request, auth) => {
   const body = (await request.json().catch(() => ({}))) as ProblemBody
-  const result = buildProblemDraft(body, { language: auth.course.language })
+  const db = getDb()
+  const groups = rosterTestGroups(await listGroups(db, auth.course))
+  const result = buildProblemDraft(body, { language: auth.course.language, groups })
   if (!result.ok) return NextResponse.json({ errors: result.errors }, { status: 400 })
   const { testCases: draftCases, ...draft } = result.draft
 
-  const db = getDb()
   // The Week must be this course's — the FK alone would accept any Week (#88).
   if (!(await getWeekForCourse(db, auth.course, draft.weekId))) {
     return NextResponse.json({ errors: { weekId: "ไม่พบสัปดาห์นี้ในรายวิชา" } }, { status: 400 })
@@ -61,6 +64,7 @@ export const POST = courseRoute({ manage: true, feature: "programming" }, async 
     actorEmail: auth.user.email,
     action: "problem.create",
     targetId: problem.id,
+    detail: testSetLogDetail([], draftCases),
   })
 
   return NextResponse.json({ problem: { ...problem, testCases } }, { status: 201 })

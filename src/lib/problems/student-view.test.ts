@@ -171,3 +171,37 @@ describe("gradeResultFor — Unit Check (#169)", () => {
     expect(gradeResultFor(STUDENT, graded([last]), problem("unit")).results).toEqual([passFail(last)])
   })
 })
+
+describe("Split Test Set (#225)", () => {
+  const split = {
+    id: 7,
+    title: "T",
+    problemType: "io" as const,
+    unitTestCode: "",
+    testCases: [
+      { id: 1, input: "a", expectedOutput: "A", isHidden: false, groupKey: "17" },
+      { id: 2, input: "b", expectedOutput: "B", isHidden: false, groupKey: "18" },
+      { id: 3, input: "c", expectedOutput: "C", isHidden: true, groupKey: "18" },
+    ],
+  }
+
+  it("shows a Student only their own Group's visible cases", () => {
+    expect(problemFor({ staff: false, group: "18" }, split).testCases.map((tc) => tc.id)).toEqual([2])
+    expect(problemFor({ staff: false, group: "17" }, split).testCases.map((tc) => tc.id)).toEqual([1])
+  })
+
+  it("shows a Student with no Group none of them", () => {
+    expect(problemFor({ staff: false }, split).testCases).toEqual([])
+    expect(problemFor({ staff: false, group: null }, split).testCases).toEqual([])
+  })
+
+  it("shows staff every Group's cases", () => {
+    expect(problemFor({ staff: true }, split).testCases).toHaveLength(3)
+  })
+
+  it("withholds another Group's visible case from a Student's result", () => {
+    const view = gradeResultFor({ staff: false, group: "18" }, graded([res(1), res(2)]), split)
+    expect(view.results[0]).toEqual(withheld(res(1)))
+    expect(view.results[1]).toEqual(res(2))
+  })
+})

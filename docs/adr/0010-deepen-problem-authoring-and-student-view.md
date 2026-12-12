@@ -44,7 +44,7 @@ small module with one definition, and callers ask it instead of writing the rule
 | Week ownership | POST checks `getWeekForCourse`. `createProblem` itself throws on a foreign Week. `getProblemByWeekAndNo(db, key, …)` is course-scoped. | problem POST; the 3 `problems/[week]/[no]` pages |
 | Problem Type capabilities | `src/lib/problems/problem-type.ts`: `isProblemTypeAllowed(type, language)`, `canGenerateTests(type, language)`, `isProblemType`. | validation, generate route, run-reference route, ProblemEditor |
 | Reference verification | `verifyReferenceSolution(draft, language, runner)` in `src/lib/grading` runs through the grading `CodeRunner`. `ok = !TestResult.errored`, and the runner sets `errored`. `getCodeRunner` / `setTestRunner` is the test seam. | run-reference route |
-| Student View | `src/lib/problems/student-view.ts`: `problemFor(viewer, problem)`, `gradeResultFor(viewer, result, problem)`, `sampleTestCases(problem)`. `viewer` is the viewer's **course** access `{ staff }`. | `[pid]` GET, `/api/grade`, problem page |
+| Student View | `src/lib/problems/student-view.ts`: `problemFor(viewer, problem)`, `gradeResultFor(viewer, result, problem)`, `sampleTestCases(problem)`. `viewer` is the viewer's **course** access `{ staff }` (since #225 also `group`, the Student's current Group, for a Split Test Set). | `[pid]` GET, `/api/grade`, problem page |
 | Submission Window | `src/lib/problems/submission-window.ts`: `submissionWindow({ dueAt, closeAt }, now)` → `"open" \| "late" \| "closed"`, with `now` injected. | grade route, problem page, `deriveAssignmentStatus` |
 
 Rules for the Student View:

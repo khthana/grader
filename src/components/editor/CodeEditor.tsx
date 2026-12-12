@@ -17,8 +17,12 @@ type TabSize = 2 | 4
 
 interface CodeEditorProps {
   problemId: number
+  // Staff only (#225): the Group whose Split Test Set a run uses.
+  testGroup?: string | null
   draftKey?: string
   isClosed?: boolean
+  // Why the Student can't run or submit, when it isn't the Close Date (#225).
+  blockedMessage?: string | null
   starterCode?: string
   problemType?: ProblemType
   language?: string
@@ -117,8 +121,9 @@ function SettingsPopover({
   )
 }
 
-export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode = "", problemType = "io", language = DEFAULT_LANGUAGE, resubmitNotice = false }: CodeEditorProps) {
+export function CodeEditor({ problemId, testGroup = null, draftKey, isClosed: pastClose = false, blockedMessage = null, starterCode = "", problemType = "io", language = DEFAULT_LANGUAGE, resubmitNotice = false }: CodeEditorProps) {
   const key = draftKey ?? `editor-code-${problemId}`
+  const isClosed = pastClose || blockedMessage != null
   // Seed from the saved draft, falling back to starter code. Lazy init covers
   // mount; the render-time adjustment below reloads when the problem (key) or
   // starterCode changes without a remount — replaces a mount/sync effect.
@@ -157,7 +162,7 @@ export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode 
       const res = await fetch("/api/grade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ problemId, code, mode }),
+        body: JSON.stringify({ problemId, code, mode, ...(testGroup != null && { group: testGroup }) }),
       })
 
       const data = await res.json()
@@ -229,7 +234,7 @@ export function CodeEditor({ problemId, draftKey, isClosed = false, starterCode 
       {/* Buttons */}
       {isClosed ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-          หมดเวลาส่งงานแล้ว — ไม่สามารถส่งคำตอบได้อีก
+          {blockedMessage ?? "หมดเวลาส่งงานแล้ว — ไม่สามารถส่งคำตอบได้อีก"}
         </div>
       ) : (
         <div className="flex flex-wrap gap-3">

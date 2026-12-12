@@ -4,6 +4,8 @@ import { getFeatureAccess } from "@/lib/courses/server"
 import { listWeeks } from "@/lib/weeks/repository"
 import { getDb } from "@/lib/db"
 import { ProblemEditor } from "@/components/problems/ProblemEditor"
+import { listGroups } from "@/lib/enrollments/repository"
+import { rosterTestGroups } from "@/lib/problems/test-set"
 import { isImpersonating } from "@/lib/session"
 import { resolveAiKeyForUser } from "@/lib/llm/resolve-for-user"
 import { aiKeyBadgeOf } from "@/lib/llm/ai-key-badge"
@@ -28,6 +30,8 @@ export default async function NewProblemPage({ params, searchParams }: PageProps
 
   const db = getDb()
   const weeks = await listWeeks(db, slug)
+  // The tabs of a Split Test Set (#225): the named Groups on the Roster.
+  const rosterGroups = rosterTestGroups(await listGroups(db, slug))
   const initialWeekId = weeks.find((w) => w.id === weekIdFromParam)?.id ?? weeks[0]?.id
 
   // Which key "สร้างด้วย AI" will use — the generate route's own rule (#175).
@@ -40,6 +44,7 @@ export default async function NewProblemPage({ params, searchParams }: PageProps
       courseLanguage={course.language}
       aiKey={aiKey}
       weeks={weeks}
+      rosterGroups={rosterGroups}
       mode="create"
       initialWeekId={initialWeekId}
     />

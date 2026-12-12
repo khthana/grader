@@ -1,5 +1,6 @@
 import { hasTestItem, NO_TEST_ITEM_ERROR } from "@/lib/grading/unit-check"
 import { isProblemTypeAllowed, toProblemType } from "./problem-type"
+import { testSetError } from "./test-set"
 
 export interface ProblemInput {
   title?: string
@@ -14,6 +15,8 @@ export interface ProblemInput {
   blacklist?: unknown[]
   whitelist?: unknown[]
   language?: string
+  // The Roster's named Groups: a Split Test Set needs cases for each (#225).
+  groups?: string[]
 }
 
 export function validateProblemInput(input: ProblemInput): {
@@ -58,6 +61,11 @@ export function validateProblemInput(input: ProblemInput): {
       })
     ) {
       errors.testCases = "คะแนนของ test case ต้องเป็นจำนวนเต็มไม่ติดลบ"
+    } else {
+      // Split Test Set (#225): every case names a Group, every Roster Group has
+      // a case, equal totals per Group.
+      const splitError = testSetError(cases as { groupKey?: string; score?: number }[], input.groups)
+      if (splitError) errors.testCases = splitError
     }
   }
 

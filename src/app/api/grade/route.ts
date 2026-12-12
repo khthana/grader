@@ -8,6 +8,8 @@ import { gradeSubmission } from "@/lib/grading"
 import { gradeResultFor } from "@/lib/problems/student-view"
 import { submissionWindow } from "@/lib/problems/submission-window"
 import { resolveProblemVisibility } from "@/lib/problems/problem-access"
+import { staffTestGroup, testSetFor } from "@/lib/problems/test-set"
+import { groupKeyOf } from "@/lib/enrollments/group"
 
 export async function POST(request: NextRequest) {
   const user = await getUserFromRequest(request)
@@ -15,7 +17,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
   }
 
-  const body = (await request.json().catch(() => ({}))) as Partial<SubmissionRequest>
+  // `group` (#225): which Group's Split Test Set a staff test run uses.
+  const body = (await request.json().catch(() => ({}))) as Partial<SubmissionRequest> & { group?: unknown }
   const { problemId, code, mode } = body
 
   if (!problemId || !code) {
@@ -42,23 +45,31 @@ export async function POST(request: NextRequest) {
   // One clock read per request: the close check and is_late agree (ADR 0002, #87).
   const deadlineState = submissionWindow(problem, new Date())
 
-  if (runMode === "submit") {
-    if (deadlineState === "closed") {
-      return NextResponse.json({ error: "หมดเวลาส่งงานแล้ว" }, { status: 403 })
-    }
+  if (runMode === "submit" && deadlineState === "closed") {
+    return NextResponse.json({ error: "หมดเวลาส่งงานแล้ว" }, { status: 403 })
+  }
 
-    // Enrollment check: a student must be enrolled in this course.
-    // access.staff = staff of *this* course, not a global TA/Instructor role.
-    if (!access.staff) {
-      const enrollment = await findEnrollment(db, access.course, user.id)
-      if (!enrollment) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
-      }
+  // access.staff = staff of *this* course, not a global TA/Instructor role.
+  // A Student's current Group picks their cases of a Split Test Set (#225);
+  // staff test-run the Group they ask for (the first by default).
+  let group: string | null
+  if (access.staff) {
+    group = staffTestGroup(problem.testCases, typeof body.group === "string" ? body.group : null)
+  } else {
+    const enrollment = await findEnrollment(db, access.course, user.id)
+    // Enrollment check: a student must be enrolled in this course to submit.
+    if (!enrollment && runMode === "submit") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
+    group = groupKeyOf(enrollment?.studyGroup)
+  }
+  const groupProblem = testSetFor(problem, group)
+  if (!groupProblem) {
+    return NextResponse.json({ error: "โจทย์นี้ยังไม่มีชุดทดสอบสำหรับกลุ่มของคุณ" }, { status: 403 })
   }
 
   // The grading module owns Code Policy, io/unit dispatch, and scoring.
-  const result = await gradeSubmission(problem, code)
+  const result = await gradeSubmission(groupProblem, code)
 
   // Store the submission only on mode:submit — and never for a code-policy
   // violation (a violation is not a graded attempt; preserves pre-refactor
@@ -82,5 +93,5 @@ export async function POST(request: NextRequest) {
 
   // The stored Submission above keeps the full results; the viewer gets
   // their Student View of them (#71, #79, #84).
-  return NextResponse.json(gradeResultFor(access, result, problem))
+  return NextResponse.json(gradeResultFor({ staff: access.staff, group }, result, groupProblem))
 }

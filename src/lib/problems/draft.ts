@@ -73,7 +73,8 @@ const DEADLINES = ["dueAt", "closeAt"] as const
 // (#66), and a Problem keeps its Week on edit; the client's values are ignored.
 export function buildProblemDraft(
   body: ProblemBody,
-  ctx: { language: string; existing?: ProblemDetail }
+  // `groups`: the Roster's named Groups — each needs cases in a Split Test Set (#225).
+  ctx: { language: string; existing?: ProblemDetail; groups?: string[] }
 ): ProblemDraftResult {
   const shape = shapeErrors(body)
   if (shape) return { ok: false, errors: shape }
@@ -109,6 +110,7 @@ export function buildProblemDraft(
     ...merged,
     // Validate against the course language so unit mode is rejected for C (#64).
     language: ctx.language,
+    groups: ctx.groups,
   })
   if (!valid) return { ok: false, errors }
 
@@ -134,6 +136,8 @@ export function toTestCaseInput(tc: TestCaseInput): TestCaseInput {
     isHidden: tc.isHidden,
     score: tc.score,
     sortOrder: tc.sortOrder,
+    // Omitted for a Shared case (stored as "").
+    groupKey: tc.groupKey?.trim() || undefined,
   }
 }
 
@@ -161,7 +165,8 @@ function shapeErrors(body: ProblemBody): Record<string, string> | null {
           tc != null &&
           typeof tc === "object" &&
           typeof tc.input === "string" &&
-          typeof tc.expectedOutput === "string"
+          typeof tc.expectedOutput === "string" &&
+          (tc.groupKey == null || typeof tc.groupKey === "string")
       ))
   ) {
     errors.testCases = "test case ต้องมี input และ expectedOutput เป็นข้อความ"

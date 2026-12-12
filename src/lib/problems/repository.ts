@@ -36,6 +36,8 @@ export interface TestCaseInput {
   isHidden: boolean
   score?: number
   sortOrder: number
+  // Split Test Set (#225): the Group this case belongs to; "" / omitted = Shared.
+  groupKey?: string
 }
 
 export interface TestCaseRecord extends TestCaseInput {
@@ -94,6 +96,7 @@ interface TestCaseRow {
   is_hidden: boolean
   score: number
   sort_order: number
+  group_key: string
 }
 
 function toRecord(row: ProblemRow): ProblemRecord {
@@ -131,6 +134,7 @@ function toTestCaseRecord(row: TestCaseRow): TestCaseRecord {
     isHidden: row.is_hidden,
     score: row.score,
     sortOrder: row.sort_order,
+    groupKey: row.group_key ?? "",
   }
 }
 
@@ -259,7 +263,7 @@ export async function getProblemById(
   if (!rows[0]) return null
   const problem = toRecord(rows[0])
   const { rows: tcRows } = await db.query<TestCaseRow>(
-    `SELECT id, problem_id, input, expected_output, is_hidden, score, sort_order
+    `SELECT id, problem_id, input, expected_output, is_hidden, score, sort_order, group_key
      FROM test_cases WHERE problem_id = $1::int ORDER BY sort_order, id`,
     [id]
   )
@@ -426,10 +430,10 @@ export async function setTestCases(
   const result: TestCaseRecord[] = []
   for (const tc of cases) {
     const { rows } = await db.query<TestCaseRow>(
-      `INSERT INTO test_cases (problem_id, input, expected_output, is_hidden, score, sort_order)
-       VALUES ($1::int, $2, $3, $4, $5::int, $6::int)
-       RETURNING id, problem_id, input, expected_output, is_hidden, score, sort_order`,
-      [problemId, tc.input, tc.expectedOutput, tc.isHidden, testCaseScore(tc.score), tc.sortOrder]
+      `INSERT INTO test_cases (problem_id, input, expected_output, is_hidden, score, sort_order, group_key)
+       VALUES ($1::int, $2, $3, $4, $5::int, $6::int, $7)
+       RETURNING id, problem_id, input, expected_output, is_hidden, score, sort_order, group_key`,
+      [problemId, tc.input, tc.expectedOutput, tc.isHidden, testCaseScore(tc.score), tc.sortOrder, tc.groupKey ?? ""]
     )
     result.push(toTestCaseRecord(rows[0]))
   }

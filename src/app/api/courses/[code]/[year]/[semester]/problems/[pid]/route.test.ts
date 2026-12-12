@@ -207,6 +207,7 @@ describe("GET /api/courses/[code]/[year]/[semester]/problems/[pid] — student v
       courseYear: f.course.year,
       courseSemester: f.course.semester,
       userId: student.id,
+      studyGroup: "18",
     })
     const weekId = (await listWeeks(f.db, f.course))[0].id
     await setWeekReleased(f.db, weekId, true)
@@ -246,5 +247,85 @@ describe("GET /api/courses/[code]/[year]/[semester]/problems/[pid] — student v
       expect(problem.testCases).toHaveLength(2)
       expect(problem.unitTestCode).toContain("UNIT-SECRET")
     }
+  })
+
+  it("a Student of Group 18 gets only Group 18's visible cases of a Split Test Set (#225)", async () => {
+    await setTestCases(f.db, problemId, [
+      { input: "G17-IN", expectedOutput: "G17-OUT", isHidden: false, score: 1, sortOrder: 0, groupKey: "17" },
+      { input: "G18-IN", expectedOutput: "G18-OUT", isHidden: false, score: 1, sortOrder: 1, groupKey: "18" },
+    ])
+    const { problem } = await (await get("stu@kmitl.ac.th")).json()
+    expect(problem.testCases.map((tc: { input: string }) => tc.input)).toEqual(["G18-IN"])
+    expect(JSON.stringify(problem)).not.toContain("G17")
+  })
+})
+
+describe("PUT /api/courses/[code]/[year]/[semester]/problems/[pid] — Split Test Set (#225)", () => {
+  let f: CourseFixture
+  let problemId: number
+
+  function put(body: unknown): Promise<Response> {
+    const r = new NextRequest(
+      `http://localhost/api/courses/${f.course.code}/${f.course.year}/${f.course.semester}/problems/${problemId}`,
+      { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
+    )
+    r.cookies.set("session", sessionFor(f.ins.email))
+    return PUT(r, {
+      params: Promise.resolve({
+        code: f.course.code,
+        year: String(f.course.year),
+        semester: String(f.course.semester),
+        pid: String(problemId),
+      }),
+    })
+  }
+
+  const tc = (groupKey: string, score: number, sortOrder: number) => ({
+    input: groupKey, expectedOutput: groupKey, isHidden: false, score, sortOrder, groupKey,
+  })
+
+  beforeEach(async () => {
+    f = await courseFixture()
+    setTestDb(f.db)
+    const weekId = (await listWeeks(f.db, f.course))[0].id
+    problemId = (
+      await createProblem(f.db, {
+        courseCode: f.course.code, courseYear: f.course.year, courseSemester: f.course.semester, weekId, title: "P1",
+      })
+    ).id
+    await setTestCases(f.db, problemId, [{ input: "", expectedOutput: "x", isHidden: false, score: 2, sortOrder: 0 }])
+  })
+
+  afterEach(() => setTestDb(null))
+
+  it("saves each case's Group; the max score is one Group's total; logged", async () => {
+    const res = await put({ testCases: [tc("17", 2, 0), tc("18", 1, 1), tc("18", 1, 2)] })
+    expect(res.status).toBe(200)
+    const stored = await getProblemById(f.db, problemId)
+    expect(stored?.testCases.map((c) => c.groupKey)).toEqual(["17", "18", "18"])
+    expect(stored?.score).toBe(2)
+    const { rows } = await f.db.query<{ detail: string }>(
+      `SELECT detail FROM user_logs WHERE action = 'problem.update' ORDER BY id DESC LIMIT 1`
+    )
+    expect(rows[0].detail).toContain("กลุ่ม 17, กลุ่ม 18")
+  })
+
+  it("refuses a Split set with no cases for a Roster Group (400)", async () => {
+    const stu = await createUser(f.db, { email: "s19@kmitl.ac.th", name: "S19" })
+    await createEnrollment(f.db, {
+      courseCode: f.course.code, courseYear: f.course.year, courseSemester: f.course.semester,
+      userId: stu.id, studyGroup: "19",
+    })
+    const res = await put({ testCases: [tc("17", 1, 0), tc("18", 1, 1)] })
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.testCases).toBe("กลุ่ม 19 ยังไม่มี test case")
+  })
+
+  it("refuses unequal Group totals (400) and changes nothing", async () => {
+    const res = await put({ testCases: [tc("17", 2, 0), tc("18", 1, 1)] })
+    expect(res.status).toBe(400)
+    expect((await res.json()).errors.testCases).toContain("คะแนนรวมของแต่ละกลุ่มต้องเท่ากัน")
+    const stored = await getProblemById(f.db, problemId)
+    expect(stored?.testCases.map((c) => c.groupKey)).toEqual([""])
   })
 })

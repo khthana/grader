@@ -42,3 +42,14 @@ describe("problemMaxScore", () => {
     ).toBe(40)
   })
 })
+
+describe("problemMaxScore — Split Test Set (#225)", () => {
+  it("is one Group's total, not the sum of every case", () => {
+    const testCases = [
+      { score: 2, groupKey: "17" },
+      { score: 1, groupKey: "17" },
+      { score: 3, groupKey: "18" },
+    ]
+    expect(problemMaxScore({ problemType: "io", score: 10, testCases })).toBe(3)
+  })
+})

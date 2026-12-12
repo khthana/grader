@@ -162,7 +162,10 @@ CREATE TABLE IF NOT EXISTS test_cases (
   expected_output TEXT NOT NULL DEFAULT '',
   is_hidden       BOOLEAN NOT NULL DEFAULT FALSE,
   score           INTEGER NOT NULL DEFAULT 1,  -- 1 point per Test Case (migrate-043)
-  sort_order      INTEGER NOT NULL DEFAULT 0
+  sort_order      INTEGER NOT NULL DEFAULT 0,
+  -- Split Test Set (#225, migrate-051): the Group (enrollments.study_group) this
+  -- case belongs to; '' = Shared. A Problem's cases are all '' or all named.
+  group_key       TEXT NOT NULL DEFAULT ''
 );
 
 -- course_code/year/semester stored for fast per-course queries without joining

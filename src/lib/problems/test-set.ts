@@ -1,0 +1,132 @@
+// Split Test Set (#225): the one rule for which Test Cases a Group runs.
+//
+// A Problem's Test Cases are either Shared (no case names a Group — every
+// Problem before #225) or Split: every case belongs to exactly one Group, so
+// one Group's cases (visible examples or hidden pass/fail) tell another Group
+// nothing. The mode is derived from the cases themselves, never stored apart
+// from them, so the two can't disagree. A Student runs and is graded against
+// their current Group's cases only — never another Group's as a fallback.
+// Pure, so the editor (client) and the server share it.
+
+import { compareGroupKeys, groupKeyOf, groupLabel } from "@/lib/enrollments/group"
+import { testCaseScore } from "./score"
+
+/** The groupKey of a Shared Test Case. */
+export const SHARED = ""
+
+export type TestSetMode = "shared" | "split"
+
+interface Grouped {
+  groupKey?: string
+}
+
+const groupOf = (tc: Grouped) => tc.groupKey ?? SHARED
+
+export const testSetGroupLabel = groupLabel
+
+export function testSetMode(cases: readonly Grouped[]): TestSetMode {
+  return cases.some((tc) => groupOf(tc) !== SHARED) ? "split" : "shared"
+}
+
+/** The Groups a Split set names, each once, in numeric order ([] for Shared). */
+export function testSetGroups(cases: readonly Grouped[]): string[] {
+  const groups = new Set(cases.map(groupOf).filter((g) => g !== SHARED))
+  return [...groups].sort(compareGroupKeys)
+}
+
+/** The Roster's named Groups (enrollments.study_group values) — a Split set's tabs. */
+export function rosterTestGroups(studyGroups: readonly (string | null)[]): string[] {
+  return testSetGroups(studyGroups.map((g) => ({ groupKey: groupKeyOf(g) })))
+}
+
+/** The cases `group` runs: the whole Shared set, or only that Group's own. */
+export function casesForGroup<C extends Grouped>(cases: readonly C[], group: string | null): C[] {
+  if (testSetMode(cases) === "shared") return [...cases]
+  if (group == null || group === SHARED) return []
+  return cases.filter((tc) => groupOf(tc) === group)
+}
+
+/**
+ * The Problem as `group` runs it, or null when a Split Problem has no cases
+ * for that Group (a Group added later, or a Student with no Group) — then the
+ * Student can neither run nor submit.
+ */
+export function testSetFor<P extends { testCases: readonly Grouped[] }>(problem: P, group: string | null): P | null {
+  if (testSetMode(problem.testCases) === "shared") return problem
+  const testCases = casesForGroup(problem.testCases, group)
+  return testCases.length > 0 ? { ...problem, testCases } : null
+}
+
+/** The Group a staff member's test run uses: the one asked for, else the first. */
+export function staffTestGroup(cases: readonly Grouped[], requested: string | null | undefined): string | null {
+  const groups = testSetGroups(cases)
+  if (groups.length === 0) return null
+  return requested != null && groups.includes(requested) ? requested : groups[0]
+}
+
+/**
+ * Why this set can't be saved, or null. Split: every case names a Group and
+ * every Group's cases sum to the same score, so the Problem is worth the same
+ * to every Group. `tabs` (the editor's Groups) also refuses an empty tab.
+ */
+export function testSetError(
+  cases: readonly (Grouped & { score?: number | null })[],
+  tabs?: readonly string[]
+): string | null {
+  if (testSetMode(cases) === "shared") return null
+  if (cases.some((tc) => groupOf(tc) === SHARED)) {
+    return "ทุก test case ต้องระบุกลุ่มเมื่อแยกตามกลุ่ม"
+  }
+  for (const tab of tabs ?? []) {
+    if (!cases.some((tc) => groupOf(tc) === tab)) return `${testSetGroupLabel(tab)} ยังไม่มี test case`
+  }
+  const totals = testSetGroups(cases).map((g) => ({ g, total: groupTotal(cases, g) }))
+  if (new Set(totals.map((t) => t.total)).size > 1) {
+    const list = totals.map((t) => `${testSetGroupLabel(t.g)} = ${t.total}`).join(", ")
+    return `คะแนนรวมของแต่ละกลุ่มต้องเท่ากัน (${list})`
+  }
+  return null
+}
+
+/** One Group's total — the Split Problem's max score (every Group's is equal). */
+export function groupTotal(cases: readonly (Grouped & { score?: number | null })[], group: string): number {
+  return cases.filter((tc) => groupOf(tc) === group).reduce((sum, tc) => sum + testCaseScore(tc.score), 0)
+}
+
+/**
+ * Shared → Split: a copy of the set for every Group, Group by Group in order
+ * (ids dropped — each copy is a new case). The stored Group's copy is the same
+ * cases its Submissions were graded with.
+ */
+export function splitAcross<C extends Grouped & { sortOrder: number; id?: number }>(
+  cases: readonly C[],
+  groups: readonly string[]
+): Array<Omit<C, "id">> {
+  const ordered = [...cases].sort((a, b) => a.sortOrder - b.sortOrder)
+  return groups.flatMap((groupKey) =>
+    ordered.map((tc) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id, ...rest } = tc
+      return { ...rest, groupKey }
+    })
+  ).map((tc, sortOrder) => ({ ...tc, sortOrder }))
+}
+
+type LoggedCase = Grouped & { input: string; expectedOutput: string; isHidden: boolean; score?: number | null }
+
+/**
+ * The log detail for a save (#225): a mode change, and which Groups' cases
+ * changed; null when the set is Shared before and after.
+ */
+export function testSetLogDetail(before: readonly LoggedCase[], after: readonly LoggedCase[]): string | null {
+  const wasSplit = testSetMode(before) === "split"
+  if (testSetMode(after) === "shared") return wasSplit ? "test case: เปลี่ยนจากแยกตามกลุ่มเป็นใช้ร่วมกัน" : null
+  const groups = testSetGroups(after)
+  if (!wasSplit) return `test case: เปลี่ยนเป็นแยกตามกลุ่ม (${groups.map(groupLabel).join(", ")})`
+  const key = (cases: readonly LoggedCase[], g: string) =>
+    JSON.stringify(
+      casesForGroup(cases, g).map((tc) => [tc.input, tc.expectedOutput, tc.isHidden, testCaseScore(tc.score)])
+    )
+  const changed = testSetGroups([...before, ...after]).filter((g) => key(before, g) !== key(after, g))
+  return changed.length ? `test case แยกตามกลุ่ม: แก้${changed.map(groupLabel).join(", ")}` : null
+}
