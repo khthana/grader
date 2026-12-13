@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { parseCourseSlug, buildCoursePath, courseSlugString } from "@/lib/courses/slug"
 import { getFeatureAccess } from "@/lib/courses/server"
+import { isFeatureOn } from "@/lib/courses/features"
 import { getDb } from "@/lib/db"
 import { loadMaterial } from "@/lib/materials/access"
 import { parseMaterialAddress } from "@/lib/materials/params"
@@ -36,6 +37,7 @@ export default async function CourseMaterialPage({ params }: PageProps) {
         initialAttachments={attachments}
         canEdit={access.manager}
         staff={access.staff}
+        gameOn={isFeatureOn(access.course, "usecase-game")}
       />
     </div>
   )

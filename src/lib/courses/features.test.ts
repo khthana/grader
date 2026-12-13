@@ -27,6 +27,7 @@ const f = (syllabus: boolean, materials: boolean, quizzes: boolean, programming:
   programming,
   "graded-quiz": true,
   lab: true,
+  "usecase-game": true,
 })
 
 // Teaching Materials requires Syllabus — the only dependency between Course Features.

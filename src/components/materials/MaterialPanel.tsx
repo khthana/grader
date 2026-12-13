@@ -14,6 +14,7 @@ import { MAX_PLAN_WEEK } from "@/lib/syllabus/plan"
 import type { ViewedMaterial } from "@/lib/materials/student-view"
 import { attachmentUrlTransform, missingReferences } from "@/lib/materials/attachments/references"
 import type { Attachment } from "@/lib/materials/attachments/repository"
+import { gameLinkTransform } from "@/lib/usecase-game/link"
 import { MaterialAttachments } from "./MaterialAttachments"
 import { useAttachmentUpload } from "./useAttachmentUpload"
 import { useMaterialRequests } from "./useMaterialRequests"
@@ -26,7 +27,8 @@ import { UnpublishedBadge } from "./UnpublishedBadge"
  * it to another week or deletes it (#111). Every viewer prints it (#112) —
  * only the heading, content and Attachment names reach the paper. Its
  * Attachments are listed under the content (#114); its text links them by
- * name — `[…](attachment:name)` (#116) — and shows no image (#119).
+ * name — `[…](attachment:name)` (#116) — and shows no image (#119). A
+ * worksheet opens the Use Case Game with `[…](usecase-game:)` (#12).
  */
 export function MaterialPanel({
   courseSlug,
@@ -38,6 +40,7 @@ export function MaterialPanel({
   initialAttachments,
   canEdit,
   staff,
+  gameOn,
 }: {
   courseSlug: string
   coursePath: string
@@ -49,6 +52,8 @@ export function MaterialPanel({
   initialAttachments: Attachment[]
   canEdit: boolean
   staff: boolean
+  /** The course has the Use Case Game on, so `usecase-game:` links lead to it. */
+  gameOn: boolean
 }) {
   const { notify } = useToast()
   const [material, setMaterial] = useState(initialMaterial)
@@ -69,10 +74,13 @@ export function MaterialPanel({
     // The first upload into a slot creates its Material — empty, unpublished (#121).
     setMaterial((m) => m ?? { weekNo, kind, body: "", isPublished: false, updatedAt: new Date().toISOString() })
   })
-  // Its text links its Attachments by name and shows no image (#116, #119).
+  // Its text links its Attachments by name and the Use Case Game, and shows no image (#116, #119, #12).
   const markdownOptions = useMemo(
-    () => ({ urlTransform: attachmentUrlTransform(courseSlug, attachments), imagesAsLinks: true }),
-    [courseSlug, attachments]
+    () => ({
+      urlTransform: gameLinkTransform(coursePath, gameOn, attachmentUrlTransform(courseSlug, attachments)),
+      imagesAsLinks: true,
+    }),
+    [courseSlug, coursePath, gameOn, attachments]
   )
   const missing = draft === null ? [] : missingReferences(draft, attachments.map((a) => a.name))
   // Only staff get the flag (the Student View drops it).

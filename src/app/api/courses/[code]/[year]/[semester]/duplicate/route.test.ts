@@ -222,7 +222,7 @@ describe("POST /api/courses/[code]/[year]/[semester]/duplicate", () => {
         nameTh: f.course.nameTh,
         nameEn: f.course.nameEn,
         language: "cpp",
-        features: { syllabus: true, materials: true, quizzes: false, programming: true, "graded-quiz": true, lab: true },
+        features: { syllabus: true, materials: true, quizzes: false, programming: true, "graded-quiz": true, lab: true, "usecase-game": false },
         labCategory: { scaleTo: 20, dropLowest: 1 },
       })
       const parsed = parseLabPack(samplePackZip())
@@ -340,7 +340,7 @@ describe("POST /api/courses/[code]/[year]/[semester]/duplicate", () => {
       await updateCourse(f.db, f.course, {
         nameTh: f.course.nameTh,
         nameEn: f.course.nameEn,
-        features: { syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true, lab: false },
+        features: { syllabus: true, materials: true, quizzes: true, programming: true, "graded-quiz": true, lab: false, "usecase-game": true },
       })
       setTestLabRunner(fakeLabRunner())
       await duplicate()

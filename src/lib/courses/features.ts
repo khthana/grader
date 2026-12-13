@@ -8,7 +8,7 @@ import { getLandingRoute, getSidebarMenu, type MenuItem, type Role } from "@/lib
 import { buildCoursePath } from "./slug"
 import type { CourseKey } from "./types"
 
-export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"] as const
+export const COURSE_FEATURES = ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab", "usecase-game"] as const
 export type CourseFeature = (typeof COURSE_FEATURES)[number]
 export type CourseFeatures = Record<CourseFeature, boolean>
 
@@ -19,6 +19,8 @@ export const COURSE_FEATURE_LABELS: Record<CourseFeature, string> = {
   programming: "โจทย์เขียนโปรแกรม",
   "graded-quiz": "Quiz",
   lab: "Lab",
+  // The Use Case Game (#12), opened from a link in a worksheet; its checks come back to the course.
+  "usecase-game": "เกม Use Case",
 }
 
 export const ALL_FEATURES_ON: CourseFeatures = {
@@ -28,6 +30,7 @@ export const ALL_FEATURES_ON: CourseFeatures = {
   programming: true,
   "graded-quiz": true,
   lab: true,
+  "usecase-game": true,
 }
 
 export function isCourseFeature(value: unknown): value is CourseFeature {
@@ -171,6 +174,7 @@ const SECTION_FEATURE = {
   gradebook: SCORES_FEATURES,
   assignments: "programming",
   scorebook: SCORES_FEATURES,
+  "usecase-game": "usecase-game",
 } satisfies Record<string, FeatureGate>
 export type CourseSection = keyof typeof SECTION_FEATURE
 

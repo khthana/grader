@@ -10,10 +10,14 @@ export async function resolveSessionUser(
   token: string | undefined
 ): Promise<UserWithRoles | null> {
   const session = token ? verifySessionToken(token) : null
-  if (!session) return null
+  return session ? resolveActiveUser(session.email) : null
+}
 
+// The account a signed token names, with roles — null unless it exists and is
+// active. Also the Use Case Game token's gate (#12), which is never a session.
+export async function resolveActiveUser(email: string): Promise<UserWithRoles | null> {
   const db = getDb()
-  const user = await findUserByEmail(db, session.email)
+  const user = await findUserByEmail(db, email)
   if (!user?.isActive) return null
   return getUserWithRoles(db, user.id)
 }
