@@ -81,6 +81,21 @@ describe("POST /api/usecase-game/results", () => {
     expect(await rows()).toHaveLength(1)
   })
 
+  it("a queued check sent again with a newer token is still stored once (#13)", async () => {
+    const issuedYesterday = createGameToken({ email: student.email, course: f.course }, Date.now() - 20 * 3_600_000)
+    const old = createGameToken({ email: student.email, course: f.course }, Date.now() - 3 * 3_600_000)
+    expect((await post(record(), { token: old })).status).toBe(200)
+    // The first token has expired: the game kept the check in its queue.
+    expect((await post(record({ checkNo: 2 }), { token: issuedYesterday })).status).toBe(401)
+    // Reopened from the course with a new token: the whole queue goes, the first check again too.
+    const fresh = tokenFor(student.email)
+    const again = await post(record(), { token: fresh })
+    const queued = await post(record({ checkNo: 2 }), { token: fresh })
+    expect(await again.json()).toEqual({ stored: false })
+    expect(await queued.json()).toEqual({ stored: true })
+    expect((await rows()).map((r) => r.checkNo)).toEqual([1, 2])
+  })
+
   it("accepts a check made before the token was issued (sent again later from the queue)", async () => {
     const res = await post(record({ checkedAt: "2020-01-01T00:00:00.000Z" }), { token: tokenFor(student.email) })
     expect(res.status).toBe(200)
