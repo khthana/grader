@@ -34,6 +34,9 @@ describe("GET /courses/[code]/[year]/[semester]/usecase-game", () => {
     expect(res.status).toBe(303)
     const location = new URL(res.headers.get("location")!, "http://localhost")
     expect(location.pathname).toBe("/usecase-game/")
+    // Relative, so the browser stays on the host it asked — behind Caddy the
+    // app's own request.url can name its internal address instead.
+    expect(res.headers.get("location")).toMatch(/^\/usecase-game\/\?t=/)
     expect(verifyGameToken(tokenIn(res))).toEqual({
       email: student.email,
       course: { code: f.course.code, year: f.course.year, semester: f.course.semester },

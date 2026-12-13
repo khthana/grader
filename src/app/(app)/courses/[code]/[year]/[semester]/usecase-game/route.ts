@@ -7,9 +7,10 @@ import { createGameToken } from "@/lib/usecase-game/token"
 // and this course. The token can only send game checks — never a session.
 const GAME_PATH = "/usecase-game/"
 
-export const GET = courseRoute({ feature: "usecase-game" }, async (request, auth) => {
+// The redirect is relative so the browser stays on the domain it came in on:
+// behind the reverse proxy, request.url can name the app's internal address.
+export const GET = courseRoute({ feature: "usecase-game" }, async (_request, auth) => {
   const token = createGameToken({ email: auth.user.email, course: auth.course })
-  const target = new URL(GAME_PATH, request.url)
-  target.searchParams.set("t", token)
-  return NextResponse.redirect(target, 303)
+  const location = `${GAME_PATH}?${new URLSearchParams({ t: token })}`
+  return new NextResponse(null, { status: 303, headers: { Location: location } })
 })
