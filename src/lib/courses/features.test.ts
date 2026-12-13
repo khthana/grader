@@ -160,55 +160,61 @@ describe("courseMenu — the active role's menu minus the course's switched-off 
     {
       role: "TA",
       disabled: ["quizzes"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "เกม Use Case", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["quizzes"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Quiz", "Lab", "เกม Use Case", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // Graded Quizzes sit right after Quizzes (#135), then Labs (#160).
     {
       role: "Instructor",
       disabled: [],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "Lab", "เกม Use Case", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Lab", "เกม Use Case", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // Problems and Review go with Programming; the Gradebook stays with Graded Quizzes (#146)
     {
       role: "Instructor",
       disabled: ["programming"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "Lab", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "Lab", "เกม Use Case", "สมุดคะแนน"],
     },
     {
       role: "TA",
       disabled: ["programming"],
-      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "สมุดคะแนน"],
+      expected: ["ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "เกม Use Case", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["programming", "graded-quiz"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Lab", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Lab", "เกม Use Case", "สมุดคะแนน"],
     },
     {
       role: "Instructor",
       disabled: ["programming", "graded-quiz", "lab"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "เกม Use Case"],
     },
     // Labs are Admin/Instructor only for now (#160).
     {
       role: "Instructor",
       disabled: ["lab"],
-      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "เกม Use Case", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
+    },
+    // The Use Case Game report (#14) sits after Labs, for staff only.
+    {
+      role: "Instructor",
+      disabled: ["usecase-game"],
+      expected: ["รายวิชา", "ประมวลรายวิชา", "เอกสารการสอน", "รายชื่อนักศึกษา", "Pre/Post-test", "Quiz", "Lab", "โจทย์ปัญหา", "ตรวจงาน", "สมุดคะแนน"],
     },
     // The Roster and the menus not tied to a course stay whatever is off.
     {
       role: "Admin",
-      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab"],
+      disabled: ["syllabus", "materials", "quizzes", "programming", "graded-quiz", "lab", "usecase-game"],
       expected: [
         "จัดการผู้ใช้",
         "บันทึกกิจกรรม",

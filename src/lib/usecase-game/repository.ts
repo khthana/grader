@@ -50,13 +50,22 @@ export async function saveGameCheck(db: Queryable, key: CourseKey, userId: numbe
   return true
 }
 
-/** Every check kept in a course, oldest first — for the staff report (#14) and tests. */
+/** Every check kept in a course, oldest first — the staff report (#14). */
 export async function listGameChecks(db: Queryable, key: CourseKey): Promise<GameCheck[]> {
+  return selectChecks(db, COURSE, keyParams(key))
+}
+
+/** One Student's every check in a course, oldest first — their history in the staff report (#14). */
+export async function listStudentGameChecks(db: Queryable, key: CourseKey, userId: number): Promise<GameCheck[]> {
+  return selectChecks(db, `${COURSE} AND user_id = $4::int`, [...keyParams(key), userId])
+}
+
+async function selectChecks(db: Queryable, where: string, params: unknown[]): Promise<GameCheck[]> {
   const { rows } = await db.query<GameCheck & { checkedAt: Date | string; receivedAt: Date | string }>(
     `SELECT user_id AS "userId", scenario, level, run_no AS "runNo", check_no AS "checkNo",
             checked_at AS "checkedAt", passed, mistakes, reveals_used AS "revealsUsed", received_at AS "receivedAt"
-       FROM usecase_game_checks WHERE ${COURSE} ORDER BY id`,
-    keyParams(key)
+       FROM usecase_game_checks WHERE ${where} ORDER BY id`,
+    params
   )
   return rows.map((r) => ({
     ...r,

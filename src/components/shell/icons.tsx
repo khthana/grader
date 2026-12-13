@@ -15,6 +15,7 @@ import {
   FaFolderOpen,
   FaStopwatch,
   FaFlask,
+  FaPuzzlePiece,
 } from "react-icons/fa"
 
 // Maps the string `icon` keys from the role-resolution menu config to components,
@@ -34,6 +35,7 @@ const ICONS: Record<string, IconType> = {
   labs: FaFlask,
   syllabus: FaFileAlt,
   materials: FaFolderOpen,
+  "usecase-game": FaPuzzlePiece,
 }
 
 export function MenuIcon({ name, className }: { name: string; className?: string }) {

@@ -20,6 +20,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   quizzes: "Pre/Post-test", // the old shortcut (/quizzes), still served
   "graded-quizzes": "Quiz",
   labs: "Lab",
+  "usecase-report": "เกม Use Case",
   grading: "ตรวจข้อตอบสั้น",
   report: "รายงาน",
   syllabus: "ประมวลรายวิชา",
@@ -77,6 +78,7 @@ export const COURSE_PAGES = [
   "scorebook",
   "students",
   "syllabus",
+  "usecase-report",
 ] as const
 
 const COURSE_PAGE_PATTERNS = COURSE_PAGES.map((page) => page.split("/"))

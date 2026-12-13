@@ -22,6 +22,8 @@ const MENU = {
     courseScoped: true,
   },
   labs: { label: "Lab", href: "/labs", icon: "labs", courseScoped: true },
+  // The Use Case Game report (#14). Not /usecase-game: that path is the static game itself.
+  usecaseGame: { label: "เกม Use Case", href: "/usecase-report", icon: "usecase-game", courseScoped: true },
   problems: { label: "โจทย์ปัญหา", href: "/problems", icon: "problems", courseScoped: true },
   review: { label: "ตรวจงาน", href: "/review", icon: "review", courseScoped: true },
   gradebook: { label: "สมุดคะแนน", href: "/gradebook", icon: "gradebook", courseScoped: true },
@@ -38,6 +40,8 @@ const TEACHING_MENU: MenuItem[] = [
   MENU.gradedQuizzes,
   // Labs (#160) — Admin/Instructor only until review (#162) and submitting (#161).
   MENU.labs,
+  // The Use Case Game report (#14) — staff only; Students open the game from a worksheet.
+  MENU.usecaseGame,
   MENU.problems,
   MENU.review,
   MENU.gradebook,

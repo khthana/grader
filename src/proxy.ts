@@ -55,6 +55,7 @@ export const config = {
     "/gradebook/:path*",
     "/assignments/:path*",
     "/scorebook/:path*",
+    "/usecase-report/:path*",
     "/profile",
   ],
 }

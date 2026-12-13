@@ -175,6 +175,7 @@ const SECTION_FEATURE = {
   assignments: "programming",
   scorebook: SCORES_FEATURES,
   "usecase-game": "usecase-game",
+  "usecase-report": "usecase-game",
 } satisfies Record<string, FeatureGate>
 export type CourseSection = keyof typeof SECTION_FEATURE
 
